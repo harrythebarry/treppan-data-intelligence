@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CASES } from '../../features/data/mock/seed';
-import { caseCounts, caseStatus, dayLabel, daysLate, filterCases, isCaseFilter, primaryDecision } from './labels';
+import { caseCounts, caseStatus, dayLabel, daysLate, filterCases, isCaseFilter, primaryDecision, whenLabel } from './labels';
 import { fromInput, toInput, unitWord } from './task/target';
 
 describe('Evidence’s words and small rules', () => {
@@ -34,6 +34,10 @@ describe('Evidence’s words and small rules', () => {
     expect(daysLate('2026-12-05', now, true)).toBe(0);
     expect(daysLate('2026-12-12', now, false)).toBe(0);
     expect(dayLabel('2026-12-05')).toBe('5 Dec 2026');
+    // A moment is in the reader's own time, as the rest of the app shows it: not in UTC.
+    const at = new Date(2026, 11, 16, 0, 7);
+    expect(dayLabel(at.toISOString())).toBe('16 Dec 2026');
+    expect(whenLabel(at.toISOString())).toBe('16 Dec, 00:07');
   });
 
   it('reads a target as typed: AED in millions, percentages as they are', () => {

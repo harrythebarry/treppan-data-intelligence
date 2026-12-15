@@ -10,7 +10,10 @@ A module's table:
     );
 
 and at import of its service: `register("board", "di.boards_boards")`, with `is_record=` an SQL
-condition on the row when some rows are records (a closed room, a decided case).
+condition on the row when some rows are records (a closed room, a decided case), and with
+`is_private=` when some rows do not exist for anybody but their own people (a claim made in a
+room). The audit then keeps that such a row changed and never what it held, and Recently deleted
+shows it only to the person who deleted it.
 """
 
 from __future__ import annotations
@@ -40,16 +43,17 @@ class Deletable:
     table: str           # schema-qualified, in the di schema
     is_record: str | None = None   # SQL condition on the row that makes it a record
     name_column: str | None = None  # a name for people, for "Recently deleted"
+    is_private: str | None = None   # SQL condition on the row that hides it from administrators
 
 
 REGISTRY: dict[str, Deletable] = {}
 
 
 def register(type_: str, table: str, is_record: str | None = None,
-             name_column: str | None = None) -> Deletable:
+             name_column: str | None = None, is_private: str | None = None) -> Deletable:
     if not table.startswith("di.") or not table.replace(".", "_").replace("_", "").isalnum():
         raise ValueError("lifecycle tables live in the di schema")
-    entry = Deletable(type_, table, is_record, name_column)
+    entry = Deletable(type_, table, is_record, name_column, is_private)
     REGISTRY[type_] = entry
     return entry
 
@@ -67,6 +71,25 @@ def lifecycle_of(row: dict) -> dict:
     if row.get("deleted_at"):
         out.update(deletedAt=row["deleted_at"], deletedBy=row["deleted_by"])
     return out
+
+
+def is_private(conn, type_: str, object_id) -> bool:
+    """Whether this row exists only for its own people. Unknown counts as private."""
+    entry = _entry(type_)
+    if not entry.is_private:
+        return False
+    return conn.execute(text(
+        f"SELECT COALESCE(({entry.is_private}), true) FROM {entry.table} WHERE id=:id"),
+        {"id": object_id}).scalar() is not False
+
+
+def _record(conn, type_: str, what: str, object_id, before: dict, after: dict,
+            reason: str | None, private: bool) -> None:
+    """Audit a change. Of a private row it keeps only that it happened."""
+    if private or is_private(conn, type_, object_id):
+        before = after = reason = None
+    audit.record(conn, f"{type_}.{what}", type_, object_id, before=before, after=after,
+                 reason=reason)
 
 
 def fetch(conn, type_: str, object_id, include_deleted: bool = False,
@@ -91,14 +114,14 @@ def update(conn, type_: str, object_id, expected_version: int, values: dict,
                            present)
     if before.pop("is_record"):
         raise DataError("is_record", "A record is not changed.")
+    private = is_private(conn, type_, object_id)
     columns = ", ".join(f"{name}=:v_{name}" for name in values)
     params = {f"v_{k}": v for k, v in values.items()} | {"id": object_id}
     sets = (columns + ", " if columns else "") + "version=version+1, updated_at=now()"
     row = conn.execute(text(f"UPDATE {entry.table} SET {sets} WHERE id=:id RETURNING *"),
                        params).mappings().one()
     after = dict(row)
-    audit.record(conn, f"{type_}.updated", type_, object_id, before=before, after=after,
-                 reason=reason)
+    _record(conn, type_, "updated", object_id, before, after, reason, private)
     return after
 
 
@@ -111,12 +134,12 @@ def soft_delete(conn, type_: str, object_id, expected_version: int, present=None
                         present)
     if row.pop("is_record"):
         raise DataError("is_record", "A record is never deleted.")
+    private = is_private(conn, type_, object_id)
     after = conn.execute(text(
         f"""UPDATE {entry.table} SET deleted_at=now(), deleted_by=:by, version=version+1,
             updated_at=now() WHERE id=:id RETURNING *"""),
         {"id": object_id, "by": actor.id}).mappings().one()
-    audit.record(conn, f"{type_}.deleted", type_, object_id, before=row, after=dict(after),
-                 reason=reason)
+    _record(conn, type_, "deleted", object_id, row, dict(after), reason, private)
     return {"type": type_, "id": str(object_id),
             "restoreUntil": after["deleted_at"] + timedelta(days=RESTORE_DAYS)}
 
@@ -127,6 +150,7 @@ def restore(conn, type_: str, object_id, reason: str | None = None) -> dict:
     row = fetch(conn, type_, object_id, include_deleted=True, for_update=True)
     if row is None or row["deleted_at"] is None:
         raise DataError("not_found")
+    private = is_private(conn, type_, object_id)
     alive = conn.execute(text(
         f"""UPDATE {entry.table} SET deleted_at=NULL, deleted_by=NULL, version=version+1,
             updated_at=now() WHERE id=:id
@@ -135,8 +159,7 @@ def restore(conn, type_: str, object_id, reason: str | None = None) -> dict:
     if alive is None:
         raise DataError("not_found", "Its 30 days have passed.")
     row.pop("is_record", None)
-    audit.record(conn, f"{type_}.restored", type_, object_id, before=row, after=dict(alive),
-                 reason=reason)
+    _record(conn, type_, "restored", object_id, row, dict(alive), reason, private)
     return dict(alive)
 
 

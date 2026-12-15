@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { OpenRoomHost } from './OpenRoomHost';
 import { RoomPage } from './RoomPage';
 import { RoomsListPage } from './RoomsListPage';
+import '../styles/rooms.css';
 
 /**
  * Datarooms: `/data/rooms` (mine, my department's, closed and filed) and `/data/rooms/:id` (a room).

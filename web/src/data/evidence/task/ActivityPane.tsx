@@ -1,6 +1,7 @@
 import { ChartLine, MessageSquare, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import type { BrainTask } from '../../../features/data/evidence.repository';
+import { inBrain } from '../../../features/data/http/evidence';
 import type { DataAttachmentInput } from '../../../features/data/types';
 import { Button } from '../../common/Button';
 import { useToast } from '../../common/toast';
@@ -15,12 +16,14 @@ import { CommentItem } from './CommentItem';
 
 type Tab = 'comments' | 'all';
 
-/** The task's Activity column (Brain's): Comments (with data) and All activity; the composer posts with ⌘↵ or Ctrl↵. */
+/** The task's Activity column (Brain's): Comments (with data) and All activity; the composer posts with ⌘↵ or Ctrl↵. A task Brain holds keeps its comments there: only what happened to its evidence shows. */
 export function ActivityPane({ task }: { task: BrainTask }) {
   const { evidence } = useRepos();
   const toast = useToast();
   const { nameOf, personOf } = usePeople();
-  const [tab, setTab] = useState<Tab>('comments');
+  const live = inBrain(task);
+  const [chosen, setTab] = useState<Tab>('comments');
+  const tab = live ? 'all' : chosen;
   const [text, setText] = useState('');
   const [data, setData] = useState<DataAttachmentInput | null>(null);
   const [adding, setAdding] = useState(false);
@@ -56,20 +59,22 @@ export function ActivityPane({ task }: { task: BrainTask }) {
   return (
     <aside className="di-dp-s" aria-label="Activity">
       <div className="di-dp-sh">Activity</div>
-      <div className="di-dp-seg" role="tablist" aria-label="Activity">
-        {(
-          [
-            ['comments', 'Comments'],
-            ['all', 'All activity'],
-          ] as const
-        ).map(([v, l]) => (
-          <button key={v} type="button" role="tab" id={`di-act-${v}`} aria-controls="di-act-panel" aria-selected={tab === v} className={tab === v ? 'on' : ''} onClick={() => setTab(v)}>
-            {l}
-            {v === 'comments' && task.comments.length ? <span className="di-dp-segn">{task.comments.length}</span> : null}
-          </button>
-        ))}
-      </div>
-      <div className="di-dp-sb" id="di-act-panel" role="tabpanel" aria-labelledby={`di-act-${tab}`}>
+      {live ? null : (
+        <div className="di-dp-seg" role="tablist" aria-label="Activity">
+          {(
+            [
+              ['comments', 'Comments'],
+              ['all', 'All activity'],
+            ] as const
+          ).map(([v, l]) => (
+            <button key={v} type="button" role="tab" id={`di-act-${v}`} aria-controls="di-act-panel" aria-selected={tab === v} className={tab === v ? 'on' : ''} onClick={() => setTab(v)}>
+              {l}
+              {v === 'comments' && task.comments.length ? <span className="di-dp-segn">{task.comments.length}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="di-dp-sb" id="di-act-panel" {...(live ? {} : { role: 'tabpanel', 'aria-labelledby': `di-act-${tab}` })}>
         {tab === 'comments' ? (
           task.comments.length ? (
             task.comments.map((c) => <CommentItem key={c.id} task={task} comment={c} />)

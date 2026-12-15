@@ -19,6 +19,8 @@ def claude(monkeypatch):
     from app.config import settings
 
     cfg = settings()
+    # These tests read no database; the rule itself is tested in tests/ask/test_egress.py.
+    monkeypatch.setattr("app.modules.ask.egress.only_sample_data", lambda: True)
     monkeypatch.setattr(cfg, "model_provider", "anthropic")
     monkeypatch.setattr(cfg, "anthropic_api_key", SecretStr("test-only-not-a-real-key"))
     monkeypatch.setattr(cfg, "model_chat", "")

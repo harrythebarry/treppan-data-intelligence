@@ -1,0 +1,30 @@
+/* Datarooms: what the data engine adds to the room page (live feed, claim checks, a decision's tasks, meetings). */
+/* The title gives way before the buttons beside it wrap. */
+.di-app .di-room-head h1{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.di-app .di-room-posted{display:inline-flex;align-items:center;gap:8px}
+.di-app .di-room-live{display:inline-flex;align-items:center;gap:5px;font-weight:560;color:var(--good)}
+.di-app .di-room-live i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.di-app .di-room-live.off{color:var(--warn)}
+
+.di-app .di-room-check{display:flex;flex-direction:column;gap:4px;margin:0}
+.di-app div.di-room-check{border-inline-start:2px solid var(--border-strong);padding-inline-start:10px}
+.di-app p.di-room-check{display:block}
+.di-app .di-room-findings{margin:0;padding-inline-start:16px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+
+.di-app .di-room-sub{display:block}
+.di-app .di-room-dtasks{display:flex;flex-direction:column;gap:4px}
+.di-app .di-room-dtask{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.di-app .di-room-dtask .di-grow{min-width:160px;overflow-wrap:anywhere}
+
+.di-app .di-room-tasks{display:flex;flex-direction:column;gap:10px}
+.di-app .di-room-task{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--sunken)}
+.di-app .di-room-task > .di-btn{align-self:flex-start}
+.di-app .di-room-task-more{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+
+/* On a phone the room comes first: the panel keeps its two ways out, and "All rooms" lists the rest. */
+@media (max-width:900px){
+  .di-app .di-rooms-panel{flex:0 0 100%;flex-direction:row;align-items:center;gap:8px}
+  .di-app .di-rooms-panel > :not(a),.di-app .di-rooms-panel > .di-room-nav{display:none}
+  .di-app .di-rooms-panel > .di-btn{margin-bottom:0!important}
+  .di-app .di-rooms-panel > .di-navitem{width:auto}
+}

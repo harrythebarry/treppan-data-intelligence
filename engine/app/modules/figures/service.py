@@ -239,8 +239,7 @@ def _run(pub, request: dict, page: dict) -> dict:
     except DataError:
         raise
     except ServiceError as error:
-        raise DataError("invalid", error.message if hasattr(error, "message") else str(error)) \
-            from error
+        raise DataError("invalid" if error.status_code < 500 else "data_unavailable", error.message) from error
 
 
 def trend(pub, measure_id: str, page: dict, months: int = 6) -> list:

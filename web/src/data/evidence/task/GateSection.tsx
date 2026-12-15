@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { isClosed } from '../../../features/data/evidence.gate';
 import type { BrainTask } from '../../../features/data/evidence.repository';
+import { inBrain, liveEvidence } from '../../../features/data/http/evidence';
 import type { Case, EvidenceDescription } from '../../../features/data/types';
 import { Button } from '../../common/Button';
 import { TextField } from '../../common/Field';
@@ -38,14 +39,18 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const g = task.gate;
+  const live = inBrain(task);
   const may = task.may.edit;
+  const mayDescribe = live ? live.may.describe : may;
   const closed = isClosed(task.state);
   const blocked = task.state === 'awaiting_evidence' && !!g && !g.status.met;
   const me = access?.person.id;
-  const mayAccept = !!g?.definition.reviewer && g.definition.reviewer === me && !task.accepted && !closed;
+  const mayAccept = !live && !!g?.definition.reviewer && g.definition.reviewer === me && !task.accepted && !closed;
   /* Only the case's reviewer closes against the gate; anyone else asks them, with the reason. */
   const isReviewer = task.reviewer === me;
   const requested = !!task.overrideRequest && !closed;
+  /* In Brain the reviewer decides on the case; its owner or raiser may ask them, once, while the case is open. */
+  const mayAsk = !!live?.markedDone && live.may.check && !isReviewer && !requested && task.state === 'awaiting_evidence' && (me === task.owner || me === task.raiser) && (!kase || !kase.decision);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -61,6 +66,11 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
     run(async () => {
       const r = await evidence.markDone(task.id);
       toast.show(OUTCOME[r.outcome](task.id), r.case && mayUse('evidence') ? { link: { label: 'Open the case', to: dataPaths.evidenceCase(r.case.id) } } : undefined);
+    });
+  const check = () =>
+    run(async () => {
+      const r = await liveEvidence(evidence)?.checkTask(task.id);
+      toast.show('Checked: its case shows the verdict', r && mayUse('evidence') ? { link: { label: 'Open the case', to: dataPaths.evidenceCase(r.case) } } : undefined);
     });
   const accept = () =>
     run(async () => {
@@ -82,7 +92,7 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
     softDelete({
       confirm: {
         title: 'Remove how we will know it is done?',
-        body: `${task.id} then has no description, so when it is marked done it closes as not verified. You can undo this right after; a Data admin can restore it from Recently deleted for 30 days.`,
+        body: `${live ? (task.kpi ? 'When the task is marked done, only its figure is then checked.' : 'When the task is marked done, there is then nothing to check it by.') : `${task.id} then has no description, so when it is marked done it closes as not verified.`} You can undo this right after; a Data admin can restore it from Recently deleted for 30 days.`,
         lost: ['What to look for, where, by when and who can confirm'],
         confirmLabel: 'Remove description',
       },
@@ -118,14 +128,14 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
           ))}
         </ol>
       ) : (
-        <div className="di-dp-none">No evidence gate. {description ? 'Marking done closes the task without a check.' : 'With no description either, marking done closes it as not verified.'}</div>
+        <div className="di-dp-none">{live ? 'Nothing says how to check this task yet.' : <>No evidence gate. {description ? 'Marking done closes the task without a check.' : 'With no description either, marking done closes it as not verified.'}</>}</div>
       )}
 
       <div className="di-ev-desc">
         <div className="di-row center tight">
           <span className="di-ev-l">How we will know it is done</span>
           <span className="di-grow" />
-          {may && description ? (
+          {mayDescribe && description ? (
             <>
               <Button size="sm" onClick={onEditDescription}>
                 Edit
@@ -168,8 +178,8 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
           </>
         ) : (
           <>
-            <span className="di-ev-w">No description: the task will close as not verified</span>
-            {may ? (
+            <span className="di-ev-w">{!live ? 'No description: the task will close as not verified' : task.kpi ? 'No description: only its figure is checked' : 'No description: when the task is marked done, there is nothing to check it by'}</span>
+            {mayDescribe ? (
               <Button size="sm" variant="primary" onClick={onEditDescription} style={{ alignSelf: 'flex-start' }}>
                 Add a description
               </Button>
@@ -181,7 +191,7 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
       {closed ? (
         <div className="di-gdone" role="status">
           <Tag tone={TASK_STATE[task.state].tone}>{TASK_STATE[task.state].label}</Tag>
-          <span>{task.override ? `Closed against the gate by ${nameOf(task.override.by)}: “${task.override.reason}”` : task.state === 'not_verified' ? 'Nothing could be checked.' : task.state === 'verified' ? 'Accepted on the evidence.' : 'Closed.'}</span>
+          <span>{task.override ? `Closed against the gate by ${nameOf(task.override.by)}: “${task.override.reason}”` : task.state === 'not_verified' ? (live && !live.markedDone ? 'Cancelled in Brain.' : 'Nothing could be checked.') : task.state === 'verified' ? 'Accepted on the evidence.' : 'Closed.'}</span>
         </div>
       ) : overriding ? (
         <form
@@ -239,12 +249,17 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
                 Mark done
               </Button>
             ) : null}
-            {blocked && may && (isReviewer || !requested) ? (
+            {live?.may.check ? (
+              <Button size="sm" variant="primary" onClick={() => void check()} disabled={busy}>
+                Check it now
+              </Button>
+            ) : null}
+            {(live ? mayAsk : blocked && may && (isReviewer || !requested)) ? (
               <Button size="sm" variant="ghost" onClick={() => setOverriding(true)}>
                 {isReviewer ? 'Override with a reason…' : 'Ask to close it anyway…'}
               </Button>
             ) : null}
-            <span className="di-note">{g ? 'Mark done checks the gate.' : 'No gate is checked.'}</span>
+            <span className="di-note">{live ? (live.markedDone ? 'It is marked done in Brain.' : 'Mark it done in Brain: its evidence is then checked here.') : g ? 'Mark done checks the gate.' : 'No gate is checked.'}</span>
           </div>
         </>
       )}

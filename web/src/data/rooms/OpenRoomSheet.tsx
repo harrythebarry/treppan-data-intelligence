@@ -41,7 +41,7 @@ export function OpenRoomSheet({ start, onClose }: { start: OpenRoomStart; onClos
   const [errors, setErrors] = useState<{ title?: string; figure?: string; case?: string }>({});
   const [busy, setBusy] = useState(false);
 
-  const slices = useMemo(() => ['Group', ...(dims.data?.projects.map((p) => p.name) ?? [])], [dims.data]);
+  const slices = useMemo(() => ['Group', ...(dims.data?.companies ?? []).filter((n) => n !== 'Group'), ...(dims.data?.projects.map((p) => p.name) ?? [])], [dims.data]);
   const visibleKpis = useMemo(() => (kpis.data ?? []).filter((k) => slices.some((s) => sees(k, s))), [kpis.data, slices, sees]);
   const signal: Signal | undefined = signals.data?.find((s) => s.id === signalId) ?? (from === 'signal' ? signals.data?.[0] : undefined);
   const kase: Case | undefined = from === 'case' ? (cases.data?.find((c) => c.id === caseId) ?? cases.data?.[0]) : undefined;

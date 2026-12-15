@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Artifact, CaseDecision } from '../../features/data/types';
 import { Button } from '../common/Button';
@@ -12,12 +12,17 @@ import { useRepos } from '../context';
 import { dataPaths } from '../paths';
 import { usePersona } from '../persona/usePersona';
 import { useDataResource, usePeople } from '../useData';
-import { CASE_KIND, caseStatus, DECISION, dayLabel, DRAFTED_FROM, GATE_PART, primaryDecision, VERDICT, whenLabel } from './labels';
+import { InsideLink } from './InsideLink';
+import { CASE_KIND, caseStatus, dayLabel, decisionDone, decisionLabel, decisionStatus, DRAFTED_FROM, GATE_PART, primaryDecision, VERDICT, verdictTag, whenLabel } from './labels';
 import { LoadError } from './LoadError';
+import { PackButton } from './PackButton';
 
 const ARTIFACT_KIND: Record<Artifact['kind'], string> = { mail: 'Mail', bank: 'Bank', meeting: 'Meeting', figure: 'Figure', document: 'Document', whatsapp: 'WhatsApp', ledger: 'Ledger' };
 
-function Artifacts({ title, items, tone, children }: { title: string; items: Artifact[]; tone: 'for' | 'against'; children?: ReactNode }) {
+/** How often a case that is still being checked is read again, and for how long. */
+const LOOK = { every: 1_500, atMost: 120_000 };
+
+function Artifacts({ title, items, tone, none = 'None found.', children }: { title: string; items: Artifact[]; tone: 'for' | 'against' | 'found'; none?: string; children?: ReactNode }) {
   return (
     <div className={`di-ev-art ${tone}`}>
       <h3>
@@ -29,7 +34,7 @@ function Artifacts({ title, items, tone, children }: { title: string; items: Art
             <li key={`${a.kind}-${i}`} className="di-row tight" style={{ flexWrap: 'nowrap' }}>
               <Tag>{ARTIFACT_KIND[a.kind]}</Tag>
               <span className="di-grow">
-                <span>{a.title}</span>
+                <InsideLink link={a.link}>{a.title}</InsideLink>
                 <span className="di-small di-muted" style={{ display: 'block' }}>
                   {a.where}
                 </span>
@@ -38,7 +43,7 @@ function Artifacts({ title, items, tone, children }: { title: string; items: Art
           ))}
         </ul>
       ) : (
-        <span className="di-small di-muted">None found.</span>
+        <span className="di-small di-muted">{none}</span>
       )}
       {children}
     </div>
@@ -68,18 +73,34 @@ export function CaseView({ id }: { id: string }) {
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /* A case being checked is read again until its verdict is in. */
+  const checking = c?.state === 'checking';
+  const { reload } = kase;
+  useEffect(() => {
+    if (!checking) return;
+    const until = Date.now() + LOOK.atMost;
+    const timer = window.setInterval(() => {
+      if (Date.now() > until) window.clearInterval(timer);
+      else void reload();
+    }, LOOK.every);
+    return () => window.clearInterval(timer);
+  }, [checking, reload]);
+
   if (kase.error) return <LoadError error={kase.error} onRetry={() => void kase.reload()} what="This case" />;
   if (!c) return <div className="di-skel" style={{ height: 260 }} aria-hidden="true" />;
 
   const me = access?.person.id;
   /* Only the case's reviewer decides it (architecture section 5): a group-wide role reads it, with the reviewer named. */
+  const live = c.state !== undefined;
   const mayDecide = !c.decision && c.reviewer === me;
-  const mayRerun = !c.decision && (c.reviewer === me || c.claimant === me);
+  /* On the data engine a claim is checked again only by who started it: it reads what they may open. */
+  const mayRerun = !c.decision && !checking && (c.claimant === me || (c.reviewer === me && !(live && c.kind === 'claim')) || c.owner === me);
   const latest = summary.data?.load;
   const newerLoad = !!latest && !!c.load && !c.decision && Date.parse(latest.at) > Date.parse(c.load.at);
   const withdrawable = c.kind === 'claim' && c.claimant === me && !c.decision;
   const primary = primaryDecision(c.verdict);
-  const supports = c.artifacts.filter((a) => a.side === 'for');
+  const supports = c.artifacts.filter((a) => a.side === 'for' && !a.matched);
+  const found = c.artifacts.filter((a) => a.matched);
   const against = c.artifacts.filter((a) => a.side === 'against');
   const t = task.data;
   const d = desc.data;
@@ -92,7 +113,7 @@ export function CaseView({ id }: { id: string }) {
     setBusy(true);
     try {
       await repos.evidence.decide(c.id, what, why?.trim());
-      toast.show(DECISION[what].done);
+      toast.show(decisionDone(what, c, !!c.owner && c.owner !== me));
       setAsking(null);
       setReason('');
     } catch (e) {
@@ -105,7 +126,7 @@ export function CaseView({ id }: { id: string }) {
     setBusy(true);
     try {
       const n = await repos.evidence.rerun(c.id);
-      toast.show(`Checked again: ${VERDICT[n.verdict].label}`);
+      toast.show(n.state === 'checking' ? 'Checking again: the verdict appears here when it is in' : `Checked again: ${verdictTag(n).label}`);
     } catch (e) {
       toast.error(e);
     } finally {
@@ -114,7 +135,7 @@ export function CaseView({ id }: { id: string }) {
   };
   const withdraw = async () => {
     const ok = await softDelete({
-      confirm: { title: 'Withdraw this claim check?', body: 'The case leaves the review queue. You can undo this right after; a Data admin can restore it from Recently deleted for 30 days.', lost: ['Its verdict and what was checked'], confirmLabel: 'Withdraw check' },
+      confirm: { title: 'Withdraw this claim check?', body: 'The case leaves the review queue. You can undo this right after, or restore it from Recently deleted for 30 days.', lost: ['Its verdict and what was checked'], confirmLabel: 'Withdraw check' },
       remove: () => repos.evidence.withdrawClaim(c.id),
       restore: () => repos.evidence.restoreClaim(c.id),
       done: 'Claim check withdrawn',
@@ -122,20 +143,22 @@ export function CaseView({ id }: { id: string }) {
     if (ok) navigate(dataPaths.evidence);
   };
 
-  const banner = c.verdict === 'supported' ? 'good' : c.verdict === 'contradicted' ? 'bad' : c.verdict === 'cannot_check' ? 'gray' : 'warn';
+  const banner = checking || c.state === 'failed' ? 'gray' : c.verdict === 'supported' ? 'good' : c.verdict === 'contradicted' ? 'bad' : c.verdict === 'cannot_check' ? 'gray' : 'warn';
   return (
     <>
       <section className="di-card pad di-stack" aria-labelledby="di-case-h">
         <span className="di-small di-muted">
           {CASE_KIND[c.kind]}
-          {c.task ? ` · ${c.task}` : ''} · {c.meta} · reviewer {nameOf(c.reviewer)}
-          {c.version > 1 && !c.decision ? ` · re-checked ${whenLabel(c.updatedAt)}` : ''}
+          {c.task && !live ? ` · ${c.task}` : ''} · {c.meta} · reviewer {nameOf(c.reviewer)}
+          {live ? (c.checked && !checking ? ` · checked ${whenLabel(c.checked)}` : '') : c.version > 1 && !c.decision ? ` · re-checked ${whenLabel(c.updatedAt)}` : ''}
         </span>
         <h1 id="di-case-h">{c.subject}</h1>
         <div className={`di-ev-verdict ${banner}`} role="status">
-          <Tag tone={VERDICT[c.verdict].tone}>{VERDICT[c.verdict].label}</Tag>
-          <span className="di-grow">{c.summary}</span>
+          <Tag tone={verdictTag(c).tone}>{verdictTag(c).label}</Tag>
+          <span className="di-grow">{checking ? 'The verdict appears here when the check ends.' : c.summary}</span>
         </div>
+        {c.explanation && !checking ? <p>{c.explanation}</p> : null}
+        {c.note ? <p className="di-small di-muted">{c.note}</p> : null}
         {c.overrideRequest && !c.decision ? (
           <div className="di-warn" role="status">
             <span>
@@ -152,6 +175,7 @@ export function CaseView({ id }: { id: string }) {
               Re-run the check
             </Button>
           ) : null}
+          {checking ? null : <PackButton about={{ type: 'case', id: c.id }} />}
           {withdrawable ? (
             <Button size="sm" variant="danger" onClick={() => void withdraw()}>
               Withdraw this check
@@ -179,10 +203,10 @@ export function CaseView({ id }: { id: string }) {
                     </span>
                   </>
                 ) : (
-                  <span className="di-muted">No description: marked done, the task closes as not verified.</span>
+                  <span className="di-muted">{live ? 'No description is written for this task.' : 'No description: marked done, the task closes as not verified.'}</span>
                 )}
                 <div className="di-row center tight">
-                  <h3 className="di-grow">Evidence gate on {t.id}</h3>
+                  <h3 className="di-grow">{live ? 'Evidence gate' : `Evidence gate on ${t.id}`}</h3>
                   <Tag tone={!t.gate ? 'gray' : t.gate.status.met ? 'green' : 'amber'}>{!t.gate ? 'Not set' : t.gate.status.met ? 'Met' : 'Open'}</Tag>
                 </div>
                 {t.gate ? (
@@ -200,11 +224,11 @@ export function CaseView({ id }: { id: string }) {
                     ))}
                   </ul>
                 ) : (
-                  <span className="di-small di-muted">No gate: the task can close without a check.</span>
+                  <span className="di-small di-muted">{live ? 'Nothing says how to check this task.' : 'No gate: the task can close without a check.'}</span>
                 )}
                 {t.override ? <span className="di-small">Closed against the gate: “{t.override.reason}”</span> : null}
                 <Link className="di-small" to={dataPaths.evidenceTask(t.id)}>
-                  Open {t.id}
+                  {live ? 'Open the task' : `Open ${t.id}`}
                 </Link>
               </>
             )}
@@ -226,24 +250,31 @@ export function CaseView({ id }: { id: string }) {
       <section className="di-card di-ev-arts" aria-label="Artifacts">
         <Artifacts title="Supports" items={supports} tone="for" />
         <Artifacts title="Contradicts" items={against} tone="against">
-          {c.hiddenCount ? (
+          {c.hiddenCount && !live ? (
             <span className="di-small di-muted">
               {c.hiddenCount} more {c.hiddenCount === 1 ? 'artifact' : 'artifacts'} outside your access.
             </span>
           ) : null}
         </Artifacts>
+        {live ? (
+          <Artifacts title="Records in Brain" items={found} tone="found" none={c.recordsUnread ? 'Brain did not answer, so its records could not be read. That is not the same as finding none.' : c.hiddenCount ? 'None you can open.' : 'None found.'}>
+            {found.length ? <span className="di-note">Found by their words and dates. Nobody has judged what they say: open them to read them.</span> : null}
+            {found.length && c.recordsUnread ? <span className="di-note">Brain answered only in part, so there may be more.</span> : null}
+            {c.hiddenCount ? <span className="di-small di-muted">{c.hiddenCount} more outside your access.</span> : null}
+          </Artifacts>
+        ) : null}
       </section>
 
       {c.decision ? (
         <section className="di-card pad di-stack" aria-label="Decision">
           <h3>Decision</h3>
           <span>
-            <b>{DECISION[c.decision.what].label}</b> · {nameOf(c.decision.by)} · {whenLabel(c.decision.at)}
+            <b>{live ? decisionStatus(c.decision.what, c) : decisionLabel(c.decision.what, c)}</b> · {nameOf(c.decision.by)} · {whenLabel(c.decision.at)}
           </span>
           {c.decision.reason ? <span className="di-small">Reason: “{c.decision.reason}”</span> : null}
           <span className="di-note">A decided case is a record: it is kept and is never deleted.</span>
         </section>
-      ) : mayDecide ? (
+      ) : checking ? null : mayDecide ? (
         <section className="di-card pad di-stack" aria-label="Decide">
           {asking ? (
             <form
@@ -266,7 +297,7 @@ export function CaseView({ id }: { id: string }) {
               />
               <div className="di-row tight">
                 <Button type="submit" variant="primary" disabled={busy}>
-                  {asking === 'override' ? 'Accept with this reason' : 'Reopen with this reason'}
+                  {asking === 'override' ? 'Accept with this reason' : live ? 'Ask with this reason' : 'Reopen with this reason'}
                 </Button>
                 <Button
                   onClick={() => {
@@ -281,22 +312,22 @@ export function CaseView({ id }: { id: string }) {
           ) : (
             <div className="di-row center tight">
               <Button variant="primary" disabled={busy} onClick={() => void decide(primary)}>
-                {DECISION[primary].label}
+                {decisionLabel(primary, c)}
               </Button>
               {primary !== 'more' ? (
                 <Button disabled={busy} onClick={() => void decide('more')}>
-                  {DECISION.more.label}
+                  {decisionLabel('more', c)}
                 </Button>
               ) : null}
               {c.task ? (
                 <Button disabled={busy} onClick={() => setAsking('reopen')}>
-                  {DECISION.reopen.label}
+                  {decisionLabel('reopen', c)}
                 </Button>
               ) : null}
               <span className="di-grow" />
               {c.verdict !== 'supported' ? (
                 <Button variant="ghost" disabled={busy} onClick={() => setAsking('override')}>
-                  {DECISION.override.label}
+                  {decisionLabel('override', c)}
                 </Button>
               ) : null}
             </div>

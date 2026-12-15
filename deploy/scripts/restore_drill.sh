@@ -27,6 +27,8 @@ mc cp "$ALIAS/$BUCKET/$SOURCE_DB/$LATEST" "$TMP/restore.dump"
 psql -d postgres -q -c "CREATE DATABASE $SCRATCH_DB"
 psql -d "$SCRATCH_DB" -q -c "CREATE EXTENSION IF NOT EXISTS vector"
 pg_restore --no-owner --exit-on-error -d "$SCRATCH_DB" "$TMP/restore.dump"
+# A restored database has no planner statistics; without them the checks run into the time limit.
+vacuumdb --analyze-only --quiet "$SCRATCH_DB"
 if [ "${ORACLE:-run}" = "skip" ]; then echo "restore_ok (oracle skipped)"; exit 0; fi
 : "${ENGINE_DIR:?set ENGINE_DIR to run the oracle}"
 (cd "$ENGINE_DIR" && python -m scripts.verify_data)

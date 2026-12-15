@@ -20,6 +20,8 @@ def endpoint(monkeypatch):
     from app.config import settings
 
     cfg = settings()
+    # These tests read no database; the rule itself is tested in tests/ask/test_egress.py.
+    monkeypatch.setattr("app.modules.ask.egress.only_sample_data", lambda: True)
     monkeypatch.setattr(cfg, "model_provider", "openai")  # whatever the local .env chooses
     monkeypatch.setattr(cfg, "model_base_url", BASE)
     monkeypatch.setattr(cfg, "model_api_key", SecretStr("test-only-not-a-real-key"))

@@ -1,3 +1,4 @@
+import '../styles/evidence.css';
 import { Route, Routes } from 'react-router-dom';
 import { PlaybooksPage } from './PlaybooksPage';
 import { ReviewPage } from './ReviewPage';

@@ -1,0 +1,161 @@
+{
+  "wave": 3,
+  "passed": false,
+  "results": [
+    {
+      "agent": "admin-sources",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/admin tests/connectors",
+      "exit": 0,
+      "seconds": 22,
+      "tail": [
+        "......................................                                   [100%]",
+        "38 passed in 20.24s",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "admin-sources",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/admin src/features/data",
+      "exit": 0,
+      "seconds": 6,
+      "tail": [
+        "act(() => {",
+        "  /* fire events that update state */",
+        "});",
+        "/* assert on the output */",
+        "",
+        "This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act"
+      ]
+    },
+    {
+      "agent": "ask-mcp",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/ask tests/search tests/mcp",
+      "exit": 0,
+      "seconds": 103,
+      "tail": [
+        "........................................................................ [ 40%]",
+        "........................................................................ [ 80%]",
+        "..................................                                       [100%]",
+        "178 passed in 101.02s (0:01:41)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "ask-mcp",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/ask src/features/data",
+      "exit": 0,
+      "seconds": 7,
+      "tail": [
+        "   ✓ search in the top bar > opens from a button of its own where the box does not fit 306ms",
+        "",
+        " Test Files  19 passed (19)",
+        "      Tests  230 passed (230)",
+        "   Start at  01:06:03",
+        "   Duration  5.52s (transform 1.36s, setup 154ms, collect 3.35s, tests 3.25s, environment 967ms, prepare 1.43s)"
+      ]
+    },
+    {
+      "agent": "data-lens",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/lens tests/tasks",
+      "exit": 0,
+      "seconds": 146,
+      "tail": [
+        "........................................................................ [ 96%]",
+        "...                                                                      [100%]",
+        "75 passed in 142.30s (0:02:22)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "data-lens",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/lens src/data/sheets src/features/data",
+      "exit": 0,
+      "seconds": 7,
+      "tail": [
+        "   ✓ Data Lens signals > lists open signals by severity and filters them from the panel 496ms",
+        "",
+        " Test Files  24 passed (24)",
+        "      Tests  282 passed (282)",
+        "   Start at  01:08:36",
+        "   Duration  6.07s (transform 1.70s, setup 490ms, collect 8.16s, tests 6.32s, environment 2.74s, prepare 1.90s)"
+      ]
+    },
+    {
+      "agent": "databoards",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/boards",
+      "exit": 0,
+      "seconds": 120,
+      "tail": [
+        "........................................................................ [100%]",
+        "72 passed in 117.84s (0:01:57)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "databoards",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/boards src/features/data",
+      "exit": 0,
+      "seconds": 8,
+      "tail": [
+        "   ✓ the Databoards workspace > follows a board for the person and moves it into Following 3310ms",
+        "",
+        " Test Files  24 passed (24)",
+        "      Tests  303 passed (303)",
+        "   Start at  01:10:42",
+        "   Duration  7.26s (transform 1.54s, setup 342ms, collect 6.68s, tests 11.51s, environment 2.24s, prepare 1.69s)"
+      ]
+    },
+    {
+      "agent": "datarooms",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/rooms",
+      "exit": 0,
+      "seconds": 85,
+      "tail": [
+        "..............................................                           [100%]",
+        "46 passed in 80.54s (0:01:20)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "datarooms",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/rooms src/features/data",
+      "exit": 1,
+      "seconds": 14,
+      "tail": [
+        "    107|       await new Promise((r) => setTimeout(r, WAIT.every));",
+        "    108|       now = await http.call<T>('GET', `${at}/${seg(first.job)}`);",
+        " ❯ Object.createFromSentence src/features/data/http/boards.ts:123:20",
+        " ❯ src/features/data/http/boards.test.ts:79:12",
+        "",
+        "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯"
+      ],
+      "rerun": "First run failed: a web test gave a stand-in worker 40 ms. The test was corrected and this check run again."
+    },
+    {
+      "agent": "evidence",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/evidence",
+      "exit": 0,
+      "seconds": 162,
+      "tail": [
+        "........................................................................ [ 72%]",
+        "...........................                                              [100%]",
+        "99 passed in 158.05s (0:02:38)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "evidence",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/evidence src/features/data",
+      "exit": 0,
+      "seconds": 10,
+      "tail": [
+        "act(() => {",
+        "  /* fire events that update state */",
+        "});",
+        "/* assert on the output */",
+        "",
+        "This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act"
+      ]
+    }
+  ]
+}

@@ -75,8 +75,8 @@ export function mayUseModule(access: Pick<MyAccess, 'role'>, module: ModuleId): 
  * My alerts and My watches live under Data Lens, but anyone who can see a figure may alert on it.
  */
 export function isPersonalPath(module: ModuleId, rest: string): boolean {
-  /* A task's own page (Evidence, `tasks/<ref>`): its owner, raiser and watchers open it without Evidence review rights; the task's access is checked when it loads. */
-  if (module === 'evidence' && /^tasks\/[^/]+\/?$/.test(rest)) return true;
+  /* A task's own page (Evidence, `tasks/<ref>`): its owner, raiser and watchers open it without Evidence review rights; the task's access is checked when it loads. The tracked tasks list is cut the same way, to the tasks the person is on. */
+  if (module === 'evidence' && /^(tasks\/[^/]+|tracked)\/?$/.test(rest)) return true;
   return module === 'lens' && /^(alerts|watches)(\/|$)/.test(rest);
 }
 

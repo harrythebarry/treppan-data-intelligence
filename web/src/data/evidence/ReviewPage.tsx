@@ -10,7 +10,7 @@ import { dataPaths } from '../paths';
 import { useDataResource } from '../useData';
 import { CaseView } from './CaseView';
 import { ClaimSheet } from './ClaimSheet';
-import { CASE_FILTERS, CASE_KIND, caseCounts, caseStatus, filterCases, isCaseFilter, VERDICT } from './labels';
+import { CASE_FILTERS, CASE_KIND, caseCounts, caseStatus, filterCases, isCaseFilter, verdictTag } from './labels';
 import { LoadError } from './LoadError';
 import { useReturnFocus } from './useReturnFocus';
 
@@ -91,7 +91,7 @@ export function ReviewPage() {
                     {CASE_KIND[c.kind]}
                     {c.roadmap ? ' · roadmap' : ''}
                   </span>
-                  <Tag tone={VERDICT[c.verdict].tone}>{VERDICT[c.verdict].label}</Tag>
+                  <Tag tone={verdictTag(c).tone}>{verdictTag(c).label}</Tag>
                 </span>
                 <b>{c.subject}</b>
                 <span className="di-small di-muted">

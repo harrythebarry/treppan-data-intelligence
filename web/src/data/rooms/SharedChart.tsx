@@ -12,11 +12,11 @@ import { LineChart } from '../widgets/charts/LineChart';
 import { deltaOf, fmt, summarize } from '../widgets/format';
 import { WidgetMenu } from '../widgets/WidgetMenu';
 import { useRoom } from './roomContext';
-import { figureTitle, monthLabels } from './rules';
+import { figureNote, figureTitle, monthLabels } from './rules';
 
 /**
  * The room's shared chart: its figure on its slice, on the same load for every member, with the widget's Evidence
- * button and menu. A member whose access does not cover the figure sees the lock (and can still read and post).
+ * button and menu. A member whose access stops covering the figure can no longer open the room; until the page knows, the chart locks.
  */
 export function SharedChart() {
   const { room, kpi, widget } = useRoom();
@@ -29,12 +29,12 @@ export function SharedChart() {
 
   let body;
   if (!kpi) body = <div className="di-skel" style={{ height: 150 }} aria-hidden="true" />;
-  else if (!visible) body = <AccessLock>The room’s figure is not in your access. You can still read the thread and post.</AccessLock>;
+  else if (!visible) body = <AccessLock>The room’s figure is not in your access.</AccessLock>;
   else if (fig.error) body = isDataError(fig.error, 'out_of_scope') || isDataError(fig.error, 'forbidden') ? <AccessLock /> : <DataUnavailable onRetry={() => void fig.reload()} />;
   else if (!fig.data) body = <div className="di-skel" style={{ height: 150 }} aria-hidden="true" />;
   else {
     const f = fig.data;
-    const line: WidgetDataOf<'line'> = { kind: 'line', unit: kpi.unit, labels: monthLabels(f.load.at, f.trend.length), series: [{ name: room.slice, values: f.trend, tone: 'viz1' }], ...(f.target !== undefined ? { target: f.target } : {}) };
+    const line: WidgetDataOf<'line'> = { kind: 'line', unit: kpi.unit, labels: monthLabels(f.load.asOf ?? f.load.at, f.trend.length), series: [{ name: room.slice, values: f.trend, tone: 'viz1' }], ...(f.target !== undefined ? { target: f.target } : {}) };
     const d = deltaOf(f, kpi.unit, kpi.up);
     body = (
       <>
@@ -45,10 +45,11 @@ export function SharedChart() {
             <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
             {d.text}
           </span>
-          <span className="di-small di-muted">{f.target !== undefined ? `target ${fmt(f.target, kpi.unit)}` : 'vs last load'}</span>
+          <span className="di-small di-muted">{figureNote(f, kpi.unit, 'vs last load')}</span>
         </div>
         <div className="di-room-chart">
           <LineChart data={line} summary={summarize(title, line)} />
+          {f.period ? <span className="di-note">The line is month by month; the figure above it is {f.period.toLowerCase()}.</span> : null}
         </div>
       </>
     );

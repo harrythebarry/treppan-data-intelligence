@@ -1,0 +1,198 @@
+# How people name each KPI. Code matches a question to one KPI with these words and calls no model.
+#
+#   ask     a question that this file answers with that KPI; offered as a suggestion, and tested.
+#   say     sets of words: a question that holds every word of a set names the KPI. The KPI's own label is always one.
+#           The longest set wins, so "free cash" is never read as "cash". Plurals and accents do not matter.
+#   also    words that may stand beside them without changing which figure is meant.
+#   spoken  the KPI's name read aloud, where its label holds a number. The spoken line carries no digit.
+#
+# A word in the question that nothing here explains stops the match: the person is told which word, and no figure is
+# shown. Add a word only when every figure it would let through is the right one. A month-end series (CASH_CLOSING and
+# the like) has no single value, so it is not listed; its balance answers for a month end.
+kpis:
+  CASH_RECEIPTS:
+    ask: What are our cash receipts year to date?
+    say: [cash receipt, cash received, cash came in, money received, money came in]
+    also: [bank, account]
+  CASH_PAYMENTS:
+    ask: What are our cash payments year to date?
+    say: [cash payment, cash paid, cash went out, money paid, money went out, cash spent]
+    also: [bank, account]
+  NET_CASH_MOVEMENT:
+    ask: What is net cash movement this month?
+    say: [net cash movement, cash movement, net cash flow]
+  CASH_BALANCE:
+    ask: What is our cash balance?
+    say: [cash, cash balance, bank balance, cash bank, money bank]
+    also: [bank, account, balance, hand, total]
+  FREE_CASH:
+    ask: How much free cash do we have?
+    say: [free cash, available cash, cash available, unrestricted cash, cash operating account]
+    also: [available, balance, use, bank, account]
+  RESTRICTED_CASH:
+    ask: How much cash is held in escrow and retention accounts?
+    say: [escrow retention, restricted cash, escrow cash, cash escrow, retention cash, escrow retention cash]
+    also: [account, balance, bank]
+  UNRECONCILED_LINES:
+    ask: How many bank lines are unreconciled?
+    say: [unreconciled line, unreconciled bank line, unreconciled transaction, bank line reconciled not]
+    also: [bank, transaction, statement]
+  UNRECONCILED_AMOUNT:
+    ask: What is the unreconciled amount at the bank?
+    say: [unreconciled amount, unreconciled value, unreconciled balance]
+    also: [bank, line]
+  AR_OPEN:
+    ask: What are receivables outstanding?
+    say: [receivable, customer owe, owe us, we owed, receivable outstanding, customer owe us]
+    also: [customer, outstanding, open, invoice, buyer]
+  AR_OVERDUE:
+    ask: How much of our receivables is overdue?
+    say: [receivable overdue, overdue, customer overdue, arrear, customer arrear, overdue receivable customer]
+    also: [customer, invoice, outstanding, buyer, past, due]
+  AR_OVERDUE_90:
+    ask: How much has been overdue for more than 90 days?
+    say: [overdue 90 day, receivable 90 day, receivable over 90 day, overdue more 90 day]
+    also: [overdue, more, than, over, customer, invoice, past, due]
+    spoken: Long-overdue receivables
+  DSO:
+    ask: What is our days sales outstanding?
+    say: [dso, day sale outstanding, customer take pay]
+    also: [long, day]
+  COLLECTIONS_PLAN:
+    ask: How much in instalments fell due last month?
+    say: [instalment due, instalment fell due, collection plan amount, instalment fall due]
+    also: [plan, payment]
+  COLLECTIONS_ACTUAL:
+    ask: How much was collected against plan last month?
+    say: [collected, collected plan, collected against plan, collected instalment]
+    also: [instalment, plan, against, customer]
+  COLLECTIONS_VS_PLAN:
+    ask: How are collections running against plan this quarter?
+    say: [collection rate, collection plan, collection against plan, collection vs plan, collection versus plan, collection performance]
+    also: [percentage, percent, "%", share, rate]
+  COLLECTIONS_SHORTFALL:
+    ask: What is the collections shortfall this quarter?
+    say: [collection shortfall, instalment yet collected, instalment not yet collected, uncollected instalment due]
+    also: [plan, against, due]
+  AP_OPEN:
+    ask: How much do we owe vendors?
+    say: [payable, owe vendor, owe supplier, we owe vendor, we owe supplier, payable outstanding, vendor owed, supplier owed]
+    also: [vendor, supplier, outstanding, open, invoice, unpaid]
+  AP_OVERDUE:
+    ask: How much of our payables is overdue?
+    say: [payable overdue, vendor overdue, supplier overdue, owe vendor overdue, owe supplier overdue]
+    also: [vendor, supplier, invoice, past, due]
+  AP_DUE_30:
+    ask: How much falls due to vendors in the next 30 days?
+    say: [payable due 30 day, vendor due 30 day, supplier due 30 day, payable 30 day, due vendor next 30 day]
+    also: [fall, falling, next, vendor, supplier, invoice, within]
+    spoken: Payables due soon
+  DPO:
+    ask: What is our days payables outstanding?
+    say: [dpo, day payable outstanding, we take pay vendor, we take pay supplier]
+    also: [long, day]
+  REVENUE:
+    ask: What is revenue year to date?
+    say: [revenue, turnover]
+    also: [earned, billed]
+  COST_OF_SALES:
+    ask: What is our cost of sales year to date?
+    say: [cost sale, direct cost]
+  GROSS_MARGIN:
+    ask: What is our gross margin year to date?
+    say: [gross margin, gross profit]
+  GROSS_MARGIN_PCT:
+    ask: What is the gross margin percentage year to date?
+    say: [gross margin percentage, gross margin percent, "gross margin %", gross margin rate, gross profit percentage]
+  OPERATING_COST:
+    ask: What is our operating cost year to date?
+    say: [operating cost, operating expense, overhead, opex]
+    also: [expense, cost]
+  NET_RESULT:
+    ask: What is the group's net result this quarter?
+    say: [net result, net profit, profit, net loss, bottom line, net income]
+    also: [loss]
+  SALES_VALUE:
+    ask: What was the value of unit sales last month?
+    say: [sale value, value unit sale, sale, unit sale value, contract value signed]
+    also: [unit, contract, signed, worth]
+  UNITS_SOLD:
+    ask: How many units were sold last month?
+    say: [unit sold, unit sale number, apartment sold]
+    also: [contract, signed]
+  PROJECT_BUDGET:
+    ask: What is our project budget?
+    say: [project budget, budget, cost budget, approved budget]
+    also: [cost, project]
+  PROJECT_ACTUAL_COST:
+    ask: What is our project cost to date?
+    say: [project cost date, cost date, project cost, spent project, project spent]
+    also: [spent, date]
+  COST_TO_COMPLETE:
+    ask: What is our cost to complete?
+    say: [cost complete, left spend project, cost finish, remaining cost]
+    also: [project, still, remaining]
+  BUDGET_USED_PCT:
+    ask: How much of the project budget is used?
+    say: [budget used, project budget used, budget spent, budget consumed]
+    also: [percentage, percent, "%", project, share]
+  CASH_EXPOSURE:
+    ask: What is our project cash exposure?
+    say: [cash exposure, project cash exposure, exposure, funding gap]
+    also: [project]
+  ESCROW_BALANCE:
+    ask: What is our project escrow balance?
+    say: [project escrow balance, escrow balance, escrow account balance, escrow]
+    also: [project, account, balance]
+  UNCOLLECTED_INSTALMENTS:
+    ask: What are our contracted instalments not yet collected?
+    say: [contracted instalment, contracted instalment yet collected, contracted instalment not yet collected]
+    also: [yet, not, still, collect]
+  OUTPUT_VAT:
+    ask: What is our output VAT year to date?
+    say: [output vat, vat charged, vat sale]
+  INPUT_VAT:
+    ask: What is our recoverable input VAT year to date?
+    say: [input vat, recoverable vat, recoverable input vat]
+  NET_VAT:
+    ask: What is our net VAT year to date?
+    say: [net vat]
+    also: [position]
+  VAT_VARIANCE:
+    ask: What is our VAT variance year to date?
+    say: [vat variance]
+  VAT_BLOCKED:
+    ask: How much VAT refund is blocked?
+    say: [vat blocked, vat refund blocked, blocked vat refund]
+    also: [return]
+  VAT_REFUND_PENDING:
+    ask: How much VAT refund is pending?
+    say: [vat refund pending, vat refund, vat refund claimed, vat pending]
+    also: [waiting, claim]
+  OPEN_PERIODS:
+    ask: How many accounting periods are still open?
+    say: [period open, period not closed, period close, month open, period closed not, accounting period open]
+    also: [accounting, month, close]
+  SCHEDULED_RECEIPTS:
+    ask: What instalment receipts are scheduled over the next 13 weeks?
+    say: [scheduled receipt, scheduled instalment receipt, receipt scheduled]
+    also: [instalment, over]
+  SCHEDULED_PAYMENTS:
+    ask: What vendor payments are scheduled over the next 13 weeks?
+    say: [scheduled payment, scheduled vendor payment, payment scheduled]
+    also: [vendor, over]
+
+# Words that ask for a figure and say nothing about which one.
+filler: >
+  a about an and any are at be been being can could current currently did do does doing done fakhruddin figure figures for
+  get gets give go going group group's had has have hello held hey hi how i in is it its just know latest let like look looking
+  many may me might moment money much my need now number of ok okay on our ours please position quick quickly really right
+  say see should show so stand standing still tell than thank thanks that the their there these they this those to today
+  total up us value very want was we were what whats where will with would you your company companies whole across all
+  business businesses running run amount level fell fall
+
+# These ask for more than one figure, or for one the catalogue does not define. They give a clearer refusal.
+breakdown: >
+  by which who whom whose per each breakdown break split list rank ranking top bottom largest biggest highest lowest smallest
+  worst best most least trend history monthly weekly compare compared comparison versus vs between every average mean
+  median month months

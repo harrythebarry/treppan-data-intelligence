@@ -86,7 +86,8 @@ backup into a scratch database named `tdi_test_restore_*` (it refuses any other 
 1. Scale the writers down: `kubectl -n <ns> scale deploy/engine-api deploy/engine-worker --replicas=0`.
 2. Suspend the CronJobs: `kubectl -n <ns> patch cronjob scheduled-load -p '{"spec":{"suspend":true}}'`.
 3. Fetch the dump with `mc cp`, then in the postgres pod (`kubectl exec`): create an empty database, enable
-   `vector`, `pg_restore --no-owner --exit-on-error -d <db> <dump>`. Do this into a new database first, check it, then
+   `vector`, `pg_restore --no-owner --exit-on-error -d <db> <dump>`, then `vacuumdb --analyze-only <db>`: a restored
+   database has no planner statistics, and until it has, the first figures run into the time limit. Do this into a new database first, check it, then
    swap names; never restore over the live database in place.
 4. Run the migration Job (it is a no-op when the dump is current), scale up, un-suspend, check `/health/ready`.
 5. Loads that landed after the backup are re-imported by the next scheduled load; people are not re-told a change

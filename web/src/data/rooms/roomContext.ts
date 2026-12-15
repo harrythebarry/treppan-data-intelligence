@@ -8,6 +8,8 @@ export interface RoomValue {
   kpi?: Kpi;
   /** The KPI tile that draws the room's figure (for the widget menu, Raise task and Add data). */
   widget?: Widget;
+  /** The widgets were read, so a missing `widget` means there is none. */
+  widgetsLoaded: boolean;
   /** KPI names, for telling a name ("Payables due in 30 days") from a figure in a title. */
   kpiLabels: string[];
   me?: string;

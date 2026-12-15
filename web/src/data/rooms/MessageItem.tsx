@@ -12,10 +12,11 @@ import { dataPaths } from '../paths';
 import { usePersona } from '../persona/usePersona';
 import { AnswerCard } from '../sheets/AnswerCard';
 import { usePeople } from '../useData';
+import { ClaimVerdict } from './ClaimVerdict';
 import { DataCard } from './DataCard';
 import { EvidenceSheet } from './EvidenceSheet';
 import { useRoom } from './roomContext';
-import { dateTime } from './rules';
+import { dateTime, evidenceKey } from './rules';
 
 /**
  * One message in the thread. Its author may edit or delete it while the room is open (a deleted message keeps its
@@ -70,6 +71,8 @@ export function MessageItem({ message: m }: { message: Message }) {
     setBusy(true);
     try {
       const out = await rooms.checkClaim(room.id, m.id);
+      /* The data engine answers with a check that is running; the mocks send the claim to a case at once. */
+      if (out.check) return toast.show('Checking the claim against the data. The result appears on your message');
       toast.show('Claim sent to Evidence Intelligence. The message is released', can('evidence') && out.claim ? { link: { label: 'See the case', to: dataPaths.evidenceCase(out.claim) } } : {});
     } catch (e) {
       toast.error(e);
@@ -123,33 +126,38 @@ export function MessageItem({ message: m }: { message: Message }) {
       <>
         {m.text ? <p className="di-room-text">{m.text}</p> : null}
         {m.textHidden ? <AccessLock>A message stating figures outside your data access.</AccessLock> : null}
-        {m.held && !mine ? <p className="di-note">A message here is held: it states a figure and waits for evidence or a claim check.</p> : null}
+        {m.held && !mine ? <p className="di-note">{open ? 'A message here is held: it states a figure and waits for evidence or a claim check.' : 'A message here was still held when the room closed: it stated a figure without evidence.'}</p> : null}
         {m.held && mine ? (
           <div className="di-warn di-room-held" role="note">
-            <span className="di-grow">Held: it states a figure without evidence. Others see it once you attach evidence or check the claim.</span>
-            {open ? (
+            <span className="di-grow">{!open ? 'Held when the room closed: it states a figure without evidence, so the others never saw it.' : m.check?.state === 'done' ? 'Still held: the data could not settle this figure. Attach evidence, or say it another way.' : 'Held: it states a figure without evidence. Others see it once you attach evidence or check the claim.'}</span>
+            {open && m.check?.state !== 'checking' ? (
               <>
                 <Button size="sm" onClick={() => setAttach(true)} disabled={busy}>
                   Attach evidence
                 </Button>
                 <Button size="sm" onClick={() => void check()} disabled={busy}>
-                  Check the claim
+                  {m.check ? 'Check again' : 'Check the claim'}
                 </Button>
               </>
             ) : null}
           </div>
         ) : null}
         {m.card ? <AnswerCard card={m.card} /> : null}
-        {m.cardHidden ? <AccessLock>An answer card on figures outside your data access.</AccessLock> : null}
+        {m.cardHidden ? <AccessLock>An answer card was posted here, on figures your role does not include.</AccessLock> : null}
         {m.data ? <DataCard data={m.data} /> : null}
         {m.evidence.length ? (
           <div className="di-chips" aria-label="Evidence">
-            {m.evidence.map((e) => (
-              <Tag key={`${e.kind}:${e.ref}:${e.label}`} tone="gray">{`Evidence: ${e.label}`}</Tag>
+            {m.evidence.map((e, i) => (
+              <Tag key={`${i}:${evidenceKey(e)}`} tone="gray">{e.hidden ? e.label : `Evidence: ${e.label}`}</Tag>
             ))}
           </div>
         ) : null}
-        {m.claim ? (
+        {m.check ? <ClaimVerdict check={m.check} /> : null}
+        {m.claim && m.check ? (
+          <Link className="di-small" to={dataPaths.evidenceCase(m.claim)}>
+            See the Evidence case
+          </Link>
+        ) : m.claim ? (
           <span className="di-small di-muted">
             Claim check started ·{' '}
             {can('evidence') ? <Link to={dataPaths.evidenceCase(m.claim)}>see the case</Link> : 'in Evidence Intelligence'}

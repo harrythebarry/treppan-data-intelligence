@@ -28,6 +28,36 @@ export const DECISION: Record<CaseDecision, { label: string; done: string; statu
   override: { label: 'Accept anyway, with a reason', done: 'Accepted with your reason, recorded on the case', status: 'Accepted anyway, with a reason' },
 };
 
+/**
+ * A case from the data engine is about a task that Brain holds: deciding it records the decision and tells the task's
+ * owner, and the task's own status is changed in Brain. Its words say that, and no more.
+ */
+const ASKED = { label: 'Ask to reopen the task', status: 'Asked to reopen it, with a reason' };
+const isLive = (c: Pick<Case, 'state'>): boolean => c.state !== undefined;
+
+/** A decision's button on this case. */
+export function decisionLabel(what: CaseDecision, c: Pick<Case, 'state'>): string {
+  return what === 'reopen' && isLive(c) ? ASKED.label : DECISION[what].label;
+}
+
+/** A decision as everyone reads it on this case. */
+export function decisionStatus(what: CaseDecision, c: Pick<Case, 'state'>): string {
+  return what === 'reopen' && isLive(c) ? ASKED.status : DECISION[what].status;
+}
+
+/** What the decider is told once it is recorded. `tells`: somebody else owns the task, and hears of it. */
+export function decisionDone(what: CaseDecision, c: Pick<Case, 'state'>, tells: boolean): string {
+  if (!isLive(c)) return DECISION[what].done;
+  return `${decisionStatus(what, c)}: recorded on the case${tells ? ', and the task’s owner is told' : ''}`;
+}
+
+/** A case's verdict as a tag: while it is being checked, or when the check did not finish, it has none. */
+export function verdictTag(c: Pick<Case, 'state' | 'verdict'>): { label: string; tone: Tone } {
+  if (c.state === 'checking') return { label: 'Checking', tone: 'gray' };
+  if (c.state === 'failed') return { label: 'Not checked', tone: 'gray' };
+  return VERDICT[c.verdict];
+}
+
 /** The decision a verdict leads with (the case page's primary button). */
 export function primaryDecision(verdict: Verdict): CaseDecision {
   if (verdict === 'supported') return 'accept';
@@ -58,8 +88,8 @@ export function caseCounts(cases: readonly Case[]): Record<CaseFilter, number> {
 }
 
 /** How a case reads in its status line, the same for every reader whoever decided it. */
-export function caseStatus(c: Pick<Case, 'decision' | 'overrideRequest'>): string {
-  if (c.decision) return DECISION[c.decision.what].status;
+export function caseStatus(c: Pick<Case, 'decision' | 'overrideRequest' | 'state'>): string {
+  if (c.decision) return decisionStatus(c.decision.what, c);
   return c.overrideRequest ? 'Open · asked to close it anyway' : 'Open';
 }
 
@@ -87,6 +117,7 @@ export const SOURCE_KINDS: { kind: SourceKind; label: string }[] = [
   { kind: 'bank', label: 'Bank lines' },
   { kind: 'ledger', label: 'The ledger' },
   { kind: 'mail', label: 'Mail' },
+  { kind: 'whatsapp', label: 'WhatsApp' },
   { kind: 'documents', label: 'The project’s documents' },
   { kind: 'meeting', label: 'Meeting minutes' },
   { kind: 'portal', label: 'A portal’s confirmation' },
@@ -96,19 +127,19 @@ export const SOURCE_KINDS: { kind: SourceKind; label: string }[] = [
 
 export const DRAFTED_FROM: Record<string, string> = { meeting: 'a meeting', figure: 'a figure', room: 'a Dataroom', checklist: 'the close checklist', playbook: 'a playbook', manual: 'written by hand' };
 
-/** "2026-12-05" → "5 Dec 2026". */
+/** "2026-12-05" → "5 Dec 2026". A day stays that day everywhere; a moment is shown in the reader's own time. */
 export function dayLabel(iso: string | undefined): string {
   if (!iso) return '–';
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...(iso.length === 10 ? { timeZone: 'UTC' } : {}) });
 }
 
-/** "21 Nov, 09:40" for an activity time. */
+/** "21 Nov, 09:40" for an activity time, in the reader's own time. */
 export function whenLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 /** Whole days a due date is past `now` (0 when not late). */

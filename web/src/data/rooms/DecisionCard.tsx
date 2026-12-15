@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { isDataError } from '../../features/data/errors';
-import type { Decision } from '../../features/data/types';
+import type { Decision, Kpi } from '../../features/data/types';
 import { AccessLock } from '../common/AccessLock';
 import { Button } from '../common/Button';
 import { TextField } from '../common/Field';
@@ -9,6 +9,7 @@ import { useConfirm } from '../common/confirm';
 import { useToast } from '../common/toast';
 import { useRepos } from '../context';
 import { usePeople } from '../useData';
+import { DecisionTaskList } from './DecisionTasks';
 import { useRoom } from './roomContext';
 import { shortDate, toAnswer } from './rules';
 
@@ -16,7 +17,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 const HIDDEN = 'A decision stating figures outside your data access.';
 
 /** Decisions recorded before the room was reopened and since superseded: kept as the record, read only. */
-function RecordedEarlier({ decisions }: { decisions: Decision[] }) {
+function RecordedEarlier({ decisions, kpi }: { decisions: Decision[]; kpi?: Kpi }) {
   const { nameOf } = usePeople();
   return (
     <section className="di-hint" aria-label="Decisions recorded earlier">
@@ -26,6 +27,7 @@ function RecordedEarlier({ decisions }: { decisions: Decision[] }) {
           <li key={`${d.by}:${d.recordedAt ?? ''}`} className="di-small">
             {d.textHidden ? <AccessLock>{HIDDEN}</AccessLock> : <b>{d.text}</b>} · {nameOf(d.by)}
             {d.recordedAt ? `, recorded ${shortDate(d.recordedAt)}` : ''}
+            {d.tasks?.length ? <DecisionTaskList tasks={d.tasks} kpi={kpi} /> : null}
           </li>
         ))}
       </ul>
@@ -39,7 +41,7 @@ function RecordedEarlier({ decisions }: { decisions: Decision[] }) {
  * decision is kept as the record: no one answers or withdraws it.
  */
 export function DecisionCard() {
-  const { room, me, open } = useRoom();
+  const { room, me, open, kpi } = useRoom();
   const { rooms } = useRepos();
   const { nameOf, personOf } = usePeople();
   const toast = useToast();
@@ -51,7 +53,7 @@ export function DecisionCard() {
   /* One write at a time, even within the same tick (Enter pressed twice). */
   const inFlight = useRef(false);
   const d = room.decision;
-  const earlier = room.recorded?.length ? <RecordedEarlier decisions={room.recorded} /> : null;
+  const earlier = room.recorded?.length ? <RecordedEarlier decisions={room.recorded} kpi={kpi} /> : null;
   if (!d) return earlier;
 
   const mine = d.by === me;
@@ -98,7 +100,7 @@ export function DecisionCard() {
     const answers = [...(d.agreed.length ? [count(d.agreed.length, 'agreement', 'agreements')] : []), ...(d.disagreed.length ? [count(d.disagreed.length, 'disagreement', 'disagreements')] : [])];
     const ok = await confirm({
       title: 'Withdraw your proposed decision?',
-      body: `${d.textHidden ? 'Your decision' : `“${d.text}”`} is taken off the table${answers.length ? `, with its answers so far (${answers.join(' and ')})` : ''}. Undo puts it back as it was.`,
+      body: `${d.textHidden ? 'Your decision' : `“${d.text}”`} is taken off the table${answers.length ? `, with its answers so far (${answers.join(' and ')})` : ''}${d.tasks?.length ? `. Its ${count(d.tasks.length, 'task is', 'tasks are')} not raised` : ''}. Undo puts it back as it was.`,
       lost: answers,
       confirmLabel: 'Withdraw',
       danger: true,
@@ -132,6 +134,7 @@ export function DecisionCard() {
               {d.agreed.length ? `${d.agreed.map(nameOf).join(', ')} agreed` : 'No one has agreed yet'}
               {pending.length && !d.recordedAt ? ` · ${pending.map(nameOf).join(', ')} to answer` : ''}
             </span>
+            {d.tasks?.length ? <DecisionTaskList tasks={d.tasks} kpi={kpi} /> : null}
             {d.disagreed.length ? (
               <ul className="di-room-dis">
                 {d.disagreed.map((x) => (

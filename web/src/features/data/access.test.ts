@@ -71,6 +71,12 @@ describe('what a role may do', () => {
     expect(isPersonalPath('lens', 's1')).toBe(false);
     expect(isPersonalPath('rooms', 'alerts')).toBe(false);
   });
+
+  it('opens a task and the tracked tasks to a watcher without Evidence, and nothing else of Evidence', () => {
+    for (const rest of ['tasks/FIN-41', 'tasks/FIN-41/', 'tracked', 'tracked/']) expect(isPersonalPath('evidence', rest)).toBe(true);
+    for (const rest of ['', 'fin41', 'playbooks', 'tasks', 'tracked/fin41', 'trackedly', 'tasks/FIN-41/edit']) expect(isPersonalPath('evidence', rest)).toBe(false);
+    for (const module of ['boards', 'lens', 'rooms', 'admin'] as const) expect(isPersonalPath(module, 'tracked')).toBe(false);
+  });
 });
 
 describe('no figure in a title', () => {

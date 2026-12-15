@@ -16,6 +16,7 @@ import { MessageItem } from './MessageItem';
 import { RoomContext, type RoomValue } from './roomContext';
 import { RoomHeader } from './RoomHeader';
 import { RoomSide } from './RoomSide';
+import { useRoomFeed, type FeedState } from './useRoomFeed';
 import { RoomsPanel } from './RoomsPanel';
 import { evidenceChoices, isClosed, kpiOf, mainWidget } from './rules';
 import { SharedChart } from './SharedChart';
@@ -28,6 +29,26 @@ function Shell({ children, busy }: { children: ReactNode; busy?: boolean }) {
         <div className="di-page">{children}</div>
       </main>
     </>
+  );
+}
+
+/** How many messages there are, and whether new ones appear by themselves. */
+function Posted({ count, feed }: { count: number; feed: FeedState }) {
+  return (
+    <span className="di-room-posted">
+      {count} {count === 1 ? 'message' : 'messages'}
+      {feed === 'live' ? (
+        <span className="di-room-live" title="New messages, decisions and changes appear here as they happen">
+          <i aria-hidden="true" />
+          Live
+        </span>
+      ) : feed === 'waiting' ? (
+        <span className="di-room-live off" role="status" title="New messages will appear once the connection is back. Reloading the page also brings them.">
+          <i aria-hidden="true" />
+          Reconnecting
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -45,6 +66,9 @@ export function RoomPage() {
 
   const r = room.data;
   const reloadRoom = room.reload;
+  /* A lost right or a deleted room takes the page away at once; a read that only failed leaves what was read. */
+  const lost = isDataError(room.error, 'forbidden') || isDataError(room.error, 'out_of_scope') || isDataError(room.error, 'not_found');
+  const feed = useRoomFeed(r && !lost ? id : undefined);
   const value = useMemo<RoomValue | null>(() => {
     if (!r) return null;
     const kpi = kpiOf(kpis.data, r.kpi);
@@ -55,6 +79,7 @@ export function RoomPage() {
       messages: msgs,
       kpi,
       widget: widgets.data ? mainWidget(r.kpi, widgets.data) : undefined,
+      widgetsLoaded: !!widgets.data,
       kpiLabels: (kpis.data ?? []).map((k) => k.label),
       me: me?.id,
       isOwner: r.owner === me?.id,
@@ -73,13 +98,15 @@ export function RoomPage() {
     if (roomId && unread > 0) rooms.markRead(roomId).catch(() => undefined);
   }, [roomId, unread, rooms]);
 
-  if (room.error) {
+  if (room.error && (lost || !r)) {
     const e = room.error;
     return (
       <Shell>
         <h1>Room</h1>
         <div className="di-card pad di-stack">
-          {isDataError(e, 'forbidden') || isDataError(e, 'out_of_scope') ? (
+          {isDataError(e, 'out_of_scope') ? (
+            <AccessLock title="Your data access does not cover this room.">A room is open only to people who see the figure it is about. An admin sets what you can see.</AccessLock>
+          ) : isDataError(e, 'forbidden') ? (
             <AccessLock title="You are not a member of this room.">Ask its owner to invite you.</AccessLock>
           ) : isDataError(e, 'not_found') ? (
             <EmptyState title="This room is no longer here">It may have been deleted. A deleted room can be restored for 30 days from Admin › Recently deleted.</EmptyState>
@@ -102,6 +129,7 @@ export function RoomPage() {
   }
 
   const visible = value.messages;
+  const posted = visible.filter((m) => !m.deletedAt).length;
   return (
     <RoomContext.Provider value={value}>
       <RoomsPanel />
@@ -109,14 +137,14 @@ export function RoomPage() {
         <div className="di-page">
           <RoomHeader />
           <SharedChart />
-          <Card title="Discussion" meta={messages.data ? `${visible.filter((m) => !m.deletedAt).length} ${visible.filter((m) => !m.deletedAt).length === 1 ? 'message' : 'messages'}` : undefined}>
+          <Card title="Discussion" meta={messages.data ? <Posted count={posted} feed={feed} /> : undefined}>
             <div className="di-room-thread">
-              {messages.error ? (
+              {messages.error && !messages.data ? (
                 <DataUnavailable onRetry={() => void messages.reload()} />
               ) : !messages.data ? (
                 <div className="di-skel" style={{ height: 80 }} aria-hidden="true" />
               ) : visible.length ? (
-                <ol className="di-room-msgs" aria-label="Messages">
+                <ol className="di-room-msgs" aria-label="Messages" aria-live="polite" aria-relevant="additions">
                   {visible.map((m) => (
                     <MessageItem key={m.id} message={m} />
                   ))}

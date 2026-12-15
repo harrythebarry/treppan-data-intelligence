@@ -61,6 +61,12 @@ def involved(actor: Actor, link: Mapping) -> bool:
     return actor.id in (link["owner"], link["raiser"], *(link["watchers"] or []))
 
 
+def open_to(actor: Actor, link: Mapping) -> bool:
+    """Whether this person may know of the task: it is theirs, or its figure's domain is open to them where it is. Seeing
+    the figure only through a task of their own opens that task and never another on the same figure."""
+    return involved(actor, link) or figures.sees(actor, link["kpi"], link["slice"], refs=[])
+
+
 def present(actor: Actor, link: Mapping, value: float | None, pub=None) -> dict:
     """A task as this person sees it: its figures only when every row of them is open to this person."""
     out = {"id": link["task_id"], "kpi": link["kpi"], "slice": link["slice"], "owner": link["owner"],
@@ -109,7 +115,7 @@ def answer(actor: Actor, links: list[Mapping]) -> list[dict]:
 
 
 def tracked_tasks(actor: Actor, kpi: str | None = None, slice_: str | None = None, open_: bool = False) -> list[dict]:
-    """Tasks tied to a figure: the person's own, and those on figures they see. `kpi` and `slice_` narrow it to a figure."""
+    """Tasks tied to a figure: the person's own, and those on figures open to them. `kpi` and `slice_` narrow it to a figure."""
     if slice_:
         try:
             slice_ = figures.locate(figures.active_load(), slice_)[0]
@@ -118,8 +124,7 @@ def tracked_tasks(actor: Actor, kpi: str | None = None, slice_: str | None = Non
     links = [r for r in all_rows(LINKS + " AND (CAST(:k AS text) IS NULL OR kpi=:k) ORDER BY created_at DESC, id", {"k": kpi})
              if (not slice_ or figures.fold(r["slice"]) == figures.fold(slice_))
              and (not open_ or state_of(r) in OPEN_STATES)]
-    refs = access.tracked(actor)
-    return answer(actor, [r for r in links if involved(actor, r) or figures.sees(actor, r["kpi"], r["slice"], refs)])
+    return answer(actor, [r for r in links if open_to(actor, r)])
 
 
 def open_tasks_on(actor: Actor, kpi: str, slice_: str = figures.GROUP) -> list[dict]:
@@ -129,7 +134,7 @@ def open_tasks_on(actor: Actor, kpi: str, slice_: str = figures.GROUP) -> list[d
 
 def link_of(task_id: str, conn=None) -> dict | None:
     """The raw link of a Brain task (kpi, slice, request, op, target, people), for other modules. No access is applied:
-    show it through `task` or after `figures.sees`."""
+    show it through `task` or after `open_to`."""
     found = one(LINKS + " AND (task_id=:t OR id::text=:t)", {"t": task_id}, conn)
     return dict(found) if found else None
 
@@ -137,7 +142,7 @@ def link_of(task_id: str, conn=None) -> dict | None:
 def task(actor: Actor, task_id: str) -> dict:
     """One tracked task, or not_found for somebody it does not concern."""
     link = link_of(task_id)
-    if link is None or not (involved(actor, link) or figures.sees(actor, link["kpi"], link["slice"])):
+    if link is None or not open_to(actor, link):
         raise DataError("not_found", "No such task.")
     return answer(actor, [link])[0]
 
@@ -360,7 +365,7 @@ def confirm(conn, link_id: str, made: Task) -> dict:
 def watch(conn, actor: Actor, task_id: str) -> dict:
     """The person follows a task. Brain decides whether they may."""
     link = link_of(task_id, conn)
-    if link is None or not (involved(actor, link) or figures.sees(actor, link["kpi"], link["slice"])):
+    if link is None or not open_to(actor, link):
         raise DataError("not_found", "No such task.")
     if not involved(actor, link):
         try:
@@ -387,9 +392,8 @@ def tracked_refs(actor: Actor) -> list[dict]:
 def around(actor: Actor, kpi: str, slice_: str) -> tuple[list[dict], int]:
     links = [r for r in all_rows(LINKS + " AND kpi=:k ORDER BY created_at DESC", {"k": kpi})
              if figures.fold(r["slice"]) == figures.fold(slice_)]
-    if figures.sees(actor, kpi, slice_):
-        return [{"kind": "task", "id": r["task_id"], "title": r["title"]} for r in links], 0
-    mine = [r for r in links if involved(actor, r)]
+    """The tasks on a figure this person may know of, and how many more there are."""
+    mine = [r for r in links if open_to(actor, r)]
     return [{"kind": "task", "id": r["task_id"], "title": r["title"]} for r in mine], len(links) - len(mine)
 
 

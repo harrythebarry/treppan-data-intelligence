@@ -30,7 +30,7 @@ const signed = await ctx.request.post(base + "/brain/dev/sign-in", { data: { per
 console.log("sign-in", person, signed.status());
 for (const path of paths) {
   problems.length = 0;
-  await page.goto(base + path, { waitUntil: "networkidle", timeout: 45000 }).catch(e => problems.push("goto: " + String(e).slice(0, 120)));
+  await page.goto(base + path, { waitUntil: "load", timeout: 45000 }).then(() => page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {})).catch(e => problems.push("goto: " + String(e).slice(0, 120)));
   await page.waitForTimeout(1500);
   const name = `${out}/${person}-${process.env.W || ""}${process.env.THEME || ""}${path.replace(/[^a-z0-9]+/gi, "_")}.png`;
   await page.screenshot({ path: name, fullPage: true });

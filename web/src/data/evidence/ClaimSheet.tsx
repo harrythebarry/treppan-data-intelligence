@@ -38,7 +38,7 @@ export function ClaimSheet({ open, onOpenChange }: { open: boolean; onOpenChange
     setBusy(true);
     try {
       const c = await repos.evidence.claim({ text: text.trim(), where, kpi: chosen });
-      toast.show(`Claim checked: ${VERDICT[c.verdict].label}`);
+      toast.show(c.state === 'checking' ? 'The statement is being checked: its case shows the verdict when it is in' : `Claim checked: ${VERDICT[c.verdict].label}`);
       onOpenChange(false);
       setText('');
       navigate(dataPaths.evidenceCase(c.id));

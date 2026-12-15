@@ -151,6 +151,10 @@ says which of the two opened it.
 
 Ownership is not a permission: deleting your own board, alert or message, or reviewing a case you are the reviewer of.
 
+**Claims from private places.** A case made from a room message, a meeting statement, mail or WhatsApp opens only for
+the person who made the claim and for people who may open that source now. Seeing the figure is not enough: the claim says
+what somebody said in private. For everyone else the case does not exist.
+
 **Stored results.** An answer, query result, brief or export records the domains it read and the scope it was computed
 under. It is shown only to a reader whose current levels and scope cover both; otherwise it is redrawn or hidden.
 

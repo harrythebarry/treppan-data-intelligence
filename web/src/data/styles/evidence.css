@@ -1,0 +1,19 @@
+/* Evidence Intelligence: the records around a figure and on a case. Tokens come from data.css. */
+.di-app .di-ev-around {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.di-app .di-ev-around > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.di-app .di-ev-at {
+  display: block;
+}

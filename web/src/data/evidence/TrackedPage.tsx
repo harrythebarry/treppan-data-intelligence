@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isClosed } from '../../features/data/evidence.gate';
+import { liveEvidence } from '../../features/data/http/evidence';
 import type { TrackedTask } from '../../features/data/types';
 import { EmptyState } from '../common/EmptyState';
 import { Stale } from '../common/Stale';
@@ -34,6 +35,8 @@ export function TrackedPage() {
   const tasks = useDataResource('evidence:tracked', () => evidence.trackedTasks());
   const kpis = useDataResource('kpis', () => figures.kpis());
   const summary = useDataResource('home:summary', () => home.summary());
+  /* The data engine's tasks are Brain's: their ids are not words, and Brain closes them. */
+  const live = !!liveEvidence(evidence);
   const [filter, setFilter] = useState<Filter>('all');
   const rows = (tasks.data ?? []).filter(FILTERS.find((f) => f.id === filter)?.keep ?? (() => true));
   const kpiOf = (id: string) => kpis.data?.find((k) => k.id === id);
@@ -47,7 +50,8 @@ export function TrackedPage() {
             <h1>Tasks tracked to a figure</h1>
             {summary.data ? <Stale load={summary.data.load} /> : null}
           </div>
-          <p className="di-muted">A task raised from a figure closes when the figure moves, not when someone ticks it. Its figure shows only to people who may see it.</p>
+          <p className="di-muted">{live ? 'When a task is marked done in Brain, its figure and its evidence are checked, and its reviewer decides. ' : 'A task raised from a figure closes when the figure moves, not when someone ticks it. '}
+            Its figure shows only to people who may see it.</p>
           <div className="di-chips" role="group" aria-label="Show tasks">
             {FILTERS.map((f) => (
               <button key={f.id} type="button" className="di-chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
@@ -90,7 +94,7 @@ export function TrackedPage() {
                       return (
                         <tr key={t.id} className="click" onClick={() => navigate(dataPaths.evidenceTask(t.id))}>
                           <td>
-                            <span className="di-small di-muted">{t.id}</span>{' '}
+                            {live ? null : <span className="di-small di-muted">{t.id} </span>}
                             <Link to={dataPaths.evidenceTask(t.id)} onClick={(e) => e.stopPropagation()}>
                               {t.title}
                             </Link>

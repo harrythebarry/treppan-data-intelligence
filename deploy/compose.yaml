@@ -37,6 +37,8 @@ x-engine: &engine
     MODEL_BASE_URL: ${MODEL_BASE_URL:-}
     MODEL_API_KEY: ${MODEL_API_KEY:-}
     MODEL_CHAT: ${MODEL_CHAT:-}
+    ASK_APPROVED_LOCAL_MODELS: ${ASK_APPROVED_LOCAL_MODELS:-[]}
+    ASK_ASSISTANT_IS_LOCAL: ${ASK_ASSISTANT_IS_LOCAL:-false}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   volumes:
     - engine-input:/var/lib/tdi/input

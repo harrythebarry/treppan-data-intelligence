@@ -66,7 +66,7 @@ function answers(...bodies: { status?: number; body: unknown }[]) {
 
 describe('what the engine adds to Databoards', () => {
   const was = { ...WAIT };
-  beforeEach(() => Object.assign(WAIT, { every: 1, atMost: 40 }));
+  beforeEach(() => Object.assign(WAIT, { every: 1 }));
   afterEach(() => Object.assign(WAIT, was));
 
   it('is offered by the engine and not by the mocks', () => {
@@ -84,6 +84,7 @@ describe('what the engine adds to Databoards', () => {
     const down = answers({ status: 202, body: { job: 'j', status: 'working' } }, { body: { job: 'j', status: 'failed', code: 'data_unavailable', detail: 'No model is set up.' } });
     const e = (await down.boards.shapePreview('b1', 'p1', 'add cash').catch((x: unknown) => x)) as DataError;
     expect([e.code, e.message]).toEqual(['data_unavailable', 'No model is set up.']);
+    WAIT.atMost = 40;
     const slow = answers({ body: { job: 'j', status: 'working' } });
     expect(((await slow.boards.createFromSentence('Cash').catch((x: unknown) => x)) as DataError).message).toContain('longer than usual');
   });

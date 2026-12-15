@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from datetime import date, datetime
+
 from alembic import op
 from sqlalchemy import text
 

@@ -3,10 +3,13 @@
  * rules; these only decide what to offer, disable or explain.
  */
 import { hasFigure } from '../../features/data/access';
-import type { DataAttachment, Domain, EvidenceRef, Id, Kpi, Message, Room, RoomOutcome, RoomState, Tone, Widget } from '../../features/data/types';
+import type { DataAttachment, Domain, EvidenceRef, Id, Kpi, Message, Room, RoomOutcome, RoomState, Tone, Unit, Widget } from '../../features/data/types';
+import { fmt } from '../widgets/format';
 
 const DAY = 86_400_000;
 export const REOPEN_DAYS = 30;
+/** A pre-read is cut this long before its meeting. */
+export const PREREAD_HOURS = 2;
 
 /** Where "Open a room" starts: a figure, a Data Lens signal, an Evidence case, or blank (with the figure it is about). */
 export type OpenFrom = 'figure' | 'signal' | 'case' | 'blank';
@@ -134,8 +137,9 @@ export function reopenBlock(r: Pick<Room, 'state' | 'closedAt' | 'owner'>, me: I
 /** The outcomes a room can close with, and why one is not available. */
 export function closeOptions(r: Pick<Room, 'decision' | 'tasks'>): { outcome: RoomOutcome; label: string; hint: string; disabled: boolean }[] {
   const decided = !!r.decision && !r.decision.withdrawnAt;
+  const raises = r.decision?.tasks?.length ?? 0;
   return [
-    { outcome: 'decision', label: 'Record the decision', hint: decided ? (r.decision?.textHidden ? 'The proposed decision (it states figures outside your data access)' : `“${r.decision?.text ?? ''}”`) : 'Propose a decision first', disabled: !decided },
+    { outcome: 'decision', label: 'Record the decision', hint: decided ? `${r.decision?.textHidden ? 'The proposed decision (it states figures outside your data access)' : `“${r.decision?.text ?? ''}”`}${raises ? `. Raises ${raises} ${raises === 1 ? 'task' : 'tasks'} in Brain` : ''}` : 'Propose a decision first', disabled: !decided },
     { outcome: 'tasks', label: 'Tasks raised', hint: r.tasks.length ? `${r.tasks.length} ${r.tasks.length === 1 ? 'task' : 'tasks'} raised from the room` : 'Raise a task from the room first', disabled: !r.tasks.length },
     { outcome: 'none', label: 'No action', hint: 'Nothing changes; the discussion is kept', disabled: false },
   ];
@@ -187,6 +191,13 @@ export function titleHasFigure(title: string, kpiLabels: readonly string[]): boo
 /** The room's figure as people read it: "Collections vs plan, Tréppan Tower" ("Free cash" for the group). */
 export const figureTitle = (label: string, slice: string): string => (slice === 'Group' ? label : `${label}, ${slice}`);
 
+/** What a figure's change compares with, in the engine's words when it gives them, and its target. */
+export function figureNote(f: { target?: number; compareLabel?: string | null }, unit: Unit, otherwise: string): string {
+  const against = f.compareLabel ? `vs ${f.compareLabel}` : '';
+  if (f.target === undefined) return against || otherwise;
+  return [`target ${fmt(f.target, unit)}`, against].filter(Boolean).join(' · ');
+}
+
 /** The KPI tile that draws a KPI (the room's widget), if there is one. */
 export function mainWidget(kpi: Id, widgets: readonly Widget[]): Widget | undefined {
   return widgets.find((w) => w.kpi === kpi && w.type === 'kpi') ?? widgets.find((w) => w.kpi === kpi);
@@ -209,6 +220,16 @@ export const shortDate = (iso: string | Date): string => new Date(iso).toLocaleD
 /** A task's due date as people read it: "5 Dec" stays, an ISO date ("2026-12-15") becomes "15 Dec". */
 export const dueLabel = (due: string): string => (/^\d{4}-\d{2}-\d{2}/.test(due) && !Number.isNaN(Date.parse(due)) ? shortDate(due) : due);
 export const dateTime = (iso: string): string => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** When a meeting's pre-read is cut. */
+export const preReadAt = (meetsAt: string): Date => new Date(Date.parse(meetsAt) - PREREAD_HOURS * 3_600_000);
+/** A moment as `<input type="datetime-local">` holds it, in the reader's own time. */
+export function localInput(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+export const repeatLabel = (days: number): string => (days === 1 ? 'every day' : days === 7 ? 'every week' : days % 7 === 0 ? `every ${days / 7} weeks` : `every ${days} days`);
 
 /** The badge on a figure in a message: how it shows and until when. */
 export function dataBadge(d: Pick<DataAttachment, 'status' | 'load' | 'until'>): string {

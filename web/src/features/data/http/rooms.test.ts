@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHttpDataRepositories } from './index';
+import { createHttpRoomsRepository, extendedRooms, roomEvents, type RoomEvent } from './rooms';
 
 type Call = { path: string; init: RequestInit };
 
@@ -66,5 +67,59 @@ describe('the HTTP Datarooms repository', () => {
     ]);
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ outcome: 'none', filedUnder: { kind: 'department', ref: 'Treasury' } });
     expect(header(calls[0], 'If-Match')).toBe('4');
+  });
+});
+
+describe('what the data engine adds to rooms', () => {
+  const gather = async (source: AsyncIterable<RoomEvent>) => {
+    const out: RoomEvent[] = [];
+    for await (const e of source) out.push(e);
+    return out;
+  };
+
+  it('reads the live feed, skipping its beats and anything it does not know', async () => {
+    async function* lines() {
+      yield* ['event: open', '{"seq": 3}', ': here', 'event: change', '{"seq": 4}', 'event: other', '{"seq": 9}', 'not json', 'event: end', '{"reason": "removed"}'];
+    }
+    expect(await gather(roomEvents(lines()))).toEqual([
+      { name: 'open', seq: 3 },
+      { name: 'change', seq: 4 },
+      { name: 'end', reason: 'removed' },
+    ]);
+  });
+
+  it('opens the feed with the session, and refuses with the engine’s own reason', async () => {
+    const paths: string[] = [];
+    const answers = [new Response('event: open\ndata: {"seq": 1}\n\n'), json({ code: 'forbidden', detail: 'You are not a member of this room.' }, 403)];
+    const r = createHttpRoomsRepository({ call: async () => undefined as never, all: async () => [] }, async (path, init) => {
+      paths.push(`${path} ${new Headers(init?.headers).get('Accept')}`);
+      return answers.shift()!;
+    });
+    const signal = new AbortController().signal;
+    expect(await gather(r.events('t/t', signal))).toEqual([{ name: 'open', seq: 1 }]);
+    await expect(gather(r.events('t/t', signal))).rejects.toMatchObject({ code: 'forbidden' });
+    expect(paths[0]).toBe('/brain/data/v1/rooms/t%2Ft/events text/event-stream');
+  });
+
+  it('posts an answer by its id, proposes tasks with a decision, and sets a meeting with If-Match', async () => {
+    const { calls, fetcher } = fake();
+    const rooms = extendedRooms(createHttpDataRepositories({ fetcher }).rooms)!;
+    await rooms.post('tt', { answer: 'a1', evidence: [] });
+    await rooms.proposeDecision('tt', 'Hold it', [], [{ title: 'Call the buyers', owner: 'hana', due: '2099-01-10', target: 80, direction: 'min' }]);
+    await rooms.proposeDecision('tt', 'Hold it', []);
+    await rooms.setMeeting('tt', { series: 's1', meetsAt: '2099-01-10T06:00:00Z', everyDays: 7 }, 5);
+    await rooms.dropMeeting('tt', 6);
+    expect(calls.map((c) => `${c.init.method} ${c.path}`)).toEqual([
+      'POST /brain/data/v1/rooms/tt/messages',
+      'POST /brain/data/v1/rooms/tt/decision',
+      'POST /brain/data/v1/rooms/tt/decision',
+      'PUT /brain/data/v1/rooms/tt/meeting',
+      'DELETE /brain/data/v1/rooms/tt/meeting',
+    ]);
+    const bodies = calls.slice(0, 4).map((c) => JSON.parse(String(c.init.body)));
+    expect(bodies[0]).toEqual({ answer: 'a1', evidence: [] });
+    expect(bodies[1].tasks).toHaveLength(1);
+    expect(bodies[2]).toEqual({ text: 'Hold it', evidence: [] });
+    expect([header(calls[3], 'If-Match'), header(calls[4], 'If-Match')]).toEqual(['5', '6']);
   });
 });

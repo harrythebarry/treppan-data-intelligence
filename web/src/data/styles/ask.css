@@ -1,0 +1,34 @@
+/* Ask and search (src/data/ask): what data.css does not have. Colours are the theme's tokens, so light and dark both hold. */
+.di-app .di-search{position:relative;flex-basis:320px}
+.di-app .di-search input:focus-visible{outline:none}
+.di-app .di-hits{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:min(320px,calc(100vw - 32px));max-height:min(420px,60vh);overflow:auto;z-index:30;padding:6px;border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow),var(--ring-card);color:var(--foreground)}
+.di-app .di-hits ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.di-app .di-hits li{display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border-radius:8px;cursor:pointer}
+.di-app .di-hits li:hover{background:var(--soft)}
+.di-app .di-hits li[aria-selected="true"]{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--primary)}
+.di-app .di-hit-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.di-app .di-hit-k{flex:none;font-size:11.5px;color:var(--muted)}
+.di-app .di-hits-ask{display:block;width:100%;min-height:32px;margin-top:2px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.di-app .di-hits-ask:hover{background:var(--soft);color:var(--foreground)}
+.di-app .di-top .di-search-open{display:none}
+
+/* In a sheet the box has the sheet's width and its results sit in the page, not over it. */
+.di-app .di-sheet .di-search{display:flex;flex:none;flex-wrap:wrap;height:auto;padding:0;background:transparent;box-shadow:none}
+.di-app .di-sheet .di-search>svg{position:absolute;left:12px;top:14px}
+.di-app .di-sheet .di-search>input{flex:1 1 100%;height:42px;padding:0 12px 0 36px;font-size:16px;border-radius:var(--radius-sm);background:var(--surface);box-shadow:inset 0 0 0 1px var(--border)}
+.di-app .di-sheet .di-search>input:focus{box-shadow:inset 0 0 0 1.5px var(--primary)}
+.di-app .di-sheet .di-hits{position:static;flex:1 1 100%;min-width:0;max-height:none;margin-top:8px;padding:0;background:transparent;box-shadow:none}
+.di-app .di-sheet .di-hits li,.di-app .di-sheet .di-hits-ask{min-height:44px}
+
+.di-app .di-ask-src{flex-wrap:wrap}
+.di-app .di-ask-do{flex-wrap:wrap}
+.di-app .di-ask-post{align-items:flex-end;flex-wrap:wrap}
+.di-app .di-ask-post .di-field{flex:1 1 200px;min-width:0}
+.di-app .di-ask-def summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+.di-app .di-ask-def p{margin:6px 0 0}
+.di-app .di-ask-cap{text-align:left;padding:0 0 6px}
+.di-app .di-ask-say{padding:8px 0 0;border-top:1px solid var(--border)}
+.di-app .di-ask-wait p{margin:6px 0 0}
+.di-app .di-ask-try{gap:2px}
+.di-app .di-ask-try .di-btn{justify-content:flex-start;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;text-align:left;white-space:normal}
+@media (max-width:900px){.di-app .di-top .di-search-open{display:grid}}

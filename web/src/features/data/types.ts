@@ -748,6 +748,62 @@ export interface EvidenceRef {
   kind: 'figure' | 'answer' | 'transactions' | 'document' | 'case';
   ref: Id;
   label: string;
+  /** The place of a figure or its transactions, when it is not the room's own (the data engine). */
+  slice?: string;
+  /** The reader could not open it: `ref` is empty and `label` only says so (the data engine). */
+  hidden?: boolean;
+}
+
+/** A task a decision raises when the room closes with it (the data engine). Its target is on the room's figure. */
+export interface DecisionTaskInput {
+  title: string;
+  owner: Id;
+  due: string;
+  target: number;
+  direction?: 'min' | 'max';
+}
+export interface DecisionTask extends DecisionTaskInput {
+  id: Id;
+  /** `raising`: the decision is recorded and Brain is asked; `refused`: it will not be raised, `problem` says why. */
+  state: 'proposed' | 'raising' | 'raised' | 'refused';
+  task?: Id;
+  problem?: string;
+}
+
+/** A message's statement checked against the data (the data engine). Code decides the verdict and writes the findings. */
+export interface MessageCheck {
+  state: 'checking' | 'done' | 'failed';
+  verdict?: 'supported' | 'partly_supported' | 'contradicted' | 'inconclusive' | 'not_testable' | 'explained';
+  /** The verdict in words. */
+  label?: string;
+  findings?: { verdict: string; label: string; text: string }[];
+  caveats?: string[];
+  /** Why it did not finish, or why the data could not decide. */
+  why?: string;
+  at?: Iso;
+  load?: Load;
+  /** It was checked against figures outside the reader's access, so what was found is left out. */
+  hidden?: boolean;
+}
+
+/** The meeting series a room is held on (the data engine). The pre-read is cut two hours before `meetsAt`. */
+export interface RoomMeeting {
+  series: Id;
+  name: string;
+  meetsAt: Iso;
+  everyDays?: number | null;
+}
+
+/** What members read before the meeting, drawn for the reader on the load it was cut on. */
+export interface RoomPreRead {
+  room: Id;
+  meetsAt: Iso;
+  cutAt: Iso;
+  load: Load;
+  figure: Figure;
+  /** The last messages since the pre-read before this one. */
+  messages: Message[];
+  decision: Decision | null;
 }
 
 export interface Decision {
@@ -761,6 +817,8 @@ export interface Decision {
   recordedAt?: Iso;
   /** The text states figures outside the reader's access: `text` is answered empty. */
   textHidden?: boolean;
+  /** Raised in Brain when the room closes with this decision (the data engine). */
+  tasks?: DecisionTask[];
 }
 
 export type RoomState = 'opened' | 'discussing' | 'decision_proposed' | 'closed' | 'archived';
@@ -791,6 +849,10 @@ export interface Room extends Lifecycle {
   descriptionHidden?: boolean;
   /** "My department's" rooms the reader is not in are answered as a summary: no members, only their count. */
   memberCount?: number;
+  /** The meeting it is held on (the data engine). */
+  meeting?: RoomMeeting;
+  /** The time of the meeting its newest pre-read was cut for, once there is one (the data engine). */
+  preReadFor?: Iso;
 }
 
 /** A room notice for one member (new messages as a digest, a proposed decision, closing, reopening, an invite). No figures. */
@@ -843,11 +905,15 @@ export interface Message {
   claim?: Id;
   /** The text states figures outside the reader's access (the room's figure): `text` is left out. */
   textHidden?: boolean;
+  /** Its statement checked against the data (the data engine). */
+  check?: MessageCheck;
 }
 
 export interface MessageCreate {
   text?: string;
   card?: AnswerCard;
+  /** The data engine takes an answer card by the id of the reader's own answer, never by its content. */
+  answer?: Id;
   evidence?: EvidenceRef[];
   data?: DataAttachmentInput;
 }
@@ -876,7 +942,7 @@ export interface DataAttachment {
   until?: Iso;
   /** As the reader sees it now (computed by the server). */
   status: 'snapshot' | 'live' | 'expired';
-  values?: { unit: Unit; value: number; prev: number; trend: number[]; target?: number; load: Load };
+  values?: { unit: Unit; value: number; prev: number; trend: number[]; target?: number; load: Load; change?: number | null; compareLabel?: string | null };
 }
 
 export interface DataAttachmentInput {
@@ -923,6 +989,8 @@ export interface Assertion {
   text: string;
   /** Set when the text states a figure: a reader outside it gets the verdict without the words. */
   scope?: EvidenceScope;
+  /** `text` only says the reader's access does not cover it (the data engine). */
+  closed?: boolean;
 }
 
 export interface Artifact {
@@ -932,6 +1000,10 @@ export interface Artifact {
   side: 'for' | 'against';
   /** The access it needs; none means anyone who sees the case may open it. */
   scope?: EvidenceScope;
+  /** Where it opens in Brain (the data engine). */
+  link?: string;
+  /** Found by its words and dates: nobody has judged what it says (the data engine). */
+  matched?: boolean;
 }
 
 export interface Case extends Lifecycle {
@@ -959,6 +1031,22 @@ export interface Case extends Lifecycle {
   overrideRequest?: { by: Id; reason: string; at: Iso };
   /** The load the check ran on. */
   load?: Load;
+  /** `checking`: the verdict is not in yet; `failed`: `note` says why (the data engine). */
+  state?: 'checking' | 'checked' | 'failed';
+  note?: string;
+  /** The verdict put in a sentence; the verdict itself is decided by code. */
+  explanation?: string;
+  where?: string;
+  /** When it was last checked. */
+  checked?: Iso;
+  /** The task's owner, who may ask for the check again. */
+  owner?: Id;
+  kpi?: Id;
+  slice?: string;
+  /** Brain did not answer, so its records are unknown rather than absent. */
+  recordsUnread?: boolean;
+  /** From the list: its records were not read. */
+  brief?: boolean;
 }
 
 export interface ClaimCreate {
@@ -967,7 +1055,7 @@ export interface ClaimCreate {
   kpi: Id;
 }
 
-export type SourceKind = 'figure' | 'bank' | 'ledger' | 'mail' | 'documents' | 'meeting' | 'portal' | 'approvals' | 'other';
+export type SourceKind = 'figure' | 'bank' | 'ledger' | 'mail' | 'whatsapp' | 'documents' | 'meeting' | 'portal' | 'approvals' | 'other';
 
 export interface Source {
   kind: SourceKind;
@@ -1017,6 +1105,8 @@ export interface TrackedTask extends TrackedTaskRef {
   now?: number;
   target?: number;
   room?: Id;
+  /** The case on it, when there is one the reader may open (the data engine). */
+  caseId?: Id;
 }
 
 /** Raise task: a title with names and direction (never a figure), a required target, and its evidence description. */
@@ -1077,11 +1167,47 @@ export interface AskContext {
   room?: Id;
   case?: Id;
   widget?: Id;
+  /** The page's filters: the place and the period a question leaves out. */
+  filters?: Filters;
 }
 
 export interface AskAnswer extends AnswerCard {
   question: string;
   kpi?: Id;
+  /** What is kept in place of the card, and what a room posts (the data engine, as everything below). */
+  id?: Id;
+  /** The route in words ("Certified KPI"). */
+  label?: string;
+  kind?: 'figure' | 'change' | 'why' | 'definition' | 'answer';
+  slice?: string;
+  period?: string | null;
+  asOf?: string;
+  load?: Load;
+  signoff?: { state: string; label: string };
+  source?: { owner: string; definition: string; formula: string };
+  /** The companies "Group" means for this person, when it is not all of them. */
+  within?: string[];
+  /** The line to read aloud: names and directions, never a figure. */
+  spoken?: string;
+  /** Questions to ask next. */
+  options?: string[];
+  /** A planned answer's words (checked against its evidence), its warnings and its rows. */
+  paragraphs?: string[];
+  caveats?: string[];
+  tables?: { title?: string | null; columns: string[]; rows: string[][]; total: number }[];
+}
+
+/** What an answer that takes time has so far. The words are checked before they are sent. */
+export type AskProgress = { stage?: string; words?: string[] };
+
+/** Something found by name, which this person may open. */
+export interface SearchHit {
+  type: 'kpi' | 'board' | 'signal' | 'lens' | 'room' | 'case';
+  id: Id;
+  title: string;
+  detail?: string;
+  /** For a KPI: the question that reads it. */
+  ask?: string;
 }
 
 export type ModuleId = 'boards' | 'lens' | 'rooms' | 'evidence' | 'admin';

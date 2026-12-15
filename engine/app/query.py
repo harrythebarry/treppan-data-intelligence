@@ -118,6 +118,10 @@ def execute_query(sql, parameters, pub, filters=None, job_id=None, user_id=None,
     except ServiceError:
         raise
     except Exception as error:
+        # 57014: stopped by the time limit. The catalogue's own query is not the reader's to correct.
+        if metadata is not None and getattr(getattr(error, "orig", None), "sqlstate", "") == "57014":
+            raise ServiceError("data_unavailable", "This figure is taking too long to work out. "
+                               "Try again in a moment.", 503) from error
         raise ServiceError(
             "query_failed",
             "Analytical query failed or exceeded its execution limit. Review columns and filters.",

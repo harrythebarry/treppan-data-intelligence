@@ -15,6 +15,12 @@ owns:
   - engine/tests/search/**
   - engine/tests/mcp/**
   - web/src/features/data/http/ask.ts
+  - engine/app/ai.py
+  - engine/scripts/evaluate.py
+  - web/src/data/sheets/AskSheet.tsx
+  - web/src/features/data/mock/ask.ts
+  - web/src/features/data/http/index.ts
+  - web/src/data/layout/TopBar.tsx
   - web/src/features/data/http/home.ts
   - web/src/data/ask/**
   - web/src/data/styles/ask.css

@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, wraps
 from typing import Annotated, Literal
 
 import anthropic
@@ -31,6 +31,7 @@ from app.contracts import (
 from app.dashboards import DashboardSpec
 from app.errors import ModelUnavailable, ServiceError
 from app.formatting import format_value
+from app.modules.ask import egress
 
 logger = logging.getLogger("syncra.ai")
 
@@ -186,7 +187,23 @@ def wire_value(parsed):
     return parsed
 
 
-@lru_cache(maxsize=1)
+# A client is the only way to send anything to a model, and these three accessors the only way to
+# get one. Each asks the egress rule first, on every call; what is cached is the connection pool.
+def allowed_now(use):
+    def decorate(build):
+        cached = lru_cache(maxsize=1)(build)
+
+        @wraps(build)
+        def client():
+            egress.check(use)
+            return cached()
+
+        client.cache_clear = cached.cache_clear
+        return client
+    return decorate
+
+
+@allowed_now("chat")
 def chat_client():
     """One thread-safe SDK connection pool per worker process; bound calls stay independent."""
     cfg = settings()
@@ -203,7 +220,7 @@ def chat_client():
     )
 
 
-@lru_cache(maxsize=1)
+@allowed_now("chat")
 def claude_client():
     """Claude through the official SDK. No SDK retries: the worker retries rate limits and
     timeouts as whole jobs."""
@@ -269,7 +286,7 @@ def claude_checked(message):
     return message
 
 
-@lru_cache(maxsize=1)
+@allowed_now("embedding")
 def embedding_client():
     cfg = settings()
     return OpenAIEmbeddings(
@@ -353,6 +370,7 @@ class AzureModels:
     def require_chat(self):
         if not self.cfg.chat_configured:
             raise ModelUnavailable(CLAUDE_NOT_CONFIGURED if self.cfg.claude else NOT_CONFIGURED)
+        egress.check("chat")
 
     def add_usage(self, usage):
         self.usage["input_tokens"] += usage.get("input_tokens", 0)
@@ -458,6 +476,7 @@ class AzureModels:
                 "Configure the embedding model before indexing context vectors.")
         if any(not t.strip() for t in texts):
             raise ValueError("Cannot embed an empty string")
+        egress.check("embedding")  # here too, so a refusal is not reported as a failed request
         if instruction:
             texts = [f"{instruction.rstrip()} {t}" for t in texts]
         try:

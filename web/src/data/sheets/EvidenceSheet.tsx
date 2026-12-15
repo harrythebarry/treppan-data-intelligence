@@ -1,11 +1,16 @@
 import { Link } from 'react-router-dom';
+import { liveEvidence } from '../../features/data/http/evidence';
 import { AccessLock } from '../common/AccessLock';
 import { Sheet } from '../common/Sheet';
 import { Tag } from '../common/Tag';
 import { useRepos } from '../context';
+import { FigureContext } from '../evidence/FigureContext';
+import { PackButton } from '../evidence/PackButton';
 import { dataPaths } from '../paths';
+import { usePersona } from '../persona/usePersona';
 import { useDataResource } from '../useData';
 import { aed, fmt } from '../widgets/format';
+import '../styles/evidence.css';
 import type { SheetRequest } from './useSheets';
 
 type Req = Extract<SheetRequest, { type: 'evidence' }>;
@@ -13,6 +18,8 @@ type Req = Extract<SheetRequest, { type: 'evidence' }>;
 /** The evidence behind a figure: certification, load and owner, definition, transactions, and what is around it in Brain. */
 export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () => void }) {
   const repos = useRepos();
+  const { canExport } = usePersona();
+  const live = liveEvidence(repos.evidence);
   const slice = request.slice ?? 'Group';
   const ev = useDataResource(`evidence:figure:${request.kpi}:${slice}`, () => repos.figures.figureEvidence(request.kpi, slice));
   const e = ev.data;
@@ -30,13 +37,14 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
               Load of {e.load.label} · owner {e.kpi.owner}
               {slice !== 'Group' ? ` · ${slice}` : ''}
             </span>
+            {e.figure && canExport(e.kpi) ? <PackButton about={{ type: 'figure', kpi: request.kpi, slice }} /> : null}
           </div>
           <div className="di-box pad">
             <h3>Definition</h3>
             <p className="di-small">{e.definition}</p>
             {e.figure ? (
               <p className="di-small">
-                Value now <b className="di-num">{fmt(e.figure.value, e.kpi.unit)}</b>; previous load {fmt(e.figure.prev, e.kpi.unit)}
+                Value now <b className="di-num">{fmt(e.figure.value, e.kpi.unit)}</b>{e.figure.within?.length ? ` (${e.figure.within.join(', ')} only)` : ''}; previous load {fmt(e.figure.prev, e.kpi.unit)}
                 {e.figure.target !== undefined ? `; target ${fmt(e.figure.target, e.kpi.unit)}` : ''}.
               </p>
             ) : (
@@ -63,7 +71,7 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
                 </table>
               </div>
             ) : (
-              <span className="di-small di-muted">On the data engine every figure drills to its source lines.</span>
+              <span className="di-small di-muted">No source lines are shown for this figure.</span>
             )}
           </div>
           <div className="di-box pad">
@@ -74,10 +82,14 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
                   {a.kind === 'room' ? 'Room' : a.kind === 'case' ? 'Case' : a.kind === 'task' ? 'Task' : 'Meeting'}: {a.title}
                 </Link>
               ))
-            ) : (
+            ) : live ? null : (
               <span className="di-small di-muted">No rooms, cases or meetings mention it yet.</span>
             )}
-            {e.hiddenCount ? <span className="di-small di-muted">{e.hiddenCount} more outside your access.</span> : null}
+            {live && e.figure ? (
+              <FigureContext live={live} kpi={request.kpi} slice={slice} alsoHidden={e.hiddenCount} onOpen={onClose} />
+            ) : e.hiddenCount ? (
+              <span className="di-small di-muted">{e.hiddenCount} more outside your access.</span>
+            ) : null}
           </div>
         </>
       )}

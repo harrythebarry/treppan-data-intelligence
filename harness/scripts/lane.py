@@ -21,9 +21,11 @@ import _lib as lib
 # agent: (lane number, its migration, the one before it)
 LANES = {"databoards": (1, "016", "015"), "data-lens": (2, "017", "016"), "datarooms": (3, "018", "017"),
          "evidence": (4, "019", "018"), "ask-mcp": (5, "020", "019"), "admin-sources": (6, "021", "020"),
-         "access-proof": (7, None, None), "e2e": (8, None, None), "finance-port": (9, None, None)}
+         "access-proof": (7, None, None), "e2e": (8, None, None), "finance-port": (9, None, None),
+         # "e2e" is the copy people look at; "acceptance" is the e2e agent's own.
+         "handover": (10, None, None), "acceptance": (11, None, None)}
 # The last migration whose real content tdi_dev holds (it was stamped ahead). Raise it when a gate applies more.
-APPLIED = "015"
+APPLIED = "022"
 BIN = "/opt/homebrew/bin"
 # The server is Postgres.app 17; Homebrew's pg_dump is older and refuses it.
 PG = "/Applications/Postgres.app/Contents/Versions/17/bin"
@@ -92,6 +94,8 @@ def main() -> None:
             print("Another migration failed: running yours alone. Screens that read the others' tables will not work.")
             if mine and (alembic("stamp", before) or alembic("upgrade", mine)):
                 raise SystemExit("your migration failed")
+        # A restored copy has no planner statistics: without them the first figures run into the time limit.
+        subprocess.run([f"{PG}/vacuumdb", "--analyze-only", "--quiet", name], check=True)
         print(f"{name} is ready")
     elif what == "drop":
         run([f"{PG}/dropdb", "--if-exists", name], ".", env)

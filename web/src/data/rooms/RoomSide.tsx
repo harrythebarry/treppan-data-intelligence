@@ -17,6 +17,7 @@ import { AnswerCard } from '../sheets/AnswerCard';
 import { useSheets } from '../sheets/useSheets';
 import { useDataResource, usePeople } from '../useData';
 import { InviteSheet } from './InviteSheet';
+import { MeetingSection } from './MeetingSection';
 import { useRoom } from './roomContext';
 import { dueLabel, OUTCOME_LABEL } from './rules';
 
@@ -60,11 +61,12 @@ function AskPrivately() {
   };
   const post = async () => {
     if (!answer || inFlight.current) return;
-    const { question: _q, kpi, ...card } = answer;
+    const { question: _q, kpi, id, ...card } = answer;
     inFlight.current = true;
     setBusy(true);
     try {
-      await rooms.post(room.id, { card, evidence: kpi ? [{ kind: 'figure', ref: kpi, label: answer.title }] : [] });
+      /* The data engine posts the reader's own answer by its id; a card's content is never taken from the browser. */
+      await rooms.post(room.id, id ? { answer: id, evidence: [] } : { card, evidence: kpi ? [{ kind: 'figure', ref: kpi, label: answer.title }] : [] });
       toast.show('Answer card posted to the room');
       setAnswer(null);
       setQ('');
@@ -125,7 +127,7 @@ function Members() {
     softDelete({
       confirm: { title: `Remove ${nameOf(person)} from the room?`, body: `${nameOf(person)} stops seeing “${room.title}” and is no longer told of new messages. What they posted stays in the thread.`, confirmLabel: 'Remove' },
       remove: () => rooms.removeMember(room.id, person),
-      /* Undo puts them back as they were: same role, same place, no new access check. */
+      /* Undo puts them back as they were, with the same role in the same place, if their access still covers the room. */
       restore: () => rooms.restoreMember(room.id, person),
       done: `${nameOf(person)} removed from the room`,
     });
@@ -166,14 +168,17 @@ function Members() {
 }
 
 function Outcome() {
-  const { room, open, widget, kpi } = useRoom();
+  const { room, open, widget, kpi, widgetsLoaded } = useRoom();
   const { rooms } = useRepos();
   const { sees, can } = usePersona();
   const sheets = useSheets();
   const { nameOf } = usePeople();
   const tasks = useDataResource(`room:${room.id}:tasks`, () => rooms.tasks(room.id));
   const d = room.decision;
-  const canRaise = open && !!widget && !!kpi && sees(kpi, room.slice);
+  const covered = !!kpi && sees(kpi, room.slice);
+  const canRaise = open && !!widget && covered;
+  /* Nothing while the catalogue is still loading: "needs access" would not be true yet. */
+  const whyNot = !kpi || canRaise ? undefined : covered ? (widgetsLoaded ? 'No widget shows the room’s figure yet' : undefined) : 'Raising a task needs access to the room’s figure';
   const status = room.outcome ? `Closed: ${OUTCOME_LABEL[room.outcome]}` : d?.recordedAt ? 'Decision recorded' : d ? 'Decision proposed' : 'No decision yet';
 
   return (
@@ -187,7 +192,8 @@ function Outcome() {
         <ul className="di-stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: 6 }}>
           {tasks.data.map((t) => (
             <li key={t.id} className="di-row center tight" style={{ flexWrap: 'nowrap' }}>
-              <span className="di-small di-muted" style={{ whiteSpace: 'nowrap' }}>{t.id}</span>
+              {/* A short number people say out loud; an engine id says nothing to them. */}
+              {t.id.length <= 8 ? <span className="di-small di-muted" style={{ whiteSpace: 'nowrap' }}>{t.id}</span> : null}
               <span className="di-grow di-small">
                 {t.title}
                 <span className="di-muted" style={{ display: 'block' }}>
@@ -200,11 +206,11 @@ function Outcome() {
         </ul>
       ) : null}
       {open ? (
-        <Button size="sm" disabled={!canRaise} title={canRaise ? undefined : 'Needs access to the room’s figure'} onClick={() => widget && sheets.open({ type: 'raiseTask', widget: widget.id, slice: room.slice, room: room.id })}>
+        <Button size="sm" disabled={!canRaise} title={whyNot} onClick={() => widget && sheets.open({ type: 'raiseTask', widget: widget.id, slice: room.slice, room: room.id })}>
           Raise a task from this room
         </Button>
       ) : null}
-      {!canRaise && open ? <span className="di-note">Raising a task needs access to the room’s figure.</span> : null}
+      {whyNot && open ? <span className="di-note">{whyNot}.</span> : null}
       {can('evidence') && tasks.data?.length ? <Link to={dataPaths.tracked}>Tracked tasks</Link> : null}
     </section>
   );
@@ -217,6 +223,7 @@ export function RoomSide() {
       <div className="di-room-side">
         <AskPrivately />
         <Members />
+        <MeetingSection />
         <Outcome />
       </div>
     </aside>

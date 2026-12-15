@@ -200,3 +200,8 @@ in production. A module's own settings live in its `settings.py`.
   not edit `test_every_route.py`. Give `store` so your objects are tested holding a planted figure.
 
 Register all of these when your service is imported: the API and the worker both import every module's router.
+
+## Private rows (`lifecycle.register(..., is_private="<SQL condition>")`)
+For a row that exists only for its own people, such as a claim made in a room. The audit of `update`, `soft_delete` and
+`restore` keeps only that it happened; Recently deleted shows it only to the person who deleted it; and nobody else can
+restore it, the data administrator included. A condition that answers NULL counts as private.

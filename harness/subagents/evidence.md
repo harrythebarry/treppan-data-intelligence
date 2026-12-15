@@ -10,6 +10,8 @@ owns:
   - engine/migrations/versions/*evidence*
   - engine/tests/evidence/**
   - web/src/features/data/http/evidence.ts
+  - web/src/data/sheets/EvidenceSheet.tsx
+  - web/src/features/data/access.ts
   - web/src/data/evidence/**
   - web/src/data/styles/evidence.css
 budget:

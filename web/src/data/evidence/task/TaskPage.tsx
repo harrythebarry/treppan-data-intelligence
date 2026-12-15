@@ -2,6 +2,7 @@ import { CalendarDays, ChartLine, ChevronLeft, ChevronRight, Link2, Paperclip } 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { isClosed } from '../../../features/data/evidence.gate';
+import { inBrain, liveEvidence } from '../../../features/data/http/evidence';
 import { Tag } from '../../common/Tag';
 import { useToast } from '../../common/toast';
 import { useRepos } from '../../context';
@@ -11,6 +12,8 @@ import { usePersona } from '../../persona/usePersona';
 import { useDataResource, usePeople } from '../../useData';
 import { Avatar } from '../Avatar';
 import { EvidencePanel } from '../EvidencePanel';
+import { InsideLink } from '../InsideLink';
+import { insidePath } from '../insidePath';
 import { dayLabel, daysLate, PRIORITY, TASK_STATE } from '../labels';
 import { LoadError } from '../LoadError';
 import { useReturnFocus } from '../useReturnFocus';
@@ -38,6 +41,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * copy link), the main column (chips, title, Properties with the KPI tag, Description, Subtasks, Linked tasks, the
  * Evidence gate, Attachments) and the Activity column (comments with data, all activity).
  * Its owner, raiser and watchers open it; others are told it is not here.
+ * On the data engine Brain holds the task: this page then shows only its figure and its evidence, and opens the rest there.
  */
 export function TaskPage() {
   const { ref = '' } = useParams();
@@ -61,7 +65,8 @@ export function TaskPage() {
   };
   const [now] = useState(() => Date.now());
   const t = task.data;
-  usePageTitle(t ? t.id : 'Task');
+  const live = t ? inBrain(t) : null;
+  usePageTitle(t && !live ? t.id : 'Task');
 
   const keys = (list.data ?? []).map((x) => x.id);
   const i = keys.indexOf(ref);
@@ -99,7 +104,7 @@ export function TaskPage() {
         <EvidencePanel current="task" />
         <main className="di-main" id="di-main">
           <div className="di-page">
-            <h1>Task {ref}</h1>
+            <h1>{liveEvidence(evidence) ? 'Task' : `Task ${ref}`}</h1>
             <div className="di-card pad">
               <LoadError error={task.error} onRetry={() => void task.reload()} what="This task" />
             </div>
@@ -135,7 +140,7 @@ export function TaskPage() {
       <EvidencePanel current="task" />
       <main className="di-main di-dp" id="di-main">
         <header className="di-dp-h">
-          <span className="di-dp-key">{t.id}</span>
+          {live ? null : <span className="di-dp-key">{t.id}</span>}
           <span className="di-dp-meta">
             <span className="di-ptile" aria-hidden="true">
               {t.project.slice(0, 1)}
@@ -167,7 +172,7 @@ export function TaskPage() {
                   <span>{t.kpi.label}</span>
                 </span>
               ) : null}
-              {mayUse('evidence') ? (
+              {mayUse('evidence') || live ? (
                 <Link className="di-small" to={dataPaths.tracked}>
                   Tracked tasks
                 </Link>
@@ -187,105 +192,120 @@ export function TaskPage() {
                   </span>
                   {late ? <span className="di-dpr-n hot">{late === 1 ? '1 day overdue' : `${late} days overdue`}</span> : null}
                 </Row>
-                <Row label="Priority">
-                  <span className="di-prop">{PRIORITY[t.priority]}</span>
-                </Row>
-                <Row label="Assignee">{person(t.owner)}</Row>
-                <Row label="Requested by">{person(t.raiser)}</Row>
+                {live ? null : (
+                  <Row label="Priority">
+                    <span className="di-prop">{PRIORITY[t.priority]}</span>
+                  </Row>
+                )}
+                <Row label="Assignee">{t.owner ? person(t.owner) : <span className="di-dpr-n">Nobody</span>}</Row>
+                <Row label="Requested by">{t.raiser ? person(t.raiser) : <span className="di-dpr-n">Not recorded</span>}</Row>
                 <Row label="Watchers">{t.watchers.length ? t.watchers.map((w) => <span key={w}>{person(w)}</span>) : <span className="di-dpr-n">None</span>}</Row>
                 <Row label="Project">
                   <span className="di-prop">{t.project}</span>
                 </Row>
                 <Row label="Work area">{t.area ? <span className="di-prop">{t.area}</span> : <span className="di-dpr-n">None</span>}</Row>
-                <Row label="Labels">
-                  {t.labels.length ? (
-                    t.labels.map((l) => (
-                      <span key={l} className="di-prop">
-                        <i className="di-ldot" aria-hidden="true" />
-                        {l}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="di-dpr-n">None</span>
-                  )}
-                </Row>
+                {live ? null : (
+                  <Row label="Labels">
+                    {t.labels.length ? (
+                      t.labels.map((l) => (
+                        <span key={l} className="di-prop">
+                          <i className="di-ldot" aria-hidden="true" />
+                          {l}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="di-dpr-n">None</span>
+                    )}
+                  </Row>
+                )}
                 <Row label="KPI">
                   <KpiRow task={t} onEdit={() => setSheet('kpi')} />
                 </Row>
               </div>
             </Section>
 
-            <Section title="Description">{t.description ? <div className="di-dp-box">{t.description}</div> : <div className="di-dp-none">No description.</div>}</Section>
+            {live ? (
+              <p className="di-note">
+                The task’s description, files and comments are in Brain. {insidePath(live.url) ? <InsideLink link={live.url}>Open it in Brain</InsideLink> : null}
+              </p>
+            ) : (
+              <>
+                <Section title="Description">{t.description ? <div className="di-dp-box">{t.description}</div> : <div className="di-dp-none">No description.</div>}</Section>
 
-            <Section title="Subtasks" count={`${done} / ${t.subtasks.length}`}>
-              {t.subtasks.length ? (
-                <>
-                  <div className="di-progress" role="progressbar" aria-label="Subtasks done" aria-valuemin={0} aria-valuemax={t.subtasks.length} aria-valuenow={done}>
-                    <span style={{ width: `${Math.round((done / t.subtasks.length) * 100)}%` }} />
-                  </div>
-                  <ul className="di-dp-list">
-                    {t.subtasks.map((s) => (
-                      <li key={s.key} className={`di-dp-li${s.done ? ' done' : ''}`}>
-                        <Tag tone={s.done ? 'green' : 'gray'}>{s.done ? 'Done' : 'To do'}</Tag>
-                        <span className="di-small di-muted">{s.key}</span>
-                        <span className="di-grow">{s.title}</span>
-                        <Avatar id={s.who} person={personOf(s.who)} />
-                        <span className="di-sr">{nameOf(s.who)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <div className="di-dp-none">No subtasks</div>
-              )}
-            </Section>
+                <Section title="Subtasks" count={`${done} / ${t.subtasks.length}`}>
+                  {t.subtasks.length ? (
+                    <>
+                      <div className="di-progress" role="progressbar" aria-label="Subtasks done" aria-valuemin={0} aria-valuemax={t.subtasks.length} aria-valuenow={done}>
+                        <span style={{ width: `${Math.round((done / t.subtasks.length) * 100)}%` }} />
+                      </div>
+                      <ul className="di-dp-list">
+                        {t.subtasks.map((s) => (
+                          <li key={s.key} className={`di-dp-li${s.done ? ' done' : ''}`}>
+                            <Tag tone={s.done ? 'green' : 'gray'}>{s.done ? 'Done' : 'To do'}</Tag>
+                            <span className="di-small di-muted">{s.key}</span>
+                            <span className="di-grow">{s.title}</span>
+                            <Avatar id={s.who} person={personOf(s.who)} />
+                            <span className="di-sr">{nameOf(s.who)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <div className="di-dp-none">No subtasks</div>
+                  )}
+                </Section>
 
-            <Section title="Linked tasks" count={t.links.length || undefined}>
-              {t.links.length ? (
-                <ul className="di-dp-list">
-                  {t.links.map((l) => (
-                    <li key={l.ref} className="di-dp-li">
-                      <Link2 size={14} aria-hidden="true" />
-                      <b>{l.rel}</b>
-                      {l.title ? <Link to={dataPaths.evidenceTask(l.ref)}>{`${l.ref} · ${l.title}`}</Link> : <span>{l.ref}</span>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="di-dp-none">No linked tasks</div>
-              )}
-            </Section>
+                <Section title="Linked tasks" count={t.links.length || undefined}>
+                  {t.links.length ? (
+                    <ul className="di-dp-list">
+                      {t.links.map((l) => (
+                        <li key={l.ref} className="di-dp-li">
+                          <Link2 size={14} aria-hidden="true" />
+                          <b>{l.rel}</b>
+                          {l.title ? <Link to={dataPaths.evidenceTask(l.ref)}>{`${l.ref} · ${l.title}`}</Link> : <span>{l.ref}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="di-dp-none">No linked tasks</div>
+                  )}
+                </Section>
+
+              </>
+            )}
 
             <Section title="Evidence gate">
               {desc.error ? <LoadError error={desc.error} /> : <GateSection task={t} description={desc.data ?? null} kase={kase.data} onEditGate={() => setSheet('gate')} onEditDescription={() => setSheet('desc')} />}
             </Section>
 
-            <Section title="Attachments" count={t.files.length || undefined}>
-              {t.files.length ? (
-                <ul className="di-dp-list">
-                  {t.files.map((f) => (
-                    <li key={f.name} className="di-dp-li">
-                      <span className="di-fi" aria-hidden="true">
-                        {f.name.split('.').pop()?.toUpperCase()}
-                      </span>
-                      <span className="di-grow">
-                        <b>{f.name}</b>
-                        <span className="di-dpr-n" style={{ display: 'block' }}>
-                          {f.size} · {dayLabel(f.at)}
+            {live ? null : (
+              <Section title="Attachments" count={t.files.length || undefined}>
+                {t.files.length ? (
+                  <ul className="di-dp-list">
+                    {t.files.map((f) => (
+                      <li key={f.name} className="di-dp-li">
+                        <span className="di-fi" aria-hidden="true">
+                          {f.name.split('.').pop()?.toUpperCase()}
                         </span>
-                      </span>
-                      <span className="di-note">Opens in Brain</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="di-dp-drop">
-                  <Paperclip size={16} aria-hidden="true" />
-                  <b>No attachments</b>
-                  <span>Nothing is attached to this task</span>
-                </div>
-              )}
-            </Section>
+                        <span className="di-grow">
+                          <b>{f.name}</b>
+                          <span className="di-dpr-n" style={{ display: 'block' }}>
+                            {f.size} · {dayLabel(f.at)}
+                          </span>
+                        </span>
+                        <span className="di-note">Opens in Brain</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="di-dp-drop">
+                    <Paperclip size={16} aria-hidden="true" />
+                    <b>No attachments</b>
+                    <span>Nothing is attached to this task</span>
+                  </div>
+                )}
+              </Section>
+            )}
           </div>
           <ActivityPane task={t} />
         </div>
@@ -294,9 +314,9 @@ export function TaskPage() {
         <>
           {sheet === 'kpi' ? <KpiTagSheet open onOpenChange={(o) => setSheet(o ? 'kpi' : null)} task={t} /> : null}
           {sheet === 'gate' ? <GateSheet open onOpenChange={(o) => setSheet(o ? 'gate' : null)} task={t} description={desc.data ?? null} /> : null}
-          {sheet === 'desc' ? <DescriptionSheet open onOpenChange={(o) => setSheet(o ? 'desc' : null)} task={t} description={desc.data ?? null} /> : null}
         </>
       ) : null}
+      {sheet === 'desc' && (live ? live.may.describe : t.may.edit) ? <DescriptionSheet open onOpenChange={(o) => setSheet(o ? 'desc' : null)} task={t} description={desc.data ?? null} /> : null}
     </>
   );
 }

@@ -34,13 +34,16 @@ def reason_of(reason: str | None) -> str:
 # -- recently deleted ------------------------------------------------------------------------
 def deleted(conn, actor: Actor) -> list[dict]:
     """Everything deleted in the last 30 days, across every registered type: all of it for the
-    data administrator, otherwise what the person deleted themselves. Records are never listed."""
+    data administrator, otherwise what the person deleted themselves. Records are never listed, and
+    a private row only to the person who deleted it."""
     out = []
     for entry in list(lifecycle.REGISTRY.values()):
         name = entry.name_column if entry.name_column and re.fullmatch(r"\w+", entry.name_column) else None
         shown = f"{name}::text" if name else "NULL"
         keep = f" AND NOT ({entry.is_record})" if entry.is_record else ""
-        own = "" if actor.has("admin") else " AND deleted_by=:me"
+        own = " AND deleted_by=:me"
+        if actor.has("admin"):      # a private row is there for the person who deleted it and nobody else
+            own = f" AND (deleted_by=:me OR NOT COALESCE(({entry.is_private}), true))" if entry.is_private else ""
         try:
             with conn.begin_nested():
                 rows = conn.execute(text(
@@ -64,6 +67,8 @@ def restore(conn, actor: Actor, type_: str, object_id: str) -> dict:
         raise DataError("not_found")
     row = lifecycle.fetch(conn, type_, object_id, include_deleted=True)
     if row is None or row["deleted_at"] is None:
+        raise DataError("not_found")
+    if row["deleted_by"] != actor.id and lifecycle.is_private(conn, type_, object_id):
         raise DataError("not_found")
     if not actor.has("admin") and row["deleted_by"] != actor.id:
         raise DataError("forbidden", "Only the person who deleted it, or the data administrator, restores it.")

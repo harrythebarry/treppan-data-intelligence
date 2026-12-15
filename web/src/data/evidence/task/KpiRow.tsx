@@ -1,6 +1,7 @@
 import { ChartLine, Lock, Plus, X } from 'lucide-react';
 import { relation } from '../../../features/data/evidence.gate';
 import type { BrainTask } from '../../../features/data/evidence.repository';
+import { inBrain } from '../../../features/data/http/evidence';
 import { Button } from '../../common/Button';
 import { useSoftDelete } from '../../common/useSoftDelete';
 import { useRepos } from '../../context';
@@ -26,6 +27,13 @@ export function KpiRow({ task, onEdit }: { task: BrainTask; onEdit: () => void }
       </button>
     ) : (
       <span className="di-dpr-n">None</span>
+    );
+  }
+  if (k.visible && k.label && k.now === undefined) {
+    return (
+      <span className="di-dpr-n">
+        {k.label}, {k.slice}: no value on this load
+      </span>
     );
   }
   if (!k.visible || !k.unit || k.now === undefined || k.target === undefined) {
@@ -61,7 +69,7 @@ export function KpiRow({ task, onEdit }: { task: BrainTask; onEdit: () => void }
           <span className="di-kc-s">{k.slice}</span>
           <span className={`di-kc-live${k.load?.stale ? ' stale' : ''}`}>
             <i aria-hidden="true" />
-            {k.load?.stale ? 'Stale load' : 'Live'} · {k.load ? day(k.load.at) : 'latest load'}
+            {k.load?.stale ? 'Stale load' : 'Live'} · {!k.load ? 'latest load' : inBrain(task) ? k.load.label : day(k.load.at)}
           </span>
         </div>
         <div className="di-kc-b">

@@ -37,6 +37,10 @@ configMapGenerator:
   - MODEL_GATEWAY_URL=http://litellm.apps.svc:4000
   # A named local model on the gateway: production refuses to start without one. Set the real name at install.
   - MODEL_CHAT=replace-with-local-model-name
+  # The same name again, once somebody has confirmed that it runs on our own machines. Until then no model is used on
+  # real data, and an assistant reading through the MCP gets no figure.
+  - ASK_APPROVED_LOCAL_MODELS=[]
+  - ASK_ASSISTANT_IS_LOCAL=false
   # Hosts the API answers to. Probes send Host: engine (see the probes), Brain calls engine.<namespace>.svc.
   - ALLOWED_HOSTS=["engine","engine.data-intelligence.svc","engine.data-intelligence-dev.svc"]
   - CORS_ORIGINS=[]

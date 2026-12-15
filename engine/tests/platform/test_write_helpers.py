@@ -16,6 +16,7 @@ from sqlalchemy import text
 from app.errors import ServiceError
 from app.platform import audit, lifecycle
 from app.platform.access import needs, signed_in
+from app.platform.errors import DataError
 from app.platform.http import PageParams, if_match, paged, write
 from app.platform.lifecycle import LIFECYCLE_COLUMNS
 
@@ -189,6 +190,47 @@ def test_soft_delete_restore_and_the_purge_after_thirty_days(items):
         assert lifecycle.purge(conn)[TYPE] == 1
     actions = [e["action"] for e in audit_rows(created["id"])]
     assert actions[:3] == [f"{TYPE}.deleted", f"{TYPE}.restored", f"{TYPE}.deleted"]
+
+
+def test_a_private_row_is_there_only_for_who_deleted_it_and_the_audit_keeps_nothing_of_it(items):
+    from types import SimpleNamespace
+
+    from app.db import engine
+    from app.modules.admin import service as admin
+    from app.platform.actor import acting_as, system_actor
+
+    lifecycle.register(TYPE, TABLE, is_record="decided", name_column="title",
+                       is_private="title LIKE 'Private%'")
+    author = SimpleNamespace(id="cfo", has=lambda part: False)
+    keeper = SimpleNamespace(id="keeper", has=lambda part: part == "admin")
+    made = {title: items.post("/api/data/v1/items", json={"title": title},
+                              headers=key(title)).json()["id"] for title in ("Private 55.0", "Open 55.0")}
+    private, shared = made["Private 55.0"], made["Open 55.0"]
+    with engine("admin").begin() as conn:
+        before = conn.execute(text("SELECT COALESCE(max(id),0) FROM di.audit")).scalar_one()
+    items.patch(f"/api/data/v1/items/{private}", json={"title": "Now open 55.0"},
+                headers=key("p1") | {"If-Match": "1"})
+    items.patch(f"/api/data/v1/items/{private}", json={"title": "Private 55.0"},
+                headers=key("p2") | {"If-Match": "2"})
+    for item, version in ((private, "3"), (shared, "1")):
+        assert items.delete(f"/api/data/v1/items/{item}",
+                            headers=key("d" + item) | {"If-Match": version}).status_code == 200
+
+    def listed(actor):
+        with engine().connect() as conn:
+            return {d["id"] for d in admin.deleted(conn, actor) if d["type"] == TYPE}
+
+    assert listed(author) == {private, shared} and listed(keeper) == {shared}
+    with acting_as(system_actor("system:schedule")), engine().begin() as conn:
+        with pytest.raises(DataError) as refused:
+            admin.restore(conn, keeper, TYPE, private)
+        assert refused.value.code == "not_found"
+        admin.restore(conn, keeper, TYPE, shared)
+        admin.restore(conn, author, TYPE, private)
+    said = [e for e in audit_rows(private) if e["id"] > before]
+    assert sorted(e["action"].split(".")[1] for e in said) == ["deleted", "restored", "updated", "updated"]
+    assert all(e["before"] is None and e["after"] is None and e["reason"] is None for e in said)
+    assert any("55.0" in str(e["before"]) for e in audit_rows(shared))     # what the audit keeps of other rows
 
 
 def test_a_record_is_never_deleted_nor_purged(items):

@@ -7,6 +7,10 @@ depends_on: [databoards, data-lens, datarooms, evidence, ask-mcp, admin-sources]
 owns:
   - web/e2e/**
   - web/playwright.config.ts
+  - web/src/**
+  - web/package.json
+  - web/package-lock.json
+  - deploy/web/**
   - docs/acceptance/**
   - deploy/scripts/smoke.sh
 budget:

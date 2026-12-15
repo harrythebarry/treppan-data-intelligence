@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { hasFigure } from '../../../features/data/access';
 import type { BrainTask } from '../../../features/data/evidence.repository';
+import { inBrain, liveEvidence } from '../../../features/data/http/evidence';
 import type { EvidenceDescription, Source } from '../../../features/data/types';
 import { Button } from '../../common/Button';
 import { SelectField, TextArea, TextField } from '../../common/Field';
@@ -26,7 +27,25 @@ export function DescriptionSheet({ open, onOpenChange, task, description }: { op
   const [confirm, setConfirm] = useState(description?.confirm ?? task.owner);
   const [errors, setErrors] = useState<{ what?: string; where?: string }>({});
   const [busy, setBusy] = useState(false);
+  const live = liveEvidence(evidence);
 
+  const draft = async () => {
+    if (!live) return;
+    setBusy(true);
+    try {
+      const d = await live.draftDescription(task.id);
+      setWhat(d.what);
+      setWhere(d.where);
+      if (d.by) setBy(d.by.slice(0, 10));
+      if (d.confirm) setConfirm(d.confirm);
+      setPlaybook(d.playbook ?? '');
+      toast.show('Drafted from the task: read it, then save');
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const applyPlaybook = (id: string) => {
     setPlaybook(id);
@@ -64,7 +83,7 @@ export function DescriptionSheet({ open, onOpenChange, task, description }: { op
       open={open}
       onOpenChange={onOpenChange}
       title={description ? 'Edit how we will know it is done' : 'Add how we will know it is done'}
-      description={`${task.id} · ${task.title}. ${description ? 'The earlier version is kept in the task’s history.' : 'Without a description, the task closes as not verified.'}`}
+      description={`${inBrain(task) ? '' : `${task.id} · `}${task.title}. ${description ? 'The earlier version is kept in the task’s history.' : inBrain(task) ? 'It says what is looked for, and where, when the task is marked done.' : 'Without a description, the task closes as not verified.'}`}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -80,6 +99,11 @@ export function DescriptionSheet({ open, onOpenChange, task, description }: { op
         onChange={(e) => applyPlaybook(e.target.value)}
         options={[{ value: '', label: 'Keep what is written' }, ...(playbooks.data ?? []).map((p) => ({ value: p.id, label: p.name }))]}
       />
+      {live ? (
+        <Button size="sm" onClick={() => void draft()} disabled={busy} style={{ alignSelf: 'flex-start' }}>
+          Draft it from the task
+        </Button>
+      ) : null}
       <TextArea label="What to look for" value={what} error={errors.what} hint="The fact that proves it done, in names and directions, never a figure." onChange={(e) => setWhat(e.target.value)} />
       <SourcesField value={where} onChange={setWhere} error={errors.where} disableFigure={!task.kpi} />
       <div className="di-grid di-g-2">

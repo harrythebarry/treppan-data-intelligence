@@ -52,7 +52,7 @@ export function AddDataSheet({ room, initial, onAdd, onClose }: { room: Room; in
       const k = ks.find((x) => x.id === t.kpi);
       const w = mainWidget(t.kpi, ws);
       if (!k || !w || sees(k, 'Group') || !sees(k, t.slice)) continue;
-      add({ value: `${w.id}|${t.slice}`, label: `${figureTitle(k.label, t.slice)} (tracked on ${t.id})`, widget: w.id, kpi: k.id, slice: t.slice });
+      add({ value: `${w.id}|${t.slice}`, label: `${figureTitle(k.label, t.slice)} (${t.id.length <= 8 ? `tracked on ${t.id}` : 'on a task of yours'})`, widget: w.id, kpi: k.id, slice: t.slice });
     }
     for (const w of ws) {
       const slice = w.request.slice ?? 'Group';

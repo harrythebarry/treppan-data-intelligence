@@ -28,7 +28,7 @@ export function SettingsSheet({ room, kpiLabels, onClose, onConflict }: { room: 
     setBusy(true);
     try {
       const f = parseFiled(filed);
-      await rooms.update(room.id, { title: t, description: description.trim(), ...(f ? { filedUnder: f } : {}) }, room.version);
+      await rooms.update(room.id, { title: t, ...(description.trim() !== (room.description ?? '') ? { description: description.trim() } : {}), ...(f ? { filedUnder: f } : {}) }, room.version);
       toast.show(f ? `Room settings saved · filed under ${f.ref}` : 'Room settings saved');
       onClose();
     } catch (e) {

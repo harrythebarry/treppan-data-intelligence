@@ -74,7 +74,7 @@ def dataset(pub, element: Mapping, page: Mapping, extra_group=()) -> dict:
     except DataError:
         raise
     except ServiceError as error:
-        raise DataError("invalid", error.message) from error
+        raise DataError("invalid" if error.status_code < 500 else "data_unavailable", error.message) from error
 
 
 def last_year(pub, element: Mapping, page: Mapping, data: Mapping) -> dict:
@@ -95,7 +95,7 @@ def last_year(pub, element: Mapping, page: Mapping, data: Mapping) -> dict:
     except DataError:
         raise
     except ServiceError as error:
-        raise DataError("invalid", error.message) from error
+        raise DataError("invalid" if error.status_code < 500 else "data_unavailable", error.message) from error
     by = element["group_by"][0]
     return {label(r[by], by): num(r[measure.lower()]) for r in before["rows"]}
 

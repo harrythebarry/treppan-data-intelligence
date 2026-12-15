@@ -14,6 +14,7 @@ from app.db import all_rows, engine, json_safe, one, publication, publications
 from app.errors import ServiceError
 from app.identity import current_user, person, personas
 from app.jobs import require_publication
+from app.modules.ask import egress
 from app.modules.figures.domains import at_level, opens_whole
 from app.platform import audit
 from app.platform.access import part, public, signed_in
@@ -91,8 +92,9 @@ def data_status():
         "source_as_of": pub["as_of"], "quality": pub["quality"],
         "sample": bool((pub["quality"] or {}).get("sample")),
         "context": dict(entries, semantic_version=pub["semantic_version"]),
-        "ai": {"chat_configured": cfg.chat_configured,
-               "embeddings_configured": cfg.embeddings_configured,
+        # Ready only when the model is set up and may be used on the data that is live now.
+        "ai": {"chat_configured": cfg.chat_configured and egress.allowed("chat"),
+               "embeddings_configured": cfg.embeddings_configured and egress.allowed("embedding"),
                "endpoint": cfg.model_endpoint_label},
         "source": (pub["quality"] or {}).get("source", "Finance extracts"),
     }

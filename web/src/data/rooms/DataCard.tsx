@@ -4,7 +4,7 @@ import { useRepos } from '../context';
 import { useDataResource } from '../useData';
 import { Sparkline } from '../widgets/charts/Sparkline';
 import { deltaOf, fmt } from '../widgets/format';
-import { dataBadge } from './rules';
+import { dataBadge, figureNote } from './rules';
 
 /**
  * A figure put in a message: a snapshot (values of the load it was posted on), live for some days (current values),
@@ -42,7 +42,7 @@ export function DataCard({ data }: { data: DataAttachment }) {
           <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
           {d.text}
         </span>
-        <span className="di-small di-muted">{v.target !== undefined ? `target ${fmt(v.target, v.unit)}` : 'vs the load before'}</span>
+        <span className="di-small di-muted">{figureNote(v, v.unit, 'vs the load before')}</span>
       </div>
       <Sparkline values={v.trend} good={d.good} />
       <span className="di-note">

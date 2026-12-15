@@ -8,6 +8,7 @@ import pytest
 from app.brain.schemas import Fact
 from app.db import all_rows, engine, one
 from app.lenses import FULL_ACCESS
+from app.modules.lens.audience import Directory
 from app.modules.tasks import service, verify
 from app.platform.outbox import has_figure
 from app.semantic_model import MetricRequest, run_request
@@ -231,6 +232,24 @@ def test_both_apis_read_the_tracked_level_the_same_strict_way(desk):
     for closed in (other, group):
         assert not {"now", "atRaise", "target"} & set(shown[closed["id"]])
         assert str(int(closed["now"])) not in desk.ask("layla", "GET", "/tracked-tasks").text
+
+
+def test_seeing_a_figure_through_ones_own_task_opens_no_other_task_on_it(desk):
+    """Yousef watches one task at the tower, which opens its figure to him. The other task on that figure is not his."""
+    his = raise_task(desk, watchers=["yousef"], title="His own task")
+    other = raise_task(desk, title="A private plan for the tower")
+    assert desk.get("yousef", f"/tracked-tasks/{his['id']}")["now"] is not None
+    for path, params in (("/tracked-tasks", {}), ("/evidence/figure", {"kpi": COLLECTIONS, "slice": TOWER})):
+        answer = desk.ask("yousef", "GET", path, expect=200, params=params).text
+        assert his["id"] in answer and other["id"] not in answer and "A private plan" not in answer, path
+    desk.ask("yousef", "GET", f"/tracked-tasks/{other['id']}", expect=404)
+    desk.ask("yousef", "POST", f"/tracked-tasks/{other['id']}:watch", expect=404)
+    assert "yousef" not in desk.get("hana", f"/tracked-tasks/{other['id']}")["watchers"]
+    yousef = Directory().actor("yousef")
+    listed, hidden = service.around(yousef, COLLECTIONS, TOWER)
+    assert [t["id"] for t in listed] == [his["id"]] and hidden == 1
+    assert [t["id"].split(":")[0] for t in service.conversations(yousef, COLLECTIONS, TOWER)] == [his["id"]]
+    assert {t["id"] for t in desk.get("rania", "/tracked-tasks")} >= {his["id"], other["id"]}
 
 
 def test_a_watcher_sees_the_figure_through_both_apis_only_where_their_rows_cover_it(desk):

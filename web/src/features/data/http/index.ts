@@ -2,10 +2,11 @@
 import type { DataRepositories } from '../repositories';
 import type { PersonaId } from '../types';
 import { createHttpAccessRepository } from './access';
+import { createHttpAskRepository } from './ask';
 import { createHttpBoardsRepository } from './boards';
 import { createHttpEvidenceRepository } from './evidence';
 import { createHttpFiguresRepository } from './figures';
-import { createHttpAskRepository, createHttpHomeRepository } from './home';
+import { createHttpHomeRepository } from './home';
 import { createHttpLensRepository } from './lens';
 import { createDataHttp } from './request';
 import { createHttpRoomsRepository } from './rooms';
@@ -22,7 +23,7 @@ export function createHttpDataRepositories(opts: { fetcher?: Parameters<typeof c
     rooms: createHttpRoomsRepository(http),
     evidence: createHttpEvidenceRepository(http),
     access: createHttpAccessRepository(http),
-    ask: createHttpAskRepository(http),
+    ask: createHttpAskRepository(http, { preview: () => preview, fetcher: opts.fetcher }),
     figures: createHttpFiguresRepository(http),
     home: createHttpHomeRepository(http),
     setPreviewAs(persona) {

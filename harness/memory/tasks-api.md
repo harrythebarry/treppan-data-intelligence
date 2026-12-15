@@ -85,3 +85,8 @@ statement always answers the same alert.
 
 A lens's audience "Board followers" asks `app.modules.boards.service.followers_of_kpis(kpis) -> person ids` when that
 function exists; until then it reaches nobody.
+
+## Who may know of a task (wave 3)
+`tasks.open_to(actor, link)` is the one rule: the task is theirs, or its figure's domain is open to them where it is.
+`figures.sees` alone is the wrong question, because it is also true for somebody who sees the figure only through another
+task of their own. Use `figures.sees` for a figure, and `open_to` for a task.
