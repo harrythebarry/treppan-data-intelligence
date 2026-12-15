@@ -19,13 +19,13 @@ export function LineChart({ data, summary }: { data: WidgetDataOf<'line'>; summa
   const lo = Math.floor(Math.min(...all) - 2);
   const hi = Math.ceil(Math.max(...all) + 2);
   const span = hi - lo || 1;
-  /* Amounts ("AED 42.9M") need more room beside the axis than percentages. */
-  const left = data.unit === 'aed' ? 24 : 8;
+  /* The widest figure beside the axis ("AED 142.9M", "−AED 1,204.5M") decides its room: about 6 units a letter. */
+  const ticks = [hi, (hi + lo) / 2, lo];
+  const left = Math.max(8, Math.max(...ticks.map((t) => fmt(t, data.unit).length)) * 6 - 30);
   const x0 = 44 + left;
   const x1 = 400;
   const step = data.labels.length > 1 ? (x1 - x0) / (data.labels.length - 1) : 0;
   const y = (v: number) => 20 + ((hi - v) / span) * 120;
-  const ticks = [hi, (hi + lo) / 2, lo];
   const every = Math.ceil(data.labels.length / fits(data.labels));
   return (
     <>

@@ -12,7 +12,6 @@ from app.modules.lens.audience import Directory
 from app.modules.tasks import service, verify
 from app.platform.outbox import has_figure
 from app.semantic_model import MetricRequest, run_request
-from tests.conftest import as_persona
 from tests.lens.conftest import COLLECTIONS, TOWER
 
 DUE = (date.today() + timedelta(days=30)).isoformat()
@@ -40,6 +39,7 @@ def test_the_planted_collections_case_from_the_signal_to_the_verified_task(desk)
     assert start["project"] == "prj-trt" and not has_figure(start["title"])
 
     made = raise_task(desk, signal=s["id"], project=start["project"], workArea="wa-sales")
+    assert made["period"] == "October 2026"
     assert made["atRaise"] == made["now"] == pytest.approx(october(desk.loads[0]))  # the month the signal is about
     assert made["state"] == "open" and made["project"] == "Tréppan Tower › Sales and collections"
     in_brain = desk.brain.tasks_by_id[made["id"]]
@@ -164,7 +164,7 @@ def test_a_task_is_seen_by_its_people_and_its_figure_only_by_those_it_is_open_to
                       slice="Group", where="Finance operations")
     assert {"now", "atRaise", "target"} <= set(cash)
     raw = desk.ask("yousef", "GET", f"/tracked-tasks/{cash['id']}", expect=200)
-    assert raw.json()["title"] == "Hold free cash" and not {"now", "atRaise", "target"} & set(raw.json())
+    assert raw.json()["title"] == "Hold free cash" and not {"now", "atRaise", "target", "period"} & set(raw.json())
     assert "123456789" not in raw.text and str(int(cash["now"])) not in raw.text
     assert desk.get("rania", "/tracked-tasks", kpi=COLLECTIONS, slice="Tréppan Tower", open=True)[0]["id"] == made["id"]
 
@@ -193,35 +193,9 @@ def test_what_changes_in_brain_is_followed(desk):
     assert service.tracked_refs(actor_for_person("hana")) == []
 
 
-def test_both_apis_read_the_tracked_level_the_same_strict_way(desk):
-    """A task shows its figure at Tracked only over rows the person's role covers, whichever API is asked."""
-    def old_task(project, owner):
-        made = desk.client.post("/api/v1/tasks", json={
-            "title": "Collect", "measure": "AR_OPEN", "page_filters": {"project": project}, "target_op": "lte",
-            "target_value": 123457, "owner_id": "cfo"}, headers=as_persona("cfo"))
-        assert made.status_code == 201, made.text
-        with engine().begin() as conn:
-            conn.exec_driver_sql("UPDATE app.tasks SET owner_id=%s WHERE id=%s", (owner, made.json()["id"]))
-        return made.json()["id"]
-
-    def old(who, task_id):
-        from tests.access.conftest import as_brain
-
-        path = f"/api/v1/tasks/{task_id}"
-        answer = desk.anonymous.get(path, headers=as_brain(who, "GET", path))
-        assert answer.status_code == 200, answer.text
-        return answer
-
-    inside, outside = old_task("TRT", "layla"), old_task("LKC", "layla")    # she leads the tower, not Lake Central
-    open_, shut = old("layla", inside).json(), old("layla", outside)
-    assert open_["figure_level"] == "tracked"
-    assert all(open_[k] is not None for k in ("baseline_value", "current_value", "target_value"))
-    assert shut.json()["figure_level"] is None
-    assert all(shut.json()[k] is None for k in ("baseline_value", "current_value", "target_value"))
-    assert float(desk.get("layla", "/figures", kpi="AR_OPEN", slice=TOWER)["value"]) == float(open_["current_value"])
+def test_a_task_shows_its_figure_only_over_rows_its_persons_role_covers(desk):
+    """Layla leads the tower, not Lake Central."""
     desk.ask("layla", "GET", "/figures", params={"kpi": "AR_OPEN", "slice": "Lake Central"}, expect=403)
-
-    # The same through a task raised here.
     mine = raise_task(desk, "rania", kpi="AR_OPEN", target=1, direction="max", owner="layla")
     other = raise_task(desk, "rania", kpi="AR_OPEN", target=1, direction="max", owner="layla", slice="Lake Central",
                        where="Finance operations")
@@ -252,28 +226,9 @@ def test_seeing_a_figure_through_ones_own_task_opens_no_other_task_on_it(desk):
     assert {t["id"] for t in desk.get("rania", "/tracked-tasks")} >= {his["id"], other["id"]}
 
 
-def test_a_watcher_sees_the_figure_through_both_apis_only_where_their_rows_cover_it(desk):
+def test_a_watcher_sees_the_figure_only_where_their_rows_cover_it(desk):
     """Yousef holds receivables at Tracked, at the tower. Watching a task opens its figure there and nowhere else; a
     watcher who can see no figure still sees the task."""
-    from tests.access.conftest import as_brain
-
-    def old(project):
-        made = desk.client.post("/api/v1/tasks", json={
-            "title": "Collect", "measure": "AR_OPEN", "page_filters": {"project": project}, "target_op": "lte",
-            "target_value": 123457, "owner_id": "cfo"}, headers=as_persona("cfo")).json()
-        with engine().begin() as conn:
-            conn.exec_driver_sql("UPDATE app.tasks SET watchers=%s::jsonb WHERE id=%s", ('["yousef"]', made["id"]))
-        path = f"/api/v1/tasks/{made['id']}"
-        answer = desk.anonymous.get(path, headers=as_brain("yousef", "GET", path))
-        assert answer.status_code == 200, answer.text
-        return answer
-
-    seen, shut = old("TRT").json(), old("LKC")
-    assert seen["figure_level"] == "tracked"
-    assert all(seen[k] is not None for k in ("baseline_value", "current_value", "target_value"))
-    assert shut.json()["title"] == "Collect" and shut.json()["figure_level"] is None
-    assert all(shut.json()[k] is None for k in ("baseline_value", "current_value", "target_value"))
-
     covered = raise_task(desk, "rania", kpi="AR_OPEN", target=1, direction="max", owner="hana", watchers=["yousef"])
     elsewhere = raise_task(desk, "rania", kpi="AR_OPEN", target=1, direction="max", owner="hana", watchers=["yousef"],
                            slice="Lake Central", where="Finance operations")
@@ -284,16 +239,30 @@ def test_a_watcher_sees_the_figure_through_both_apis_only_where_their_rows_cover
 
 
 def test_a_place_the_load_no_longer_has_opens_nothing_to_a_tracked_level(desk):
-    from app.platform.actor import acting_as
-    from app.platform.people import actor_for_person
-    from app.tasks_service import figure_level, place_of
+    made = raise_task(desk, "rania", kpi="AR_OPEN", target=1, direction="max", owner="layla")
+    assert "now" in desk.get("layla", f"/tracked-tasks/{made['id']}")
+    with engine().begin() as conn:
+        conn.exec_driver_sql("UPDATE di.tasks_links SET slice='Gone Tower' WHERE task_id=%s", (made["id"],))
+    answer = desk.ask("layla", "GET", f"/tracked-tasks/{made['id']}", expect=200)
+    assert not {"now", "atRaise", "target"} & set(answer.json()) and str(int(made["now"])) not in answer.text
+    assert made["id"] in {t["id"] for t in desk.get("layla", "/tracked-tasks")}     # and their list still opens
 
-    pub = desk.loads[2]
-    task = {"measure_id": "AR_OPEN", "created_by": "cfo", "owner_id": "layla", "watchers": [],
-            "request": {"page_filters": {"project": "GONE"}, "filters": {}, "scope": None}}
-    assert place_of(pub, task["request"]) is not None
-    with acting_as(actor_for_person("layla")):
-        assert figure_level(task, pub) is None
+
+def test_the_finance_pages_list_a_finished_task_until_its_figure_follows(desk):
+    from tests.access.conftest import as_brain
+
+    def waiting(who):
+        path = "/api/v1/alerts"
+        return desk.anonymous.get(path, headers=as_brain(who, "GET", path)).json()["tasks"]
+
+    made = raise_task(desk)
+    assert waiting("layla") == []
+    desk.brain.mark(made["id"], "done")
+    desk.keep_up()
+    shown = waiting("layla")
+    assert [(t["id"], t["state"], t["owner_id"]) for t in shown] == [(made["id"], "awaiting_figure", "layla")]
+    assert float(shown[0]["current_value"]) == made["now"] and shown[0]["owner_name"] != ""
+    assert waiting("yousef") == []
 
 
 def test_the_plan_is_the_target_where_there_is_one(desk):

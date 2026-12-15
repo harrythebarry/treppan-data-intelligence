@@ -11,7 +11,8 @@ A write route looks like this (see harness/skills/add-a-route.md):
         return write(request, work, status=201)
 
 `write` requires `Idempotency-Key`, runs `work` in one transaction with the key's reservation,
-the audit and any outbox event, and answers a repeat of the same key with the stored answer.
+the audit and any outbox event, and answers a repeat of the same key with the stored answer. The
+stored answer holds what its author could see then, so it is kept back once their access changed.
 """
 
 from __future__ import annotations
@@ -64,7 +65,12 @@ def reserve(conn, actor_id: str, key: str, method: str, path: str, fingerprint: 
     row = conn.execute(text(
         """SELECT method,path,request_hash,status,body FROM di.idempotency
            WHERE actor=:a AND key=:k FOR UPDATE"""), {"a": actor_id, "k": key}).mappings().one()
-    if row["request_hash"] != fingerprint:
+    said, _, could = row["request_hash"].partition(":")
+    asked, _, can = fingerprint.partition(":")
+    if said == asked and could != can:
+        raise DataError("out_of_scope", "This change was made, and your access has changed since. "
+                                        "Open the page again to see it.")
+    if said != asked:
         raise DataError("invalid", "This Idempotency-Key was used for a different change.")
     if row["status"] is None:
         raise DataError("invalid", "This change is still being made. Try again shortly.",
@@ -91,7 +97,7 @@ def write(request: Request, work: Callable, status: int = 200) -> JSONResponse:
     body = getattr(request.state, "body", None)
     if body is None:
         body = b""
-    fingerprint = request_hash(request.method, request.url.path, request.url.query, body)
+    fingerprint = request_hash(request.method, request.url.path, request.url.query, body) + f":{actor.access_hash}"
     with engine().begin() as conn:
         stored = reserve(conn, actor.id, key, request.method, request.url.path, fingerprint)
         if stored is not None:

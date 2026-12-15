@@ -2,7 +2,6 @@
 sees a finding only when every figure in it belongs to a domain their role opens, on the
 business or project it is about."""
 
-from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -28,7 +27,6 @@ from app.lenses import (
     readable,
     reader_rows,
     redact,
-    task_target,
 )
 from app.modules.figures.domains import opens_whole
 from app.platform.access import part as needs_part
@@ -47,13 +45,6 @@ FINDING_COLUMNS = """f.id, f.fingerprint, f.lens_id, f.check_id, f.polarity, f.s
 class DismissBody(StrictModel):
     reason: Literal[DISMISS_REASONS]
     note: str = Field("", max_length=1000)
-
-
-class FindingTask(StrictModel):
-    owner_id: str = Field(min_length=1, max_length=60)
-    title: str | None = Field(None, min_length=1, max_length=160)
-    note: str = Field("", max_length=2000)
-    due_date: date | None = None
 
 
 def present(row, model):
@@ -216,9 +207,6 @@ def get_finding(finding_id: UUID):
                   s.severity, s.reason
            FROM ops.lens_signals s JOIN ops.lens_runs r ON r.id=s.run_id
            WHERE s.fingerprint=:fp ORDER BY r.as_of""", {"fp": row["fingerprint"]})])
-    finding["tasks"] = json_safe([dict(r) for r in all_rows(
-        """SELECT id, title, owner_id, work_status, target_met, closed_at FROM app.tasks
-           WHERE finding_id=:f ORDER BY created_at""", {"f": finding_id})])
     return finding
 
 
@@ -251,34 +239,6 @@ def dismiss(finding_id: UUID, body: DismissBody):
         {"r": body.reason, "n": body.note})
 
 
-@router.post("/findings/{finding_id}/task", status_code=201)
-def task_from_finding(finding_id: UUID, body: FindingTask):
-    """Raise a task on the figure behind a finding; the task closes only when the figure
-    moves to the target on a later load."""
-    from app.api.workspace import TaskCreate, create_task
-
-    pub = require_publication()
-    model = model_for(pub["semantic_version"])
-    row = finding_for(finding_id)
-    lens = lenses_of(model).get(row["lens_id"])
-    target = lens and task_target(model, lens, row)
-    if not target:
-        raise ServiceError("invalid_request", "This finding has no single figure to move, so "
-                                              "it cannot become a task.", 422)
-    measure, filters, period, op, value = target
-    created = create_task(TaskCreate(
-        title=body.title or row["headline"][:160], note=body.note, measure=measure,
-        filters={k: v for k, v in filters.items() if v is not None}, period=period,
-        target_op=op, target_value=value, owner_id=body.owner_id, due_date=body.due_date,
-        source={"finding_id": str(finding_id), "lens_id": row["lens_id"]}))
-    with engine().begin() as conn:
-        conn.execute(text("UPDATE app.tasks SET finding_id=:f WHERE id=:t"),
-                     {"f": finding_id, "t": created["id"]})
-        add_event(conn, finding_id, pub["id"], "task_created", current_user(),
-                  {"task_id": str(created["id"])})
-    return {"task_id": str(created["id"]), "finding_id": str(finding_id)}
-
-
 # What each route needs (app/platform/access.py). A route missing here fails at import.
 declare(router, {
     ("GET", "/lenses"): needs_part("lens"),
@@ -288,5 +248,4 @@ declare(router, {
     ("GET", "/findings/{finding_id}"): needs_part("lens"),
     ("POST", "/findings/{finding_id}/acknowledge"): needs_part("lens"),
     ("POST", "/findings/{finding_id}/dismiss"): needs_part("lens"),
-    ("POST", "/findings/{finding_id}/task"): needs_part("lens"),
 })

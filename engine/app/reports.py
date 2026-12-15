@@ -344,6 +344,8 @@ def footer(spec):
         parts.append("As of " + format_value(provenance["as_of"], {"format": "date"}))
     if provenance.get("load_label"):
         parts.append("Load " + str(provenance["load_label"]))
+    if provenance.get("exported_by"):
+        parts.append("Exported by " + str(provenance["exported_by"]))
     if provenance.get("covers"):
         parts.append(str(provenance["covers"]))
     if provenance.get("sample"):
@@ -477,7 +479,7 @@ def render_xlsx(spec, export_id, lease_token):
                ("Sign-off", (spec.get("signoff") or {}).get("label")),
                ("Source", "Treppan Finance on Syncra OS"),
                ("Exported", datetime.now(ZoneInfo(settings().app_timezone)).strftime(
-                   "%d %b %Y %H:%M"))]
+                   "%d %b %Y %H:%M")), ("Exported by", provenance.get("exported_by"))]
     if provenance.get("sample"):
         details.insert(0, ("Sample data", "Every figure in this file is generated sample data."))
     for label, value in details:
@@ -488,26 +490,35 @@ def render_xlsx(spec, export_id, lease_token):
     about.column_dimensions["A"].width = 16
     about.column_dimensions["B"].width = 60
     used = {"about"}
-    tiles = spec.get("cards") or [t for s in spec.get("sections", []) for t in s.get("tiles", [])]
+    # A sheet has no headings: each figure names its section, and each table its own, when there are several.
+    sections = spec.get("sections", [])
+    several = len({s.get("title") for s in sections}) > 1
+    tiles = spec.get("cards") or [t for s in sections for t in s.get("tiles", [])]
     if tiles:
         rows, metas = figures_table(tiles)
         columns = ["figure", "value", "unit", "compared_with", "previous", "change", "signoff"]
-        by_label = {t["label"]: t for t in tiles}
+        labels = ["Figure", "Value", "Unit", "Compared with", "Previous", "Change", "Sign-off"]
+        if several and not spec.get("cards"):
+            named = [s.get("title") for s in sections for _ in s.get("tiles", [])]
+            rows = [dict(row, section=title) for row, title in zip(rows, named, strict=True)]
+            columns, labels = [*columns, "section"], [*labels, "Section"]      # last, so no column moves
+            metas["section"] = {"label": "Section"}
+        drawn = {id(row): tile for row, tile in zip(rows, tiles, strict=True)}     # two sections may name a figure alike
         write_table(book.create_sheet(sheet_name("Figures", used)), "Figures", columns,
-                    ["Figure", "Value", "Unit", "Compared with", "Previous", "Change",
-                     "Sign-off"], rows, metas,
-                    row_meta=lambda row, column: by_label[row["figure"]]
+                    labels, rows, metas,
+                    row_meta=lambda row, column: drawn[id(row)]
                     if column in ("value", "previous", "change") else None)
-    charts = spec.get("charts") or [c for s in spec.get("sections", [])
-                                    for c in s.get("charts", [])]
-    items = [(c["title"], c["data"]) for c in charts] or [
-        (d.get("title") or "Data", d) for d in spec.get("datasets", []) if d.get("columns")]
-    for title, data in items:
+    charts = [(c, None) for c in spec.get("charts") or []] or [
+        (c, s.get("title") if several else None) for s in sections for c in s.get("charts", [])]
+    items = [(c["title"], c["data"], section) for c, section in charts] or [
+        (d.get("title") or "Data", d, None) for d in spec.get("datasets", []) if d.get("columns")]
+    for title, data, section in items:
         metadata = data.get("column_metadata", {})
         columns = [c for c in data["columns"] if c != "bridge_role"]
         labels = [metadata.get(c, {}).get("label") or c.replace("_", " ").capitalize()
                   for c in columns]
-        write_table(book.create_sheet(sheet_name(title, used)), title, columns, labels,
+        write_table(book.create_sheet(sheet_name(title, used)),
+                    f"{section}: {title}" if section else title, columns, labels,
                     data["rows"], metadata)
         if data.get("closed"):
             book.worksheets[-1].append([CLOSED])

@@ -104,3 +104,11 @@ failure in the full suite is yours or another agent's, so say which.
 - `ops.connections`, `ops.jobs` and `ops.watch_items` are not emptied between tests: clean what you add.
 - Anything written to the audit stays for ever. Never put a setting there that could hold a secret.
 - A test that moves from one person to another uses `repos.setPreviewAs`, and `mountDataApp(path, persona, repos)`.
+
+## From wave 4 (proving access)
+- "Group" is not one figure. Each person's is everything open to them. Anything one person stores, sends or offers to
+  another on "Group" is checked with `figures.sees_rows(actor, kpi, slice, rows)`, never with `figures.sees`.
+- The audit is read by people who may open no figure. It gets names and what changed, never a row.
+- A stored answer to a repeated request is an answer to who the person was then: it is refused once their access changed.
+- A check that asserts something is absent must also assert the request was answered (200). A 401 hides everything.
+- A script run by hand has no signed-in person: run it once by itself, as `tests/test_scripts.py` does.

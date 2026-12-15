@@ -38,6 +38,12 @@ export function deltaOf(figure: Pick<Figure, 'value' | 'prev' | 'change'>, unit:
   return { text, good: d === 0 ? true : d > 0 === up, rising: d >= 0 };
 }
 
+/** What a figure's change compares with, in the engine's words when it gives them; nothing when there is no change. */
+export function against(figure: Pick<Figure, 'value' | 'prev' | 'change' | 'compareLabel'>): string {
+  if (!known(figure.value) || !(known(figure.change) || known(figure.prev))) return '';
+  return figure.compareLabel ? `vs ${figure.compareLabel}` : 'vs last load';
+}
+
 /** A short sentence describing what a widget shows, for screen readers (role="img" + aria-label). */
 export function summarize(title: string, data: WidgetData): string {
   switch (data.kind) {

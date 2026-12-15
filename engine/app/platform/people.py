@@ -163,7 +163,8 @@ def build_actor(identity: Identity) -> Actor:
 
 
 def preview_actor(actor: Actor, role_id: str) -> Actor | None:
-    """The actor as role_id would be, or None when previewing is not available."""
+    """The actor as role_id would be, or None when previewing is not available. It is nobody in
+    particular: what is the viewer's own is not in the preview."""
     builder = _hooks["preview"]
     if builder is None:
         return None
@@ -172,8 +173,8 @@ def preview_actor(actor: Actor, role_id: str) -> Actor | None:
         return None
     from dataclasses import replace
 
-    return replace(previewed, id=actor.id, name=actor.name, title=actor.title,
-                   previewing=role_id)
+    return replace(previewed, id=f"preview:{role_id}", viewer=actor.id, name=actor.name,
+                   title=actor.title, previewing=role_id)
 
 
 def actor_for_person(person_id: str) -> Actor:

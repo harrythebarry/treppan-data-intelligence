@@ -100,7 +100,7 @@ export function GateSheet({ open, onOpenChange, task, description }: { open: boo
           <span className="di-grow">
             <b>1 · Figure</b>: {figureText}
             <span className="di-note" style={{ display: 'block' }}>
-              {k ? 'Met when two loads in a row agree.' : 'Tag a KPI on the task first.'}
+              {k ? 'Met when the task is done and a load after it was raised reaches the target.' : 'Tag a KPI on the task first.'}
             </span>
           </span>
         </label>

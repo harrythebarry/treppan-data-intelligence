@@ -238,3 +238,12 @@ def test_a_question_with_no_figure_in_it_offers_what_the_board_shows(person, no_
     assert refused.status_code == 422, refused.text
     options = refused.json()["current"]["options"]
     assert "revenue" in options[0].lower() and options != me.ask("What changed?").json()["current"]["options"]
+
+
+def test_cash_at_a_quarter_end_is_that_quarters_last_month_end(person, no_model):
+    cfo = person("rania")
+    quarter = cfo.ask("What was our cash balance at the end of Q3 2026?").json()
+    month = cfo.ask("What was our cash balance at the end of September 2026?").json()
+    now = cfo.ask("What is our closing cash?").json()
+    assert quarter["route"] == month["route"] == now["route"] == "certified"
+    assert quarter["figure"]["value"] == month["figure"]["value"] != now["figure"]["value"]

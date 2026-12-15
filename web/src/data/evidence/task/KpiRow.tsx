@@ -59,14 +59,17 @@ export function KpiRow({ task, onEdit }: { task: BrainTask; onEdit: () => void }
       restore: () => evidence.restoreKpiTag(task.id),
       done: 'KPI tag removed',
     });
-  const summary = `${k.label}, ${k.slice}: when raised ${k.atRaise !== undefined ? fmt(k.atRaise, unit) : 'not recorded'}, now ${fmt(k.now, unit)}, target ${relation(k.direction)} ${fmt(k.target, unit)}${good ? ', on target' : ', short of target'}.`;
+  const summary = `${k.label}, ${k.slice}${k.period ? `, ${k.period}` : ''}: when raised ${k.atRaise !== undefined ? fmt(k.atRaise, unit) : 'not recorded'}, now ${fmt(k.now, unit)}, target ${relation(k.direction)} ${fmt(k.target, unit)}${good ? ', on target' : ', short of target'}.`;
   return (
     <div className="di-kc-wrap">
       <div className="di-kc" role="group" aria-label={summary}>
         <div className="di-kc-h">
           <ChartLine size={13} aria-hidden="true" />
           <span className="di-kc-l">{k.label}</span>
-          <span className="di-kc-s">{k.slice}</span>
+          <span className="di-kc-s">
+            {k.slice}
+            {k.period ? ` · ${k.period}` : ''}
+          </span>
           <span className={`di-kc-live${k.load?.stale ? ' stale' : ''}`}>
             <i aria-hidden="true" />
             {k.load?.stale ? 'Stale load' : 'Live'} · {!k.load ? 'latest load' : inBrain(task) ? k.load.label : day(k.load.at)}

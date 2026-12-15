@@ -33,6 +33,12 @@ def test_a_figure_reaches_its_target_only_when_two_loads_agree(loads, verdict):
     assert of_figure(loads) == verdict
 
 
+@pytest.mark.parametrize(("loads", "verdict"), [
+    (["met"], SUPPORTED), (["met", "not_met"], SUPPORTED), (["not_met", "met"], CONTRADICTED), (["under_review"], CANNOT_CHECK)])
+def test_once_the_task_is_done_one_load_is_enough(loads, verdict):
+    assert of_figure(loads, done=True) == verdict
+
+
 @pytest.mark.parametrize(("words", "verdict", "dropped"), [
     ("The claim is supported by the ledger.", CONTRADICTED, True), ("The claim is contradicted.", SUPPORTED, True),
     ("The claim is not supported.", SUPPORTED, True), ("It is supported.", SUPPORTED, False),

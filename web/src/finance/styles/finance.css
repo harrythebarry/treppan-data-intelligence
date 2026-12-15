@@ -766,6 +766,7 @@
   letter-spacing: 0.01em;
 }
 .fin .view-tabs {
+  position: relative;
   display: flex;
   gap: 2px;
   overflow-x: auto;
@@ -3286,7 +3287,8 @@
   background: var(--soft);
 }
 .fin .list-row > a,
-.fin .list-row > .list-main {
+.fin .list-row > .list-main,
+.fin .attention-block .list-row > div {
   flex: 1;
   min-width: 0;
   display: grid;
@@ -3307,7 +3309,8 @@
 .fin .studio {
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
-  height: calc(100vh - 56px);
+  /* The frame's margins and top bar, and the line with the sample label. */
+  height: calc(100vh - 100px);
   min-height: 0;
 }
 .fin .studio.expanded {

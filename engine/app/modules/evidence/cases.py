@@ -16,7 +16,7 @@ from app.brain import BrainError, BrainUnavailable
 from app.db import all_rows, engine, one
 from app.modules.figures import service as figures
 from app.modules.figures.domains import domains_of_measures, tracked_opens
-from app.modules.lens.attention import Item, tell
+from app.modules.lens.attention import Item, register_still, tell
 from app.platform import audit, lifecycle, results
 from app.platform.actor import Actor, scope_from_setting
 from app.platform.errors import DataError
@@ -56,11 +56,30 @@ def readable(actor: Actor, rows: Iterable[Mapping]) -> list[Mapping]:
 
     A claim made from something said in a meeting or a room is as private as what was said: it is there for who started
     it, and for whoever may open that message or statement now. Seeing its figure is not enough, and for everybody else
-    there is no such case. When the place cannot be asked, only who started it reads it. The answer is never kept."""
-    rows = list(rows)
+    there is no such case. When the place cannot be asked, only who started it reads it. The answer is never kept.
+
+    A case of a finished task is there for whoever the task is there for (board.visible): its people, its reviewer, and
+    whoever its figure is open to."""
+    rows = [r for r in rows if r["kind"] != "task_done" or not r["kpi"] or _of_open_task(actor, r)]
     others = [r["source"] for r in rows if r["source"] and r["claimant"] != actor.id]
     opens = sources_open(actor, others) if others else set()
     return [r for r in rows if not r["source"] or r["claimant"] == actor.id or key_of(r["source"]) in opens]
+
+
+def _of_open_task(actor: Actor, row: Mapping) -> bool:
+    return actor.id in (row["reviewer"], row["owner"], row["raiser"], *(row["watchers"] or [])) or figures.sees_rows(
+        actor, row["kpi"], row["slice"], scope_from_setting(row["computed_scope"]), refs=[])
+
+
+def _still(actor: Actor, told: list[Mapping]) -> list[Mapping]:
+    """The people of a case hear of it: who reviews it, who made the claim, and those of its task."""
+    rows = all_rows(f"{JOINED} WHERE c.id = ANY(:ids) AND c.deleted_at IS NULL", {"ids": [r["object_id"] for r in told]})
+    open_ = {r["id"] for r in readable(actor, rows)
+             if actor.id in (r["reviewer"], r["claimant"], r["owner"], r["raiser"], *(r["watchers"] or []))}
+    return [r for r in told if r["object_id"] in open_]
+
+
+register_still("case", _still)
 
 
 def key_of(source: Mapping) -> tuple:

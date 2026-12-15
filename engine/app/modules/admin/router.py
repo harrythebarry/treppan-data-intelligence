@@ -66,7 +66,7 @@ def audit(actor_id: str | None = Query(None, alias="actor", max_length=80),
 @router.get("/admin/kpis")
 def kpis(page: PageParams = Depends(), actor: Actor = Depends(CATALOGUE)):
     with engine().connect() as conn:
-        return page_of(service.kpis(conn), page)
+        return page_of(service.kpis(conn, actor), page)
 
 
 @router.post("/admin/kpis/{kpi_id}:certify")

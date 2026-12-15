@@ -1,13 +1,12 @@
 /* oxlint-disable react/only-export-components -- carried over from Decision-Intelligence (not Fast Refresh or lint-clean by design) */
-import { useNavigate } from "react-router-dom";
 import { BadgeCheck, Compass, Layers } from "lucide-react";
-import { queryString } from "../lib/api";
 import type { AnalysisResult, PageFilters } from "../lib/contracts";
 import { AnswerData, isSingleMetric } from "./AnswerData";
 import { ReplyChoices } from "./ReplyChoices";
 import { DataTable, NarrativeView, Suggestions } from "./common";
 import { Evidence } from "./Evidence";
 import { SignoffChip } from "./SignoffChip";
+import { useAskSheet } from "./figureItems";
 import { ClaimAssertions, ClaimBanner, claimOf } from "./ClaimView";
 import { FigureChart, FigureTile, tileGridStyle } from "./DashboardView";
 
@@ -59,7 +58,7 @@ export function Results({
   onReply?: (reply: string, filters?: Record<string, string>) => void;
   actions?: boolean;
 }) {
-  const navigate = useNavigate();
+  const ask = useAskSheet();
   const loose = looseDatasets(result);
   const filters = (result.provenance?.filters as PageFilters | undefined) ?? pageFilters;
   const claim = claimOf(result);
@@ -102,7 +101,7 @@ export function Results({
         <Suggestions
           questions={result.narrative?.suggested_questions ?? []}
           onSelect={(question) =>
-            onReply ? onReply(question) : navigate("/data/ask" + queryString({ ...filters, question }))
+            onReply ? onReply(question) : ask(question, filters)
           }
         />
       )}

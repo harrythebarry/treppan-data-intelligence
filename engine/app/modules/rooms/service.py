@@ -17,8 +17,9 @@ from app.modules.access import service as access
 from app.modules.boards import places
 from app.modules.figures import service as figures
 from app.modules.home import service as home
-from app.modules.lens import signals, watches
+from app.modules.lens import attention, signals, watches
 from app.modules.lens.words import plain
+from app.modules.tasks import service as tasks
 from app.platform import audit, lifecycle, schedule
 from app.platform.actor import Actor, grants_setting
 from app.platform.errors import DataError
@@ -97,11 +98,11 @@ def present_all(actor: Actor, rooms: list[Mapping], conn=None) -> list[dict]:
 
 
 def present(conn, actor: Actor, room_id: str) -> dict:
-    return present_all(actor, [gate.row(conn, room_id)], conn)[0]
+    return one_room(conn, actor, gate.row(conn, room_id))
 
 
 def get(conn, actor: Actor, room_id: str) -> dict:
-    return present_all(actor, [gate.room(conn, actor, room_id)], conn)[0]
+    return one_room(conn, actor, gate.room(conn, actor, room_id))
 
 
 def mine(actor: Actor, conn=None) -> list[dict]:
@@ -315,8 +316,38 @@ def restore_member(conn, actor: Actor, room_id: str, person_id: str) -> dict:
     return present(conn, actor, room_id)
 
 
+def owner_lost(conn, room: Mapping) -> bool:
+    """Whether the owner can no longer open their own room, or is no longer in Brain. Not known while Brain is away:
+    that is refused, and nobody else may act."""
+    inside = conn.execute(text("SELECT 1 FROM di.rooms_members WHERE room_id=:r AND person=:p AND removed_at IS NULL"),
+                          {"r": room["id"], "p": room["owner"]}).first()
+    if inside is None:
+        return True
+    try:
+        return not gate.opens(gate.person(room["owner"]), room)
+    except DataError as error:
+        if error.code == "invalid":       # Brain answered, and knows nobody by that id
+            return True
+        raise
+
+
+def one_room(conn, actor: Actor, room: Mapping) -> dict:
+    """One room, saying when its owner is away from it, so that another member may hand it on."""
+    shown = present_all(actor, [room], conn)[0]
+    if room["owner"] != actor.id:
+        try:
+            if owner_lost(conn, room):
+                shown["ownerAway"] = True
+        except DataError:                 # not known now: the room still opens
+            pass
+    return shown
+
+
 def handover(conn, actor: Actor, room_id: str, to: str, version: int) -> dict:
-    room = gate.room(conn, actor, room_id, lock=True, own="hand it over")
+    room = gate.room(conn, actor, room_id, lock=True)
+    # A room whose owner can no longer open it would stay without one: any member may then hand it on.
+    if room["owner"] != actor.id and not owner_lost(conn, room):
+        raise DataError("not_owner", "Only the room’s owner can hand it over.")
     gate.same_version(room, version)
     if to == room["owner"]:
         raise DataError("invalid", "They already own the room.")
@@ -377,7 +408,7 @@ def archive(conn, actor: Actor, room_id: str, version: int) -> dict:
 
 def tasks_of(conn, actor: Actor, room_id: str) -> list[dict]:
     gate.room(conn, actor, room_id)
-    return [decisions.show_raised(t) for t in decisions.raised([room_id], conn).get(room_id, [])]
+    return decisions.show_raised(decisions.raised([room_id], conn).get(room_id, []))
 
 
 # -- what the rest of the app asks (harness/memory/rooms-api.md) ------------------------------------------------
@@ -502,6 +533,9 @@ def conversations(actor: Actor, kpi: str, slice_: str | None) -> list[dict]:
 
 lifecycle.register("room", "di.rooms_rooms", is_record=RECORD, name_column="title")
 figures.register_around("rooms", around)
+tasks.register_rooms(lambda actor, ids: may_open(actor, ids))
+attention.register_still("room", lambda actor, told: [
+    r for r in told if r["object_id"] in may_open(actor, {t["object_id"] for t in told})])
 home.register_module("rooms", home_card)
 home.register_needs("rooms", home_needs)
 watches.register_source("rooms", conversations)

@@ -194,6 +194,8 @@ describe('what the engine says about a lens and a signal', () => {
   });
   it('never calls an opportunity a breach', () => {
     expect(lensVerdict({ ...lens, goal: { op: 'none' }, holds: false, checked: true, kind: 'opportunity' })).toBe('found');
+    /* A new column in a source is a change to explain, not a breached line. */
+    expect(lensVerdict({ ...lens, goal: { op: 'none' }, holds: false, checked: true, kind: 'quality' })).toBe('found');
   });
   it('writes a figure in the KPI’s unit, or in the signal’s own measure', () => {
     expect(signalNumber(475_536.2, 'aed', undefined)).toMatch(/^AED /);

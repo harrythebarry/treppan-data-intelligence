@@ -145,15 +145,30 @@ export function csvCell(v: unknown): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** The rights an audit entry holds: its parts as a map, or (a role as first set up) as the list of those that are on. */
+function rightsOf(held: unknown): { levels: Partial<Record<Domain, Level>>; parts: Partial<PartRights>; controls: Partial<Record<Control, boolean>> } {
+  const h = (held ?? {}) as { levels?: Partial<Record<Domain, Level>>; parts?: Partial<PartRights> | string[]; controls?: Partial<Record<Control, boolean>>; certify?: boolean; sources?: boolean };
+  const on: Record<string, boolean> = Array.isArray(h.parts) ? Object.fromEntries(h.parts.map((p) => [p, true])) : {};
+  return {
+    levels: h.levels ?? {},
+    parts: Array.isArray(h.parts) ? on : (h.parts ?? {}),
+    controls: { certify: h.controls?.certify ?? h.certify ?? on.certify, sources: h.controls?.sources ?? h.sources ?? on.sources },
+  };
+}
+
 /** An access change from the audit log, in words ("CFO: Payables, View → View and export"). */
 export function describeAccessChange(e: { object: { id: string }; before?: unknown; after?: unknown; action: string }, roles: readonly Role[]): string {
   if (typeof e.after === 'string') return e.after;
   const name = roles.find((r) => r.id === e.object.id)?.name ?? e.object.id;
-  const before = (e.before ?? {}) as { levels?: Partial<Record<Domain, Level>>; parts?: Partial<PartRights>; certify?: boolean; sources?: boolean };
-  const after = (e.after ?? {}) as GrantChange;
+  const before = rightsOf(e.before);
+  const after = rightsOf(e.after);
+  /* The engine records the whole role before and after: only what differs is the change. */
   const bits: string[] = [];
-  for (const [d, l] of Object.entries(after.levels ?? {}) as [Domain, Level][]) bits.push(`${DOMAIN_NAME[d]}, ${before.levels?.[d] ? `${LEVEL[before.levels[d] as Level].label} → ` : ''}${LEVEL[l].label}`);
-  for (const [p, v] of Object.entries(after.parts ?? {}) as [Part, boolean][]) bits.push(`${PART_NAME[p]} ${v ? 'on' : 'off'}`);
-  for (const [c, v] of Object.entries(after.controls ?? {}) as [Control, boolean][]) bits.push(`${CONTROL_NAME[c]} ${v ? 'on' : 'off'}`);
+  for (const [d, l] of Object.entries(after.levels) as [Domain, Level][]) {
+    const was = before.levels[d];
+    if (was !== l) bits.push(`${DOMAIN_NAME[d]}, ${was ? `${LEVEL[was].label} → ` : ''}${LEVEL[l].label}`);
+  }
+  for (const p of PARTS) if (after.parts[p] !== undefined && after.parts[p] !== before.parts[p]) bits.push(`${PART_NAME[p]} ${after.parts[p] ? 'on' : 'off'}`);
+  for (const c of Object.keys(CONTROL_NAME) as Control[]) if (after.controls[c] !== undefined && after.controls[c] !== before.controls[c]) bits.push(`${CONTROL_NAME[c]} ${after.controls[c] ? 'on' : 'off'}`);
   return bits.length ? `${name}: ${bits.join('; ')}` : `${actionLabel(e.action)}: ${name}`;
 }

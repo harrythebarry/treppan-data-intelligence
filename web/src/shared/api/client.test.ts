@@ -50,6 +50,23 @@ describe('authorizedFetch', () => {
     expect(getToken()).toBe(jwt(2));
   });
 
+  it('sends a read again after the wait a 429 asks for, twice at most, and never a write', async () => {
+    const busy = (after: string) => new Response('', { status: 429, headers: { 'Retry-After': after } });
+    let calls = fakeFetch((_, n) => (n < 3 ? busy('0') : new Response('{"ok":true}')));
+    expect((await authorizedFetch('/brain/data/v1/access/me')).status).toBe(200);
+    expect(calls).toHaveLength(3);
+    calls = fakeFetch(() => busy('0'));
+    expect((await authorizedFetch('/brain/data/v1/access/me')).status).toBe(429);
+    expect(calls).toHaveLength(3);
+    calls = fakeFetch(() => busy('0'));
+    expect((await authorizedFetch('/brain/data/v1/boards', { method: 'POST' })).status).toBe(429);
+    expect(calls).toHaveLength(1);
+    /* A minute is too long to sit through: the page says so instead. */
+    calls = fakeFetch(() => busy('60'));
+    expect((await authorizedFetch('/brain/data/v1/access/me')).status).toBe(429);
+    expect(calls).toHaveLength(1);
+  });
+
   it('ends the session when the renewed call is refused too, and gives the 401 back', async () => {
     fakeFetch(() => new Response('', { status: 401 }));
     setSessionFetcher(async () => new Response(JSON.stringify({ access_token: jwt(2), expires_in: 600 })));

@@ -37,6 +37,11 @@ describe('Admin’s pending changes', () => {
   it('writes an access change from the audit in words', () => {
     expect(describeAccessChange({ action: 'access.changed', object: { id: 'hod' }, before: { levels: { cash: 'none' } }, after: { levels: { cash: 'view' }, controls: { certify: true } } }, ROLES)).toBe('Head of department: Cash and treasury, None → View; Sign off KPIs on');
     expect(describeAccessChange({ action: 'access.changed', object: { id: 'cfo' }, after: 'CFO: Payables changed from View to Export' }, ROLES)).toBe('CFO: Payables changed from View to Export');
+    /* The engine's entries: a role as first set up lists its parts; a change holds the whole role before and after. */
+    const seeded = describeAccessChange({ action: 'role.seeded', object: { id: 'hod' }, after: { levels: { cash: 'none' }, parts: ['boards', 'certify'] } }, ROLES);
+    expect(seeded).toBe('Head of department: Cash and treasury, None; Databoards: view and create on; Sign off KPIs on');
+    const held = { levels: { cash: 'none', sales: 'view' }, parts: { boards: true, rooms: false }, certify: false, sources: false };
+    expect(describeAccessChange({ action: 'access.changed', object: { id: 'hod' }, before: held, after: { ...held, parts: { boards: true, rooms: true } } }, ROLES)).toBe('Head of department: Datarooms: open and join on');
     expect(actionLabel('task_comment.edited')).toBe('Task comment edited');
   });
 

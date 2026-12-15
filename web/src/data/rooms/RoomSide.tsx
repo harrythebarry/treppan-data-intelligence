@@ -28,7 +28,7 @@ const TASK_STATE: Partial<Record<TaskState, { label: string; tone: 'gray' | 'blu
   verified: { label: 'Verified', tone: 'green' },
   not_verified: { label: 'Not verified', tone: 'red' },
   done: { label: 'Done', tone: 'green' },
-  done_override: { label: 'Done against the gate', tone: 'amber' },
+  done_override: { label: 'Closed with a reason', tone: 'amber' },
 };
 const taskState = (s: TaskState) => TASK_STATE[s] ?? { label: s.replace(/_/g, ' '), tone: 'gray' as const };
 

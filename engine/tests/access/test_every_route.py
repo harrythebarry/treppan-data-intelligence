@@ -83,15 +83,6 @@ ROUTES = {
     ("GET", V + "/pins"): {},
     ("POST", V + "/pins"): {"json": {"title": "x", **TILE}, "refused": True},
     ("GET", V + "/alerts"): {},
-    ("GET", V + "/tasks"): {},
-    ("GET", V + "/tasks/{task_id}"): {},
-    ("POST", V + "/tasks"): {"json": {"title": "x", "measure": "FREE_CASH", "target_op": "gte",
-                                      "target_value": 1, "owner_id": "cfo"}, "refused": True},
-    ("POST", V + "/tasks/suggest"): {"json": {"measure": "FREE_CASH"}, "refused": True},
-    ("GET", V + "/rooms"): {},
-    ("GET", V + "/rooms/{room_id}"): {},
-    ("GET", V + "/rooms/{room_id}/messages"): {},
-    ("POST", V + "/rooms"): {"json": {"title": "x", **TILE}, "refused": True},
     ("GET", V + "/lenses"): {},
     ("GET", V + "/lenses/{lens_id}"): {"path": {"lens_id": "liquidity_runway"}},
     ("POST", V + "/lenses/{lens_id}/run"): {"path": {"lens_id": "liquidity_runway"},
@@ -101,7 +92,6 @@ ROUTES = {
     ("POST", V + "/findings/{finding_id}/acknowledge"): {"refused": True},
     ("POST", V + "/findings/{finding_id}/dismiss"): {"json": {"reason": "expected"},
                                                      "refused": True},
-    ("POST", V + "/findings/{finding_id}/task"): {"json": {"owner_id": "cfo"}, "refused": True},
     ("GET", V + "/queries/{query_id}"): {"refused": True},
     ("GET", V + "/messages/{message_id}"): {"refused": True},
     ("GET", V + "/conversations/{conversation_id}"): {},
@@ -141,10 +131,6 @@ ROUTES = {
     ("GET", V + "/dashboards/templates"): "titles",
     ("PATCH", V + "/pins/{pin_id}"): "ids",
     ("DELETE", V + "/pins/{pin_id}"): "nothing",
-    ("PATCH", V + "/tasks/{task_id}"): "ids",
-    ("POST", V + "/rooms/{room_id}/members"): "ids",
-    ("POST", V + "/rooms/{room_id}/messages"): "ids",
-    ("POST", V + "/rooms/{room_id}/side-conversation"): "ids",
     ("POST", V + "/conversations"): "ids",
     ("DELETE", V + "/conversations/{conversation_id}"): "nothing",
     ("POST", V + "/loads/{publication_id}/activate"): "the load; see test_levels_and_rows",
@@ -207,14 +193,12 @@ def stored(client, loads):
     pub = loads[-1]["id"]
     ids = {k: str(uuid4()) for k in (
         "conversation_id", "message_id", "job_id", "query_id", "brief_id", "report_id",
-        "revision_id", "export_id", "dashboard_id", "task_id", "room_id", "finding_id")}
+        "revision_id", "export_id", "dashboard_id", "finding_id")}
     figure = json_param({"answer": PLANTED, "value": int(PLANTED), "narrative": {"x": PLANTED},
                          "title": "A report"})
     common = {"u": ME, "p": pub, "f": figure, "r": '{"cash": "*"}', **ids}
     spec = json_param({"title": "Mine", "sections": [{"title": "Cash", "tiles": [
         {"measure": "FREE_CASH"}], "charts": [CHART]}]})
-    request = json_param({"measure": "FREE_CASH", "filters": {}, "page_filters": {},
-                          "scope": {"grants": "*"}})
     with engine("admin").begin() as conn:
         def put(sql, **more):
             conn.execute(text(sql), {**common, **more})
@@ -264,25 +248,6 @@ def stored(client, loads):
         put("""INSERT INTO app.pins(user_id,title,page,position,kind,element,filters,alert)
                VALUES(:u,'Cash','My dashboard',0,'tile','{"measure":"FREE_CASH"}','{}',
                       '{"op":"above","threshold": 1}')""")
-        put("""INSERT INTO app.rooms(id,title,created_by,element,filters,publication_id)
-               VALUES(:room_id,'Cash room','cfo',CAST(:e AS jsonb),'{}',:p)""",
-            e=json_param({"kind": "tile", "spec": {"measure": "FREE_CASH"}}))
-        put("INSERT INTO app.room_members(room_id,user_id) VALUES(:room_id,:u),(:room_id,'cfo')")
-        put("""INSERT INTO app.room_messages(room_id,author_id,kind,body,evidence)
-               VALUES(:room_id,'cfo','evidence','Look at this',CAST(:e1 AS jsonb)),
-                     (:room_id,'cfo','evidence','And this',CAST(:e2 AS jsonb))""",
-            e1=json_param({"title": "Free cash", "value": PLANTED, "summary": PLANTED}),
-            e2=json_param({"title": "Free cash", "value": PLANTED, "query_id": ids["query_id"]}))
-        put("""INSERT INTO app.tasks(id,created_by,title,note,measure_id,request,baseline_value,
-                   baseline_publication_id,baseline_as_of,target_op,target_value,current_value,
-                   current_as_of,owner_id,watchers,source,room_id)
-               SELECT :task_id,'cfo','Raise cash','','FREE_CASH',CAST(:q AS jsonb),:v,:p,b.as_of,
-                      'gte',:v,:v,b.as_of,:u,'[]','{}',:room_id
-               FROM ops.publications p JOIN ops.batches b ON b.id=p.batch_id WHERE p.id=:p""",
-            q=request, v=int(PLANTED))
-        put("""INSERT INTO app.task_events(task_id,actor,kind,detail)
-               VALUES(:task_id,'cfo','raised',CAST(:d AS jsonb))""",
-            d=json_param({"value": PLANTED}))
         put("""INSERT INTO app.findings(id,fingerprint,lens_id,check_id,polarity,severity,status,
                    slice,measures,impact_aed,value,unit,headline,evidence,trust,owner,score,
                    first_publication_id,last_publication_id,surfaced_publication_id,seen_count)
@@ -351,7 +316,6 @@ def test_a_person_with_no_level_finds_no_figure(nobody, stored, route):
 SHOWS = [("POST", V + "/metrics/query"), ("POST", V + "/drill"), ("GET", V + "/controls"),
          ("GET", V + "/dashboards/standard/{template_id}"), ("POST", V + "/elements/render"),
          ("GET", V + "/findings"), ("GET", V + "/findings/{finding_id}"), ("GET", V + "/lenses"),
-         ("GET", V + "/rooms/{room_id}"), ("GET", V + "/tasks"),
          ("GET", V + "/jobs/{job_id}"), ("GET", V + "/queries/{query_id}"),
          ("GET", V + "/messages/{message_id}"), ("GET", V + "/briefs/today"),
          ("GET", V + "/reports/{report_id}"), ("GET", V + "/dashboards/{dashboard_id}"),

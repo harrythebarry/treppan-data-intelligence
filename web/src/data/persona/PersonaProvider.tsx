@@ -55,6 +55,7 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
     return {
       persona,
       setPersona,
+      endPreview: () => preview(null),
       personas: personas.data ?? [],
       /* Still true while previewing a role without Admin: it is the way back. */
       canPreview: mocks || !!a?.role.parts.admin || !!a?.previewing,
@@ -68,7 +69,7 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
       mayUse: (module) => (a ? rules.mayUseModule(a, module) : false),
       isAdmin: !!a?.role.parts.admin,
     };
-  }, [access.data, accessLoadError, reloadAccessData, persona, personas.data, setPersona, mocks]);
+  }, [access.data, accessLoadError, reloadAccessData, persona, personas.data, setPersona, preview, mocks]);
 
   return <PersonaContext.Provider value={value}>{children}</PersonaContext.Provider>;
 }

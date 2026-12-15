@@ -82,6 +82,8 @@ def from_template(body: s.FromTemplate, request: Request, actor: Actor = Depends
 
 @router.post("/boards:from-sentence", status_code=202)
 def from_sentence(body: s.FromSentence, request: Request, actor: Actor = Depends(BOARDS)):
+    if not design.has_model():        # answered at once: the tiles the sentence names, by code
+        return write(request, lambda c: design.by_code(c, actor, body.sentence), 201)
     return design.from_sentence(actor, body.sentence, idempotency_key(request))
 
 

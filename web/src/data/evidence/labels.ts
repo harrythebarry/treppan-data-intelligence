@@ -98,7 +98,7 @@ export const TASK_STATE: Record<TaskState, { label: string; tone: Tone }> = {
   in_progress: { label: 'In progress', tone: 'blue' },
   awaiting_evidence: { label: 'Awaiting evidence', tone: 'amber' },
   done: { label: 'Done', tone: 'green' },
-  done_override: { label: 'Done (override)', tone: 'amber' },
+  done_override: { label: 'Closed with a reason', tone: 'amber' },
   verified: { label: 'Verified', tone: 'green' },
   not_verified: { label: 'Closed, not verified', tone: 'gray' },
 };

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { sectionOfPath } from '../paths';
 import { PageTitleContext } from './pageTitle';
 import type { DataTheme, SideState } from './prefs';
+import { PreviewStrip } from './PreviewStrip';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
@@ -19,6 +20,7 @@ export function DataLayout({ theme, onTheme, side, onToggleSide }: { theme: Data
       <Sidebar side={side} onToggle={onToggleSide} />
       <div className="di-shell">
         <TopBar page={page} theme={theme} onTheme={onTheme} />
+        <PreviewStrip />
         <div className="di-body">
           <Suspense fallback={<PageLoading />}>
             <Outlet />

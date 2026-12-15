@@ -340,34 +340,64 @@
       "agent": "access-proof",
       "model": "opus",
       "wave": 4,
-      "status": "running",
+      "status": "done",
       "started": "2026-12-15T19:47:23+00:00",
-      "tool_uses": 0,
-      "tokens": 0,
-      "duration_ms": 0,
-      "est_usd": 0.0
+      "tool_uses": 154,
+      "tokens": 18427780,
+      "duration_ms": 5469574,
+      "est_usd": 11.48,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a9844009a39530430.output",
+      "usage": {
+        "input": 202,
+        "output": 119883,
+        "cache_read": 17178313,
+        "cache_write": 1129382
+      },
+      "measured": true,
+      "finished": "2026-12-15T21:20:40+00:00",
+      "note": ""
     },
     {
       "agent": "e2e",
       "model": "opus",
       "wave": 4,
-      "status": "running",
+      "status": "done",
       "started": "2026-12-15T19:47:23+00:00",
-      "tool_uses": 0,
-      "tokens": 0,
-      "duration_ms": 0,
-      "est_usd": 0.0
+      "tool_uses": 277,
+      "tokens": 43763895,
+      "duration_ms": 8318029,
+      "est_usd": 20.42,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/af264bcdc2b8cbb92.output",
+      "usage": {
+        "input": 436,
+        "output": 200586,
+        "cache_read": 41959821,
+        "cache_write": 1603052
+      },
+      "measured": true,
+      "finished": "2026-12-15T22:06:55+00:00",
+      "note": ""
     },
     {
       "agent": "handover",
       "model": "sonnet",
       "wave": 4,
-      "status": "running",
+      "status": "done",
       "started": "2026-12-15T19:47:23+00:00",
-      "tool_uses": 0,
-      "tokens": 0,
-      "duration_ms": 0,
-      "est_usd": 0.0
+      "tool_uses": 82,
+      "tokens": 11448812,
+      "duration_ms": 1868784,
+      "est_usd": 2.21,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a739535d261d940a4.output",
+      "usage": {
+        "input": 160,
+        "output": 59252,
+        "cache_read": 11192077,
+        "cache_write": 197323
+      },
+      "measured": true,
+      "finished": "2026-12-15T20:19:27+00:00",
+      "note": ""
     }
   ]
 }

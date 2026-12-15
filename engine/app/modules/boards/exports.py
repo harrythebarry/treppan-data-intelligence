@@ -66,7 +66,7 @@ def draw(actor: Actor, board: dict, page: dict, filters: dict) -> dict:
         if t["widget"] in known and t.get("ownFilters"):
             w = known[t["widget"]]
             own, _ = figures.page_from_filters(actor, pub, t["ownFilters"])
-            # Named with its filters, because an Excel sheet has no section headings.
+            # Named with its filters, so that it is never read as the page's own figure.
             places = ", ".join(str(v) for k, v in t["ownFilters"].items() if k in ("company", "project", "cross"))
             named = f"{w['title'][:50]} ({places})" if places else f"{w['title'][:50]} (its own period)"
             element = {**w["spec"]["element"], "label": named[:80]} if w["type"] == "kpi" else w["spec"]["element"]
@@ -80,9 +80,8 @@ def draw(actor: Actor, board: dict, page: dict, filters: dict) -> dict:
         raise DataError("invalid", "There is no figure on this page to export.")
     now = datetime.now(UTC)
     drawn["description"] = f"Exported by {actor.name} on {now:%-d %B %Y}. For their use only."
-    # The load's label is printed at the foot of every PDF page and on the Excel file's first sheet.
-    drawn["provenance"] = dict(drawn["provenance"], load_label=f"{drawn['provenance'].get('load_label') or ''} · "
-                               f"exported by {actor.name}".lstrip(" ·"))
+    # Printed at the foot of every PDF page and on the Excel file's first sheet.
+    drawn["provenance"] = dict(drawn["provenance"], exported_by=actor.name)
     drawn["notes"] = [*[f"{x}: open it in the app." for x in left_out], *notes]
     return drawn
 

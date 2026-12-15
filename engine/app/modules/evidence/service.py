@@ -13,8 +13,9 @@ from app.db import all_rows
 from app.errors import ServiceError
 from app.modules.figures import service as figures
 from app.modules.home import service as home
+from app.modules.tasks import service as tasks
 from app.platform import audit
-from app.platform.actor import Actor
+from app.platform.actor import Actor, scope_from_setting
 from app.platform.errors import DataError
 from app.platform.outbox import without_figures
 from app.platform.schedule import register
@@ -110,14 +111,15 @@ def draft(actor: Actor, ref: str, source: str) -> dict:
 
 # -- around a figure, and Home -----------------------------------------------------------------------------------
 def around(actor: Actor, kpi: str, slice_: str) -> tuple[list[dict], int]:
-    """The cases on a figure: those this person may open, and how many more there are."""
+    """The cases on a figure: those this person may open, and how many more there are on rows that are open to them. One
+    on the group's figure is not mentioned to somebody who sees one company of it."""
     items, hidden = [], 0
     for row in packs.on_figure(actor, kpi, slice_):
         try:
             shown = cases.present(actor, cases.fetch(actor, row["id"]), full=False)
             items.append({"kind": "case", "id": row["id"], "title": shown["subject"]})
         except DataError:
-            hidden += 1
+            hidden += figures.sees_rows(actor, kpi, slice_, scope_from_setting(row["computed_scope"]))
     return items, hidden
 
 
@@ -157,6 +159,7 @@ def keep_up() -> None:
             logger.warning("evidence_not_kept_up %s %s", part.__module__, getattr(error, "code", ""))
 
 
+tasks.register_settled(pages.settled)
 figures.register_around("evidence", around)
 home.register_module("evidence", waiting)
 home.register_needs("evidence", needs)

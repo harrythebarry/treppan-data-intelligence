@@ -20,6 +20,7 @@ from app.platform.actor import Actor, acting_as
 from app.platform.errors import DataError
 from app.platform.http import check_version
 
+from . import attention
 from .audience import Directory
 
 lifecycle.register("alert", "di.lens_alerts", name_column="title")
@@ -33,6 +34,12 @@ AFRESH = ("slice", "op", "value")      # a changed condition starts again
 def place(slice_: str) -> str:
     """"Any project" on an alert is the group's figure."""
     return figures.GROUP if slice_ == ANY else slice_
+
+
+def subject(widget: Mapping, slice_: str) -> str:
+    """Where the figure is: a tile that is cut to a company stays cut to it when it is asked for as a whole."""
+    asked = place(slice_)
+    return asked if asked != figures.GROUP else (widget.get("request") or {}).get("slice") or figures.GROUP
 
 
 def present(row: Mapping, actor: Actor) -> dict:
@@ -63,26 +70,52 @@ def alerts(actor: Actor) -> list[dict]:
                                             ORDER BY created_at, id""", {"me": actor.id})]
 
 
-def may_hear(people: Directory, person: str, kpi: str, slice_: str) -> bool:
-    return figures.sees(people.actor(person), kpi, place(slice_))
+def may_hear(people: Directory, person: str, kpi: str, where: str, rows) -> bool:
+    """Whether a person's access covers the figure the alert's owner reads: at `where` (see `subject`), on `rows`."""
+    return figures.sees_rows(people.actor(person), kpi, where, rows)
+
+
+def hears(people: Directory, row: Mapping, person: str) -> str | None:
+    """Where an alert's figure is, when this person may be told of it; None when they may not, or it is gone."""
+    owner = people.actor(row["owner"])
+    try:
+        where = subject(figures.widget(owner, row["widget"]), row["slice"])
+    except DataError:           # its tile is gone, or closed to its owner
+        return None
+    return where if may_hear(people, person, row["kpi"], where, figures.rows_seen(owner, row["kpi"], where)) else None
+
+
+def _still(actor: Actor, told: list[Mapping]) -> list[Mapping]:
+    rows = {str(r["id"]): r for r in all_rows("SELECT * FROM di.lens_alerts WHERE id::text = ANY(:ids) AND deleted_at IS NULL",
+                                              {"ids": [r["object_id"] for r in told]})}
+    people = Directory()
+    people.actors[actor.id] = actor
+    return [t for t in told if (row := rows.get(t["object_id"])) and actor.id in (row["owner"], *row["also_tell"])
+            and hears(people, row, actor.id)]
+
+
+attention.register_still("alert", _still)
 
 
 def recipients(actor: Actor, widget: str, slice_: str) -> list[str]:
     """Who may be told about this figure here: the people the app has met whose access covers it."""
     w = figures.widget(actor, widget)
-    if not figures.sees(actor, w["kpi"], place(slice_)):
+    where, people = subject(w, slice_), Directory()
+    rows = figures.rows_seen(actor, w["kpi"], where)
+    if rows == ():
         raise DataError("out_of_scope", "This figure is outside your access.")
-    people = Directory()
-    return [r["id"] for r in access.known_people() if r["id"] != actor.id and may_hear(people, r["id"], w["kpi"], slice_)]
+    return [r["id"] for r in access.known_people() if r["id"] != actor.id and may_hear(people, r["id"], w["kpi"], where, rows)]
 
 
-def check(actor: Actor, kpi: str, slice_: str, also_tell: Iterable[str], channels: Iterable[str]) -> None:
-    if not figures.sees(actor, kpi, place(slice_)):
+def check(actor: Actor, widget: Mapping, slice_: str, also_tell: Iterable[str], channels: Iterable[str]) -> None:
+    kpi, where = widget["kpi"], subject(widget, slice_)
+    rows = figures.rows_seen(actor, kpi, where)
+    if rows == ():
         raise DataError("out_of_scope", "This figure is outside your access.")
     if not list(channels):
         raise DataError("invalid", "Choose at least one way to be told.")
     people = Directory()
-    if refused := [p for p in also_tell if not may_hear(people, p, kpi, slice_)]:
+    if refused := [p for p in also_tell if not may_hear(people, p, kpi, where, rows)]:
         names = ", ".join(people.known.get(p, {}).get("name") or p for p in refused)
         raise DataError("out_of_scope", f"{names} cannot be told: their access does not cover this figure.")
 
@@ -96,7 +129,7 @@ def create(conn, actor: Actor, body: Mapping) -> dict:
         if held:
             return present(held, actor)
     w = figures.widget(actor, body["widget"])
-    check(actor, w["kpi"], body["slice"], body["alsoTell"], body["channels"])
+    check(actor, w, body["slice"], body["alsoTell"], body["channels"])
     base = read(actor, body["widget"], body["slice"]) if body["op"] == "changes_by" else None
     row = conn.execute(text("""INSERT INTO di.lens_alerts(owner,widget,title,kpi,slice,op,value,frequency,also_tell,channels,
                                   source,base_value,created_by)
@@ -133,7 +166,7 @@ def update(conn, actor: Actor, alert_id: str, patch: Mapping, version: int) -> d
     patch = {k: v for k, v in patch.items() if v is not None and k in COLUMNS}
     after = {k: patch.get(k, row[c]) for k, c in COLUMNS.items()}
     if set(patch) - {"status"}:
-        check(actor, row["kpi"], after["slice"], after["alsoTell"], after["channels"])
+        check(actor, figures.widget(actor, row["widget"]), after["slice"], after["alsoTell"], after["channels"])
     values = {COLUMNS[k]: json.dumps(v) if k in ("alsoTell", "channels") else v for k, v in patch.items()}
     if any(k in patch and patch[k] != row[COLUMNS[k]] for k in AFRESH):
         values |= {"met_loads": 0, "told_crossing": False,

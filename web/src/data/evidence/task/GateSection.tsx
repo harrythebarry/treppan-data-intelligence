@@ -43,6 +43,9 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
   const may = task.may.edit;
   const mayDescribe = live ? live.may.describe : may;
   const closed = isClosed(task.state);
+  /* A task marked done whose figure reached its target is verified before its reviewer decides; they can still say otherwise. */
+  const passed = !!g?.status.met || task.state === 'verified';
+  const accepted = !!task.accepted || g?.status.parts.find((p) => p.key === 'reviewer')?.state === 'met';
   const blocked = task.state === 'awaiting_evidence' && !!g && !g.status.met;
   const me = access?.person.id;
   const mayAccept = !live && !!g?.definition.reviewer && g.definition.reviewer === me && !task.accepted && !closed;
@@ -104,7 +107,7 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
   return (
     <div className="di-stack">
       <div className="di-row center tight">
-        <Tag tone={!g ? 'gray' : g.status.met ? 'green' : 'amber'}>{!g ? 'Not set' : g.status.met ? 'Met' : 'Open'}</Tag>
+        <Tag tone={!g ? 'gray' : passed ? 'green' : 'amber'}>{!g ? 'Not set' : passed ? 'Met' : 'Open'}</Tag>
         <span className="di-grow" />
         {may && !closed ? (
           <Button size="sm" variant="ghost" icon={<ShieldCheck size={14} aria-hidden="true" />} onClick={onEditGate}>
@@ -191,7 +194,7 @@ export function GateSection({ task, description, kase, onEditGate, onEditDescrip
       {closed ? (
         <div className="di-gdone" role="status">
           <Tag tone={TASK_STATE[task.state].tone}>{TASK_STATE[task.state].label}</Tag>
-          <span>{task.override ? `Closed against the gate by ${nameOf(task.override.by)}: “${task.override.reason}”` : task.state === 'not_verified' ? (live && !live.markedDone ? 'Cancelled in Brain.' : 'Nothing could be checked.') : task.state === 'verified' ? 'Accepted on the evidence.' : 'Closed.'}</span>
+          <span>{task.override ? `Closed against the gate by ${nameOf(task.override.by)}: “${task.override.reason}”` : task.state === 'not_verified' ? (live && !live.markedDone ? 'Cancelled in Brain.' : 'Nothing could be checked.') : task.state === 'verified' ? (accepted ? 'Accepted on the evidence.' : 'Its figure reached the target after the task was raised.') : 'Closed.'}</span>
         </div>
       ) : overriding ? (
         <form

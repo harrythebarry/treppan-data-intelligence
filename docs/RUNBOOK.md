@@ -1,7 +1,11 @@
 # Runbook
 
-How to install, upgrade and operate the data engine on Brain's cluster. Nothing here has been run against a cluster:
-the manifests are rendered and checked (`make validate`), not applied. Treat the first install as a rehearsal.
+How to install, upgrade and operate the data engine on Brain's cluster.
+
+**What was run.** Nothing in this file has been run against a cluster. The manifests are rendered and checked
+(`make validate`), not applied. Treat the first install as a rehearsal. Every `kubectl` command below is "not run
+here". The database, backup and local-stack commands were run on a local machine; where one was not, the text says so.
+A table of what was checked is at the end.
 
 Names used below: namespace `data-intelligence` (prod) or `data-intelligence-dev`; workloads `engine-api`,
 `engine-worker`, `postgres`; Job `engine-migrate`; CronJobs `scheduled-load` and `db-backup`; Secret `tdi-secrets`;
@@ -25,6 +29,8 @@ ConfigMap `engine-config`.
    placeholder: set the real name); `BRAIN_INTEGRATION_URL` (not devbrain); `ALLOWED_HOSTS` naming real hosts (probes send
    `Host: engine`, Brain calls `engine.<namespace>.svc`); `CONNECTOR_ROOT` (the mounted folder `/var/lib/tdi/connectors`);
    and a pinned key in `CONNECTOR_HOST_KEYS` for every host in `CONNECTOR_ALLOWED_HOSTS` (both empty by default).
+   Also set `ASK_APPROVED_LOCAL_MODELS` to the gateway's name for the local model (a JSON list). The engine starts without it,
+   but then no model is used on real data. `ASK_CERTIFIED_ONLY=true` switches the model off everywhere until the model is measured.
 4. **Set the image tag** in `deploy/k8s/overlays/prod/kustomization.yaml` to the released git SHA.
 5. **Apply the Argo CD Application** `deploy/argocd/application.yaml`. Sync is manual until the first release has been
    watched. The Argo sync runs the `engine-migrate` Job first (PreSync), then the Deployments.
@@ -59,15 +65,18 @@ credentials as repository secrets, remove the `if: false` lines, restrict who ma
 
 ## Rotate the key pair
 
-Brain signs person tokens with an Ed25519 private key; the engine holds only the public key.
+Brain signs person tokens with an Ed25519 private key; the engine holds only the public key. The engine accepts one or
+two public keys in `BRAIN_TOKEN_PUBLIC_KEY` (or its file): two PEM blocks one after another, and a token signed by
+either is accepted. So a rotation has no 401 window. `INTERNAL_TOKEN_PUBLIC_KEY` works the same way. Not run here (no
+cluster); the two-key check is in the engine's tests.
 
 1. Generate a new pair on Brain's side (`brain-side/WIRING.md` has the command). Keep the old private key.
-2. Put the new public key in `tdi-secrets` as `BRAIN_TOKEN_PUBLIC_KEY`. If the engine supports two keys during
-   the overlap, list both; otherwise accept a short window of 401s (tokens live 60 seconds).
+2. Put the new public key in `tdi-secrets` as `BRAIN_TOKEN_PUBLIC_KEY`, **beside** the old one (two PEM blocks).
 3. Restart the engine: `kubectl -n data-intelligence rollout restart deploy/engine-api deploy/engine-worker`. A Secret
    change does not roll pods by itself.
 4. Switch Brain to sign with the new private key and restart Brain's backend.
-5. Remove the old key. Confirm a signed-in request returns 200 and an old-key token returns 401.
+5. Remove the old public key from the Secret and restart the engine again.
+6. Confirm a signed-in request returns 200 and a token signed with the old key returns 401.
 
 Rotate the integration secret (`BRAIN_SERVICE_TOKEN`) the same way on both sides. Rotating `INTEGRATION_SECRET_KEY`
 makes the connector portal's stored passwords unreadable: re-enter them.
@@ -121,9 +130,9 @@ when the new migration was additive).
 ## Switch a screen off after a suspected access leak
 
 Brain owns the switch so no engine release is needed.
-1. In Brain's configuration turn off the forwarded routes for the affected module (the forwarder reads the
-   list of routes the engine publishes; `brain-side/WIRING.md` names the setting). The module's screen then shows
-   "unavailable".
+1. In Brain's configuration set `data_engine_enabled` to false and restart Brain's backend. That turns off the
+   whole forwarder: every Data screen shows "unavailable". There is no per-module switch. To cut one module you would
+   change the engine's route list and release it.
 2. If the leak is the engine's, block all access while you investigate:
    `kubectl -n <ns> scale deploy/engine-api --replicas=0` (the app shows `data_unavailable`; nothing is lost).
 3. Find who saw what from the audit: every read of a figure records the actor, scope and load, every write the
@@ -168,7 +177,38 @@ failed, job queue age, error rate. `/health/ready` has no endpoint labels; probe
 
 ## Local stack
 
+There are two ways to run it. Both use the real sign-in path, with devbrain standing in for Brain.
+
 The stack runs the real sign-in path: `AUTH_MODE=brain`, the engine reading devbrain's `public.pem` from a shared volume.
 `make setup && make up` (see `README.md`). Local credentials are generated into `deploy/.env` and `engine/.env`, both
 git-ignored. The local database is in the compose volume `pgdata`; `make down` keeps it, `docker compose -f
 deploy/compose.yaml down -v` deletes it.
+
+On the development machine, put Homebrew on the path first: `export PATH=/opt/homebrew/bin:$PATH`. Port 8021 may be held by
+another program: run `make devbrain DEVBRAIN_PORT=8031` and give `make api`, `make worker` and `make web` the same value.
+After any restore or fresh copy of a database, run `vacuumdb --analyze-only <db>`: a copy has no planner statistics, and
+until it has them the first figures run into the time limit and the app wrongly blames the question.
+
+## What was checked
+
+| Command or step | Run? | Result |
+|---|---|---|
+| `python3 deploy/scripts/validate_manifests.py` (`make validate`, first line) | Ran | Both overlays render, 17 documents each; plain YAML parses |
+| `docker compose -f deploy/compose.yaml config -q` | Ran | No error |
+| `sh -n` on `backup.sh`, `restore_drill.sh`, `scheduled_load.sh` | Ran | Pass |
+| `make setup` | Not run | It rewrites `engine/.env`, which other local processes were using |
+| `make up`, `make down`, `make logs`, `scheduled_load.sh` in compose mode | Not run | The Docker daemon was not running |
+| `make devbrain DEVBRAIN_PORT=8031` | Ran | `/health` answered `ok` |
+| `make web` | Ran | `/data/` answered 200; `/brain/dev/people` was proxied to devbrain |
+| `make api`, `make worker` | Not run as written | They use `tdi_dev`, the shared base database. The same commands were run through a private copy of it, on other ports |
+| `GET /api/v1/health/live`, `/health/ready`, `GET /metrics` | Ran | 200. `/metrics` lists the six metric names the alerts use |
+| Person routes with no token | Ran | 401 |
+| `python -m app.cli import-data` | Ran | Summary printed (47 measures, 13 views, 9 dashboards) |
+| `python -m scripts.verify_data` (`make verify-data`) | Ran | Pass on a private copy of the local database after `import-data`: 134 KPI checks per load, 0 differences, three loads (an earlier run failed with "Sign in to continue" and was fixed) |
+| `python -m scripts.check_templates` | Ran | 48 templates, 0 problems, 0 warnings |
+| Backup recipe: `pg_dump --format=custom`, `pg_restore --list` | Ran | Pass, on a local copy |
+| Restore recipe (step 3): create database, `CREATE EXTENSION vector`, `pg_restore --no-owner --exit-on-error`, `vacuumdb --analyze-only` | Ran | Pass, on a local copy; 50 tables in `di` |
+| `backup.sh`, `restore_drill.sh` as scripts | Not run | They need the MinIO client `mc`, which was not installed |
+| Key-pair command in `brain-side/WIRING.md` | Ran | Wrote two PEM files |
+| Every `kubectl` command, Argo CD, the Jobs and CronJobs, the NetworkPolicy, the alerts | Not run here | No cluster |
+| Rotation, rollback and "switch a screen off" | Not run here | Steps are as designed, not rehearsed |

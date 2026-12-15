@@ -153,6 +153,7 @@ def test_the_catalogue_shows_owner_domain_and_sign_off_state(client):
 def test_signing_off_needs_the_part_and_a_reason_and_is_audited(client):
     kpi = next(i for i in catalogue(client) if i["canCertify"])
     url = f"{D}/admin/kpis/{kpi['id']}:certify"
+    assert not any(i["canCertify"] for i in catalogue(client, ADMIN))        # who only reads the list is offered nothing
     assert client.post(url, headers=key(ADMIN), json={"reason": "ok"}).status_code == 403
     assert client.post(url, headers=key(CERTIFIER), json={}).status_code == 422
     key_ = key(CERTIFIER)

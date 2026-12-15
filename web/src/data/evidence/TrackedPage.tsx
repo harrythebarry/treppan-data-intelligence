@@ -104,7 +104,10 @@ export function TrackedPage() {
                           </td>
                           <td>
                             {k?.label ?? t.kpi}
-                            <div className="di-small di-muted">{t.slice}</div>
+                            <div className="di-small di-muted">
+                              {t.slice}
+                              {t.period ? ` · ${t.period}` : ''}
+                            </div>
                           </td>
                           {shown ? (
                             <>

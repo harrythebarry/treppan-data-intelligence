@@ -57,7 +57,7 @@ one, and add the question to `tests/ask/test_match.py`. A new KPI in the registr
 
 ## Settings (env, every default is the closed one)
 
-- `ASK_CERTIFIED_ONLY` (false): no model for Ask, even when one is set up.
+- `ASK_CERTIFIED_ONLY` (false): the model is off everywhere (Ask, boards from a sentence, shaping a page), even when one is set up.
 - `ASK_APPROVED_LOCAL_MODELS` (`[]`): model names on `MODEL_GATEWAY_URL` that run on our own machines. On real data nothing
   else is called.
 - `ASK_ASSISTANT_IS_LOCAL` (false): on real data the MCP hands out no figure until this is true.

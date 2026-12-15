@@ -75,6 +75,12 @@ def public_key(pem: str) -> Ed25519PublicKey:
     return key
 
 
+def key_texts(pem: str) -> list[str]:
+    """The keys in a PEM text. During a rotation it holds two, the old and the new one after another."""
+    end = "-----END PUBLIC KEY-----"
+    return [part[part.index("-----BEGIN"):] + end + "\n" for part in pem.split(end) if "-----BEGIN" in part] or [pem]
+
+
 def bearer(headers: Mapping) -> str | None:
     value = headers.get("authorization") or ""
     scheme, _, token = value.partition(" ")
@@ -90,9 +96,16 @@ def _decode(token: str, pem: str, audience: str, required: list[str], leeway: in
         header = jwt.get_unverified_header(token)
         if header.get("alg") != "EdDSA":
             raise Unauthenticated("The token is not signed as expected.")
-        return jwt.decode(token, public_key(pem), algorithms=["EdDSA"], audience=audience,
-                          issuer=ISSUER, leeway=leeway,
-                          options={"require": required, "verify_iat": True})
+        keys = [public_key(k) for k in key_texts(pem)]
+        for i, key in enumerate(keys):
+            try:
+                return jwt.decode(token, key, algorithms=["EdDSA"], audience=audience,
+                                  issuer=ISSUER, leeway=leeway,
+                                  options={"require": required, "verify_iat": True})
+            except jwt.InvalidSignatureError:       # another key signed it: only this is tried again
+                if i == len(keys) - 1:
+                    raise
+        raise ValueError("no key")
     except Unauthenticated:
         raise
     except (jwt.PyJWTError, ValueError):

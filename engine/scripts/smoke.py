@@ -98,7 +98,7 @@ def deterministic(smoke, status):
     call("GET", "controls")
     call("GET", "watch")
     smoke.passed("loads_controls_watch")
-    for path in ("pins", "alerts", "tasks", "rooms", "dashboards", "report-templates",
+    for path in ("pins", "alerts", "dashboards", "report-templates",
                  "exports", "conversations", "profile"):
         call("GET", path)
     assert call("GET", "profile")["organization"] == "Fakhruddin Properties"

@@ -327,10 +327,6 @@ def test_a_job_for_a_person_is_not_exempt_and_a_system_actor_is(loads):
 
 # -- activation, tasks, findings, names ---------------------------------------------------------
 def test_a_data_administrator_activates_a_load_and_learns_no_figure(client, anonymous, loads):
-    raised = client.post(V + "/tasks", json={"title": "Raise free cash", "measure": "FREE_CASH",
-                                             "target_op": "gte", "target_value": 1,
-                                             "owner_id": "cfo"})
-    assert raised.status_code == 201, raised.text
     before = one("SELECT count(*) AS n FROM ops.queries WHERE user_id='yousef'")["n"]
     path = f"{V}/loads/{loads[0]['id']}/activate"
     done = ask(anonymous, NOTHING, "POST", path)
@@ -345,42 +341,6 @@ def test_a_data_administrator_activates_a_load_and_learns_no_figure(client, anon
         assert {r[0] for r in conn.execute(text(
             "SELECT DISTINCT user_id FROM ops.jobs WHERE kind='lens_run'"))} == {"system:lens"}
     assert one("SELECT count(*) AS n FROM ops.queries WHERE user_id='yousef'")["n"] == before
-
-
-def raise_task(client, owner="yousef", project="TRT", measure="AR_OPEN"):
-    """A task the CFO raised on a project's figure, then handed to a person Brain knows."""
-    made = client.post(V + "/tasks", json={
-        "title": "Collect", "measure": measure, "page_filters": {"project": project},
-        "target_op": "lte", "target_value": 123457, "owner_id": "cfo"})
-    assert made.status_code == 201, made.text
-    with engine().begin() as conn:
-        conn.execute(text("UPDATE app.tasks SET owner_id=:o WHERE id=:i"),
-                     {"o": owner, "i": made.json()["id"]})
-    return made.json()["id"]
-
-
-def test_tracked_opens_the_figure_of_ones_own_task_and_nothing_else(client, anonymous):
-    lead = [held("lead", "project", "prj-trt")]
-    mine, others = raise_task(client), raise_task(client, owner="cfo")
-    closed = raise_task(client, measure="CASH_EXPOSURE")        # projects: tracked for a lead
-    none = raise_task(client, measure="CASH_RECEIPTS")          # cash: no level at all
-    listed = {t["id"]: t for t in ask(anonymous, lead, "GET", V + "/tasks").json()["tasks"]}
-    assert others not in listed and {mine, closed, none} == set(listed)
-    assert listed[mine]["current_value"] and listed[mine]["figure_level"] == "tracked"
-    assert listed[closed]["current_value"] is not None
-    for key in ("baseline_value", "current_value", "target_value", "progress"):
-        assert listed[none][key] is None
-    assert listed[none]["closed"] is True
-    one_task = ask(anonymous, lead, "GET", f"{V}/tasks/{mine}").json()
-    assert one_task["history"] == []          # raised, now and the target only
-    shut = ask(anonymous, lead, "GET", f"{V}/tasks/{none}").json()
-    assert all("value" not in (e["detail"] or {}) for e in shut["events"])
-    # The same figure read directly is not a tracked figure.
-    direct = ask(anonymous, lead, "POST", V + "/metrics/query", json=query(["AR_OPEN"]))
-    assert direct.status_code == 403
-    # With no level at all, the person's own tasks keep their words and lose their numbers.
-    shut = ask(anonymous, NOTHING, "GET", V + "/tasks").json()["tasks"]
-    assert shut and all(t["closed"] and t["current_value"] is None for t in shut)
 
 
 def put_finding(loads, measures, slice_, headline):

@@ -494,7 +494,7 @@ export const PLAYBOOKS: Playbook[] = [
   PB({ id: 'pb-approve', name: 'Approve', what: 'The named approver approved it, within their delegated limit.', where: [{ kind: 'approvals', label: 'The approval record' }, { kind: 'mail', label: 'The approver’s mail' }], uses: 3 }),
   PB({ id: 'pb-pay', name: 'Pay or collect', what: 'The money moved: the payment or receipt is on the bank statement and matched in the ledger.', where: [{ kind: 'bank', label: 'Bank lines' }, { kind: 'ledger', label: 'The ledger' }], uses: 5 }),
   PB({ id: 'pb-recon', name: 'Reconcile', what: 'Every line for the period is matched to the ledger, and each exception is explained.', where: [{ kind: 'bank', label: 'Bank lines' }, { kind: 'ledger', label: 'The ledger' }, { kind: 'documents', label: 'The reconciliation report' }], uses: 2 }),
-  PB({ id: 'pb-target', name: 'Reach a target', what: 'The tracked figure reaches its target on a certified load, within tolerance.', where: [{ kind: 'figure', label: 'The figure' }, { kind: 'ledger', label: 'Its source lines' }], uses: 6 }),
+  PB({ id: 'pb-target', name: 'Reach a target', what: 'The task is marked done, and a load since it was raised shows its figure at the target.', where: [{ kind: 'figure', label: 'The figure' }, { kind: 'ledger', label: 'Its source lines' }], uses: 6 }),
 ];
 
 /* ------------------------------------------------------------------ Ask */

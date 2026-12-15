@@ -158,11 +158,6 @@ def post_message(conversation_id: UUID, body: MessageCreate, idempotency_key: Id
         return {"message_id": str(identifier)}
 
     values = body.model_dump(mode="json")
-    if conv.get("room_id"):
-        # A room's side panel starts from the room's filters; the request may narrow them.
-        room = one("SELECT filters FROM app.rooms WHERE id=:id", {"id": conv["room_id"]})
-        chosen = {k: v for k, v in values["filters"].items() if v is not None}
-        values["filters"] = {**((room or {}).get("filters") or {}), **chosen}
     return submit(
         "chat",
         dict(values, conversation_id=str(conversation_id), assistant_type=conv["assistant_type"]),

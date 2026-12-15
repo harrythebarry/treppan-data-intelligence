@@ -12,8 +12,12 @@ A module's table:
 and at import of its service: `register("board", "di.boards_boards")`, with `is_record=` an SQL
 condition on the row when some rows are records (a closed room, a decided case), and with
 `is_private=` when some rows do not exist for anybody but their own people (a claim made in a
-room). The audit then keeps that such a row changed and never what it held, and Recently deleted
-shows it only to the person who deleted it.
+room): Recently deleted then shows such a row only to the person who deleted it.
+
+The audit is read by people who may open no figure, and a row can hold one (an alert's line, a
+task's target, the figure something started from). So it never gets the row: it keeps the name
+without its figures, the version and which columns changed, and of a private row only that it
+changed.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from app.platform import audit
 from app.platform.actor import current_actor
 from app.platform.errors import DataError
 from app.platform.http import check_version
+from app.platform.outbox import without_figures
 
 RESTORE_DAYS = 30
 LIFECYCLE_COLUMNS = """created_by text NOT NULL,
@@ -35,6 +40,7 @@ LIFECYCLE_COLUMNS = """created_by text NOT NULL,
         deleted_at timestamptz,
         deleted_by text,
         version integer NOT NULL DEFAULT 1"""
+COLUMNS = ("created_by", "created_at", "updated_at", "deleted_at", "deleted_by", "version")
 
 
 @dataclass(frozen=True)
@@ -85,11 +91,22 @@ def is_private(conn, type_: str, object_id) -> bool:
 
 def _record(conn, type_: str, what: str, object_id, before: dict, after: dict,
             reason: str | None, private: bool) -> None:
-    """Audit a change. Of a private row it keeps only that it happened."""
+    """Audit a change, never with what the row holds (see above)."""
     if private or is_private(conn, type_, object_id):
         before = after = reason = None
+    else:
+        changed = sorted(k for k in after if k not in COLUMNS and after[k] != before.get(k))
+        before, after = _said(type_, before), _said(type_, after)
+        if changed:
+            after["changed"] = changed
     audit.record(conn, f"{type_}.{what}", type_, object_id, before=before, after=after,
                  reason=reason)
+
+
+def _said(type_: str, row: dict) -> dict:
+    name = _entry(type_).name_column
+    said = {"name": without_figures(str(row[name]))} if name and row.get(name) else {}
+    return said | {"version": row["version"]}
 
 
 def fetch(conn, type_: str, object_id, include_deleted: bool = False,

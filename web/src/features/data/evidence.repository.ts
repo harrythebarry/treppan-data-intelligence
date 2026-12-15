@@ -44,18 +44,20 @@ export interface TaskKpi {
   visible: boolean;
   label?: string;
   unit?: Unit;
+  /** What the figure is read for: "October 2026", "Year to date". */
+  period?: string;
   atRaise?: number;
   now?: number;
   target?: number;
   trend?: number[];
   load?: Load;
-  /** The latest two loads both reach the target (the gate's figure part is met only then). */
+  /** The latest two loads both reach the target: what a task still worked on needs. On one marked done, one load is enough. */
   twoLoadsAgree?: boolean;
 }
 
 /** The evidence gate: every part chosen must pass before the task closes. */
 export interface EvidenceGate {
-  /** The tagged KPI reaches its target, on two loads that agree. */
+  /** The tagged KPI reaches its target: on one load after the task was raised once it is done, on two that agree before. */
   figure: boolean;
   /** The evidence the description names is found where it says to look. */
   evidence: boolean;

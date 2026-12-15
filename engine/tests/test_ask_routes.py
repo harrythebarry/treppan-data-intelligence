@@ -118,22 +118,6 @@ def test_persona_access_reaches_answers(client):
     assert hospitality["charts"][0]["data"]["rows"] == []
 
 
-def test_room_side_panel_uses_room_filters_and_is_not_listed(client):
-    element = {"measure": "AR_OVERDUE"}
-    room = client.post(P + "/rooms", json={"title": "Overdue", "kind": "tile",
-                                            "element": element,
-                                            "filters": {"business": "Development"}}).json()
-    side = client.post(f"{P}/rooms/{room['id']}/side-conversation").json()
-    listed = client.get(P + "/conversations").json()["conversations"]
-    assert all(c["id"] != side["conversation_id"] for c in listed)
-    answer = ask(client, "What are receivables outstanding?",
-                 conversation=side["conversation_id"], filters={"period": "this_quarter"})
-    assert answer["provenance"]["filters"] == {"business": "Development",
-                                               "period": "this_quarter"}
-    expected, _ = measure_value(publication(), "AR_OPEN", page_filters={"business": "Development"})
-    assert Decimal(answer["cards"][0]["value"]) == Decimal(str(expected))
-
-
 def test_dashboards_assistant_type_is_accepted(client):
     created = client.post(P + "/conversations", json={"assistant_type": "dashboards"})
     assert created.status_code == 201

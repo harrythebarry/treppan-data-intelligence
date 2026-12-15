@@ -14,6 +14,7 @@ import yaml
 
 from app.dashboards import DashboardSpec, validate_spec
 from app.domain import LIBRARY_FIELDS, TEMPLATE_CATEGORIES, registry_model
+from app.platform.actor import acting_as, system_actor
 
 FOLDER = Path("context/templates")
 
@@ -78,4 +79,5 @@ def main(render_too=True):
 
 
 if __name__ == "__main__":
-    sys.exit(main(render_too="--no-render" not in sys.argv))
+    with acting_as(system_actor("system:schedule")):
+        sys.exit(main(render_too="--no-render" not in sys.argv))

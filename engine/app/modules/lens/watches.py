@@ -140,6 +140,29 @@ def look(actor: Actor, watch: Mapping) -> list[dict] | None:
                   if i.kind in kinds]
 
 
+def _still(actor: Actor, told: list[Mapping]) -> list[Mapping]:
+    """A line of a watch names what it found. Something of this app must still be there for them; something of Brain's
+    was named by Brain for them, and needs the figure they watch to be open."""
+    rows = {str(w["id"]): w for w in all_rows("SELECT * FROM di.lens_watches WHERE id::text = ANY(:ids) AND owner=:me "
+                                              "AND deleted_at IS NULL", {"ids": [r["object_id"] for r in told], "me": actor.id})}
+    out = []
+    for line in told:
+        watch = rows.get(line["object_id"])
+        if watch is None or not figures.sees(actor, watch["kpi"], watch["slice"]):
+            continue
+        kind, _, item = line["event_id"].removeprefix(f"evt_watch_{watch['id']}_").removesuffix(f":{actor.id}").partition("_")
+        if kind in _sources:
+            with acting_as(actor):
+                there = _sources[kind](actor, watch["kpi"], None if watch["slice"] == figures.GROUP else watch["slice"])
+            if item not in {str(i["id"]) for i in there}:
+                continue
+        out.append(line)
+    return out
+
+
+attention.register_still("watch", _still)
+
+
 def run(frequency: str) -> int:
     """Look at every watch of this kind and tell its owner what is new. Returns how many were told."""
     people, told = Directory(), 0

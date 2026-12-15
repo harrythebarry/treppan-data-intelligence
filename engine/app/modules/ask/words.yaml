@@ -24,15 +24,15 @@ kpis:
   CASH_BALANCE:
     ask: What is our cash balance?
     say: [cash, cash balance, bank balance, cash bank, money bank]
-    also: [bank, account, balance, hand, total]
+    also: [bank, account, balance, hand, total, closing]
   FREE_CASH:
     ask: How much free cash do we have?
     say: [free cash, available cash, cash available, unrestricted cash, cash operating account]
-    also: [available, balance, use, bank, account]
+    also: [available, balance, use, bank, account, closing]
   RESTRICTED_CASH:
     ask: How much cash is held in escrow and retention accounts?
     say: [escrow retention, restricted cash, escrow cash, cash escrow, retention cash, escrow retention cash]
-    also: [account, balance, bank]
+    also: [account, balance, bank, closing]
   UNRECONCILED_LINES:
     ask: How many bank lines are unreconciled?
     say: [unreconciled line, unreconciled bank line, unreconciled transaction, bank line reconciled not]

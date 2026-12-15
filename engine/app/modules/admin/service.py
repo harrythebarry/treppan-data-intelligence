@@ -165,13 +165,14 @@ def present_kpi(measure: dict, engine_state: dict, signed: dict | None) -> dict:
     return out
 
 
-def kpis(conn) -> list[dict]:
+def kpis(conn, actor: Actor) -> list[dict]:
+    """Every KPI and its sign-off. `canCertify` is for who may sign off: a data administrator reads the list."""
     pub = db.publication()
     if not pub:
         raise DataError("data_unavailable", "No load is published.")
     model, states, signed = model_for(pub["semantic_version"]), measure_states(pub), signoffs(conn)
-    return [present_kpi({**m, "id": mid}, states[mid], signed.get(mid))
-            for mid, m in model.measures.items()]
+    out = [present_kpi({**m, "id": mid}, states[mid], signed.get(mid)) for mid, m in model.measures.items()]
+    return out if actor.has("certify") else [k | {"canCertify": False} for k in out]
 
 
 def certify(conn, actor: Actor, kpi_id: str, reason: str | None) -> dict:
@@ -242,9 +243,7 @@ def activate(conn, actor: Actor, load_id: str, reason: str | None) -> dict:
                  before={"active": str(before) if before else None},
                  after={"active": load_id, "as_of": str(pub["as_of"])}, reason=reason)
     from app.lenses import schedule_runs
-    from app.tasks_service import refresh_tasks
 
-    refresh_tasks(pub)
     schedule_runs(pub, "system:lens")
     return {"id": load_id, "asOf": str(pub["as_of"]), "label": pub["label"], "active": True}
 

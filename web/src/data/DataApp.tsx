@@ -19,10 +19,12 @@ import { financeRoutes } from '../finance/routes';
 import { DataLayout } from './layout/DataLayout';
 import { useDataTheme, useSideState } from './layout/prefs';
 import { ModuleRoute } from './ModuleRoute';
+import { dataPaths } from './paths';
 import { PersonaProvider } from './persona/PersonaProvider';
 import { SheetHost } from './sheets/SheetHost';
 import './styles/data.css';
 
+const AskModule = lazy(() => import('./ask'));
 const BoardsModule = lazy(() => import('./boards'));
 const LensModule = lazy(() => import('./lens'));
 const RoomsModule = lazy(() => import('./rooms'));
@@ -49,6 +51,9 @@ export default function DataApp({ repositories }: { repositories?: DataRepositor
                 <Routes>
                   <Route element={<DataLayout theme={theme} onTheme={setTheme} side={side} onToggleSide={toggleSide} />}>
                     <Route index element={<HomePage />} />
+                    <Route path="ask" element={<AskModule />} />
+                    {/* Conversations of the first version's Ask: there is one Ask now. */}
+                    <Route path="ask/:conversation" element={<Navigate to={dataPaths.ask} replace />} />
                     {financeRoutes}
                     <Route path="boards/*" element={<ModuleRoute module="boards"><BoardsModule /></ModuleRoute>} />
                     <Route path="lens/*" element={<ModuleRoute module="lens"><LensModule /></ModuleRoute>} />

@@ -2,7 +2,7 @@ import { authorizedFetch, streamLines } from '../../../shared/api/client';
 import type { AskRepository } from '../ask.repository';
 import { DataError, isDataErrorCode } from '../errors';
 import type { AskAnswer, PersonaId, SearchHit } from '../types';
-import { DATA_BASE, seg, toDataError, type DataHttp } from './request';
+import { DATA_BASE, ENGINE_BASE, seg, toDataError, type DataHttp } from './request';
 
 type Line =
   | { type: 'stage'; stage: string; id?: string }
@@ -80,6 +80,7 @@ export function createHttpAskRepository(http: DataHttp, opts: { preview: () => P
       if (!id) throw new DataError('network');
       return later(id, signal);
     },
+    model: async () => !!(await http.call<{ ai?: { chat_configured?: boolean } }>('GET', `${ENGINE_BASE}/data/status`)).ai?.chat_configured,
     suggestions: async (context = {}) =>
       (await http.call<{ items: string[] }>('GET', `${DATA_BASE}/ask/suggestions`, { query: { board: context.board, widget: context.widget, room: context.room, case: context.case } })).items,
     search: async (words) => (await http.call<{ items: SearchHit[] }>('GET', `${DATA_BASE}/search`, { query: { q: words } })).items,

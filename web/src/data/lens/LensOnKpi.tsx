@@ -1,6 +1,6 @@
 import type { Figure, Kpi, LensGoal } from '../../features/data/types';
 import { Tag } from '../common/Tag';
-import { deltaOf, fmt } from '../widgets/format';
+import { against, deltaOf, fmt } from '../widgets/format';
 import { breachCount, goalHasLine, goalMark, goalText, lensSummary, monthLabels, VERDICT, type Verdict } from './goal';
 import { LensChart } from './LensChart';
 
@@ -25,6 +25,7 @@ export interface LensOnKpiProps {
  */
 export function LensOnKpi({ kpi, figure, goal, verdict, slice, variant = 'card', caption }: LensOnKpiProps) {
   const d = deltaOf(figure, kpi.unit, kpi.up);
+  const compared = against(figure);
   const months = monthLabels(figure.trend.length, figure.load.asOf ?? figure.load.at);
   const n = breachCount(goal, figure.trend);
   return (
@@ -35,12 +36,14 @@ export function LensOnKpi({ kpi, figure, goal, verdict, slice, variant = 'card',
       </div>
       <div className="di-lz-v">
         <span className="di-kv">{fmt(figure.value, kpi.unit)}</span>
-        <span className={`di-kd ${d.good ? 'di-up' : 'di-down'}`}>
-          <span aria-hidden="true">{d.rising ? '▲' : '▼'} </span>
-          <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
-          {d.text}
-        </span>
-        <span className="di-small di-muted">vs last load</span>
+        {compared ? (
+          <span className={`di-kd ${d.good ? 'di-up' : 'di-down'}`}>
+            <span aria-hidden="true">{d.rising ? '▲' : '▼'} </span>
+            <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
+            {d.text}
+          </span>
+        ) : null}
+        <span className="di-small di-muted">{[figure.period, compared].filter(Boolean).join(' · ')}</span>
       </div>
       <LensChart values={figure.trend} labels={months} goal={goal} mark={goalHasLine(goal) ? goalMark(goal, kpi.unit) : undefined} summary={lensSummary(kpi, figure.trend, months, goal, verdict)} />
       <figcaption className="di-lz-cap">

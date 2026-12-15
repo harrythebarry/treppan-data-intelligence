@@ -282,6 +282,7 @@ def raised(room_ids: Iterable[str], conn=None) -> dict[str, list[dict]]:
     return out
 
 
-def show_raised(link: Mapping) -> dict:
-    return {"id": link["task_id"], "title": link["title"], "state": tasks.state_of(link), "owner": link["owner"],
-            "due": link["due"].isoformat()}
+def show_raised(links: list[Mapping]) -> list[dict]:
+    state = tasks.states(links)
+    return [{"id": k["task_id"], "title": k["title"], "state": state[k["id"]], "owner": k["owner"],
+             "due": k["due"].isoformat()} for k in links]

@@ -29,7 +29,7 @@ const EVENT_LABEL: Record<SignalEvent['action'], string> = {
 };
 
 /** What an event adds after its date and who did it. */
-function eventDetail(e: SignalEvent, lens?: Lens): string {
+function eventDetail(e: SignalEvent, lens: Lens | undefined, source: boolean): string {
   switch (e.action) {
     case 'escalated':
       return lens ? (lens.escalateAfterDays ? ` after ${lens.escalateAfterDays} days open, to the owner’s head, then the CFO` : ', at once, to the owner’s head, then the CFO') : ', to the owner’s head, then the CFO';
@@ -44,7 +44,7 @@ function eventDetail(e: SignalEvent, lens?: Lens): string {
     case 'lens_restored':
       return `: its lens was restored, ${STATE[e.state].label.toLowerCase()} again`;
     case 'resolved':
-      return ': the objective held again on two loads';
+      return source ? ': two loads no longer found it' : ': the objective held again on two loads';
     default:
       return '';
   }
@@ -89,6 +89,8 @@ export function SignalDetail({
   }, [autoFocus, onFocused]);
   const seesSlice = !!kpi && sees(kpi, signal.slice);
   const source = signal.about === 'source';
+  /* A source change is told for the whole group when no one slice holds it: the source is then what to name. */
+  const where = signal.slice === 'Group' ? 'a source of this KPI' : signal.slice;
   const goal = sliceGoal(signal, lens);
   const months = signal.seriesLabels?.length === signal.series?.length && signal.seriesLabels ? signal.seriesLabels : monthLabels(signal.series?.length ?? 0, load?.asOf ?? load?.at ?? signal.since);
   const f = (v: number) => signalNumber(v, kpi?.unit, signal.measure);
@@ -125,10 +127,10 @@ export function SignalDetail({
         )}
       </section>
 
-      <section className="di-stack di-sig-slice" aria-label={source ? `What changed in ${signal.slice}` : 'The slice’s own trend'}>
-        <h3>{source ? `What changed in ${signal.slice}` : `${signal.slice}: the slice’s own trend`}</h3>
+      <section className="di-stack di-sig-slice" aria-label={source ? `What changed in ${where}` : 'The slice’s own trend'}>
+        <h3>{source ? `What changed in ${where}` : `${signal.slice}: the slice’s own trend`}</h3>
         {source ? (
-          <p className="di-note">A new value or column appeared in {signal.slice}. It should be explained before the KPI is certified again.</p>
+          <p className="di-note">A new value or column appeared in {where}. It should be explained before the KPI is certified again.</p>
         ) : !seesSlice ? (
           <AccessLock>the slice’s figures are not shown</AccessLock>
         ) : signal.series && signal.series.length > 1 ? (
@@ -160,7 +162,7 @@ export function SignalDetail({
         <h3>History over loads</h3>
         <ol className="di-sig-hist">
           <li>
-            <b>Opened</b> {day(signal.since)} {source ? `when a new value appeared in ${signal.slice}` : `when the lens’s objective stopped holding for ${signal.slice}`}
+            <b>Opened</b> {day(signal.since)} {source ? `when a new value appeared in ${where}` : `when the lens’s objective stopped holding for ${signal.slice}`}
           </li>
           {signal.loads > 1 ? (
             <li>
@@ -172,7 +174,7 @@ export function SignalDetail({
                 <li key={`${e.action}-${e.at}-${i}`}>
                   <b>{EVENT_LABEL[e.action]}</b> {day(e.at)}
                   {e.by ? ` by ${nameOf(e.by)}` : ''}
-                  {eventDetail(e, lens)}
+                  {eventDetail(e, lens, source)}
                 </li>
               ))
             : !['new', 'persisting'].includes(signal.state) ? (

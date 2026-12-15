@@ -6,7 +6,7 @@ their five, writes one outbox event an item, and keeps the list for Home. Everyt
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 
 from app.platform import outbox
+from app.platform.actor import Actor
 
 DAILY = 5
 ZONE = ZoneInfo("Asia/Dubai")
@@ -63,6 +64,25 @@ def tell(conn, person: str, items: Iterable[Item], day: date | None = None) -> l
                     channels=item.channels, bundle=item.bundle, id_=identifier)
         told.append(item)
     return told
+
+
+# object type -> (person, the lines they were told about such objects) -> those they may still read.
+_still: dict[str, Callable[[Actor, list[Mapping]], Iterable[Mapping]]] = {}
+
+
+def register_still(object_type: str, source: Callable[[Actor, list[Mapping]], Iterable[Mapping]]) -> None:
+    """A module that tells people about its objects says here who may still read of them. Without it a line is never
+    shown again: what was told this morning names things, and access may have gone since."""
+    _still[object_type] = source
+
+
+def still_told(conn, actor: Actor, day: date | None = None) -> list[Mapping]:
+    """What this person was told today and may read now, in the order it was told."""
+    rows = told_today(conn, actor.id, day)
+    keep: set[str] = set()
+    for kind in {r["object_type"] for r in rows} & _still.keys():
+        keep |= {r["event_id"] for r in _still[kind](actor, [r for r in rows if r["object_type"] == kind])}
+    return [r for r in rows if r["event_id"] in keep]
 
 
 def told_today(conn, person: str, day: date | None = None) -> list[Mapping]:

@@ -11,7 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class AskSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_prefix="ASK_")
 
-    # Certified answers only: code matches the question to a KPI and no model is called, even when one is set up.
+    # No model anywhere in the product, even when one is set up: Ask and the boards designer match words to KPIs by code,
+    # and what needs a model says so.
     certified_only: bool = False
     # The models on the gateway that run on our own machines, by the name the gateway knows them by (JSON list). A
     # gateway can also serve hosted models, so being on it is not enough. Nothing is approved until it is named here.

@@ -86,7 +86,9 @@ class Actor:
   never serve a request.
 - A job stores the person, not their scope. The worker asks Brain for the person's positions when it runs.
 - `X-Data-Preview-As: <role id>` is honoured only for an actor holding `admin`. The actor is then rebuilt as that role
-  would be, and writes are refused while previewing.
+  would be, and writes are refused while previewing. A preview never opens more than its viewer may open themselves: each
+  domain is at the lower of the two levels, on the rows both hold. It has an id of its own (`preview:<role>`), so none of the viewer's boards, rooms, tasks, follows
+  or questions are in it; the audit and the request log name the viewer.
 
 ### 3.3 Sign-in modes
 

@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from tests.conftest import SOURCES, as_persona
+from tests.conftest import as_persona
 
 P = "/api/v1"
 
@@ -28,23 +28,3 @@ def test_drilled_rows_sum_to_the_figure(client):
     total = sum(Decimal(r["overdue_aed"]) for r in drilled["rows"]["rows"])
     assert drilled["row_total"] == len(drilled["rows"]["rows"])
     assert total == Decimal(drilled["value"])
-
-
-def test_task_closes_only_when_the_figure_moves(client):
-    loads = client.get(P + "/loads").json()["loads"]
-    cell = {"project": "Treppan Tower", "month": "2026-10-01"}
-    client.post(f"{P}/loads/{loads[0]['publication_id']}/activate", headers=SOURCES)
-    created = client.post(P + "/tasks", json={
-        "title": "Recover the October milestone invoices", "measure": "COLLECTIONS_VS_PLAN",
-        "filters": cell, "target_op": "gte", "target_value": 90,
-        "owner_id": "collections_lead", "watchers": ["cfo"]})
-    assert created.status_code == 201
-    task_id = created.json()["id"]
-    assert client.get(f"{P}/tasks/{task_id}").json()["state"] == "open"
-    client.post(f"{P}/loads/{loads[1]['publication_id']}/activate", headers=SOURCES)
-    client.patch(f"{P}/tasks/{task_id}", json={"work_status": "done"})
-    waiting = client.get(f"{P}/tasks/{task_id}").json()
-    assert waiting["state"] == "awaiting_figure" and not waiting["target_met"]
-    client.post(f"{P}/loads/{loads[2]['publication_id']}/activate", headers=SOURCES)
-    closed = client.get(f"{P}/tasks/{task_id}").json()
-    assert closed["state"] == "closed" and Decimal(closed["current_value"]) >= 90

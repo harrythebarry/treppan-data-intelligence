@@ -1,5 +1,5 @@
 import type { Kpi, WidgetDataOf } from '../../../features/data/types';
-import { deltaOf, fmt, known } from '../format';
+import { against, deltaOf, fmt, known } from '../format';
 import { Sparkline } from './Sparkline';
 
 /**
@@ -8,9 +8,8 @@ import { Sparkline } from './Sparkline';
  */
 export function KpiChart({ data, kpi }: { data: WidgetDataOf<'kpi'>; kpi: Pick<Kpi, 'up'> }) {
   const { figure, unit } = data;
-  const compared = known(figure.value) && (known(figure.change) || known(figure.prev));
+  const compared = against(figure);
   const d = deltaOf(figure, unit, kpi.up);
-  const against = figure.compareLabel ? `vs ${figure.compareLabel}` : 'vs last load';
   return (
     <>
       <div className="di-kv">{fmt(figure.value, unit)}</div>
@@ -24,7 +23,7 @@ export function KpiChart({ data, kpi }: { data: WidgetDataOf<'kpi'>; kpi: Pick<K
             </span>{' '}
           </>
         ) : null}
-        <span className="di-small di-muted">{figure.target !== undefined ? `target ${fmt(figure.target, unit)}` : compared ? against : known(figure.value) ? '' : 'No figure in the records'}</span>
+        <span className="di-small di-muted">{figure.target !== undefined ? `target ${fmt(figure.target, unit)}` : compared || (known(figure.value) ? '' : 'No figure in the records')}</span>
       </div>
       {figure.within?.length ? <div className="di-small di-muted">{`${figure.within.join(', ')} only`}</div> : null}
       <Sparkline values={figure.trend} good={d.good} />

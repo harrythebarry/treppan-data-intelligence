@@ -1,6 +1,6 @@
 """Durable PostgreSQL jobs with idempotent submission and fenced worker completion."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
@@ -94,6 +94,10 @@ def accepted(job):
 
 
 def get_job(job_id):
+    try:
+        job_id = str(UUID(str(job_id)))
+    except ValueError:
+        raise ServiceError("not_found", "Job not found.", 404) from None
     row = one("SELECT * FROM ops.jobs WHERE id=:id AND user_id=:u", {"id": job_id, "u": current_user()})
     if not row:
         raise ServiceError("not_found", "Job not found.", 404)

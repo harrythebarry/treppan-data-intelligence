@@ -210,6 +210,9 @@ describe('the mock Datarooms repository: decisions and closing', () => {
     expect(proposed.state).toBe('decision_proposed');
     expect(await code(r.rooms.proposeDecision(room.id, 'Another', [{ kind: 'figure', ref: 'ESCROW', label: 'x' }]))).toBe('has_decision');
     expect(await code(r.rooms.remove(room.id, proposed.version))).toBe('has_decision');
+    /* Who proposed it does not answer it: they withdraw it. */
+    expect(await code(r.rooms.agree(room.id))).toBe('invalid');
+    expect(await code(r.rooms.disagree(room.id, 'On reflection, no'))).toBe('invalid');
     const ceo = createMockDataRepositories({ fresh: true, latency: 0, persona: 'ceo' });
     expect(await code(ceo.rooms.disagree('tt', ' '))).toBe('needs_reason');
     const dis = await ceo.rooms.disagree('tt', 'Brokers pay on signed plans');
@@ -349,6 +352,12 @@ describe('the mock Datarooms repository: review findings', () => {
     const back = await r.rooms.restoreMember('tt', 'hana');
     expect(back.members).toEqual(before);
     expect(await code(r.rooms.restoreMember('tt', 'omar'))).toBe('not_found');
+    /* Their access no longer covers the room: they do not come back through an undo. */
+    await r.rooms.removeMember('tt', 'hana');
+    const role = (await r.access.roles()).find((x) => x.people.includes('hana'));
+    if (!role) throw new Error('hana holds no role');
+    await r.access.updateGrants(role.id, { parts: { rooms: false } }, 'Collections leaves the rooms');
+    expect(await code(r.rooms.restoreMember('tt', 'hana'))).toBe('out_of_scope');
   });
 
   it('files and closes in one write, and a refused close leaves the filing as it was', async () => {

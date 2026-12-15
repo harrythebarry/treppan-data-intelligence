@@ -80,6 +80,13 @@ export function createMockRoomsRepository(store: MockStore): RoomsRepository {
     if (closedState(r)) throw new DataError('is_record', 'The room is closed: its record is kept as it is.');
   };
   const name = (p: Id) => S.PEOPLE.find((x) => x.id === p)?.name ?? p;
+  /** The role a person would sit in the room with: refused when their access does not cover the room's data. */
+  const fits = (r: Room, person: Id) => {
+    const role = store.roles.find((x) => x.people.includes(person));
+    const level = role?.levels[store.kpi(r.kpi).domain] ?? 'none';
+    if (!role || !role.parts.rooms || (level !== 'view' && level !== 'export')) throw new DataError('out_of_scope', `${name(person)} can’t join: their access does not cover this room’s data.`);
+    return role;
+  };
   const message = (r: Room, id: Id) => {
     const m = store.messages.find((x) => x.room === r.id && x.id === id);
     if (!m) throw new DataError('not_found');
@@ -291,9 +298,7 @@ export function createMockRoomsRepository(store: MockStore): RoomsRepository {
         const r = room(roomId);
         open(r);
         if (r.members.some((m) => m.person === person)) throw new DataError('invalid', `${name(person)} is already a member.`);
-        const role = store.roles.find((x) => x.people.includes(person));
-        const level = role?.levels[store.kpi(r.kpi).domain] ?? 'none';
-        if (!role || !role.parts.rooms || (level !== 'view' && level !== 'export')) throw new DataError('out_of_scope', `${name(person)} can’t join: their access does not cover this room’s data.`);
+        const role = fits(r, person);
         r.members.push({ person, role: role.name });
         notify(r, 'invited', [person]);
         return step(r, 'member_added', { reason: person });
@@ -319,6 +324,7 @@ export function createMockRoomsRepository(store: MockStore): RoomsRepository {
         const was = kept?.get(`${r.id}|${person}`);
         if (!was) throw new DataError('not_found');
         if (r.members.some((m) => m.person === person)) throw new DataError('invalid', `${name(person)} is already a member.`);
+        fits(r, person);
         r.members.splice(Math.min(was.index, r.members.length), 0, was.member);
         kept?.delete(`${r.id}|${person}`);
         return step(r, 'member_restored', { reason: person });
@@ -483,6 +489,7 @@ export function createMockRoomsRepository(store: MockStore): RoomsRepository {
         const d = liveDecision(r);
         if (!d) throw new DataError('not_found');
         if (d.recordedAt) throw new DataError('is_record', 'The decision is recorded: it is kept as it is.');
+        if (d.by === store.me) throw new DataError('invalid', 'You proposed it. Withdraw it if you no longer agree.');
         d.disagreed = d.disagreed.filter((x) => x.who !== store.me);
         if (!d.agreed.includes(store.me)) d.agreed.push(store.me);
         return step(r, 'decision_agreed');
@@ -495,6 +502,7 @@ export function createMockRoomsRepository(store: MockStore): RoomsRepository {
         const d = liveDecision(r);
         if (!d) throw new DataError('not_found');
         if (d.recordedAt) throw new DataError('is_record', 'The decision is recorded: it is kept as it is.');
+        if (d.by === store.me) throw new DataError('invalid', 'You proposed it. Withdraw it if you no longer agree.');
         d.agreed = d.agreed.filter((p) => p !== store.me);
         d.disagreed = [...d.disagreed.filter((x) => x.who !== store.me), { who: store.me, reason: reason.trim() }];
         return step(r, 'decision_disagreed', { reason: reason.trim() });

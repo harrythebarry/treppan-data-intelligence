@@ -9,14 +9,14 @@ from fastapi import FastAPI
 
 from app import modules
 
-CHAIN = ["014", "015", "016", "017", "018", "019", "020", "021", "022"]
+CHAIN = ["014", "015", "016", "017", "018", "019", "020", "021", "022", "023"]
 NAMES = ["platform", "figures_access", "boards", "lens", "rooms", "evidence", "ask",
          "admin_sources", "brain"]
 
 
 def test_one_revision_per_module_in_a_fixed_chain():
     script = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert script.get_heads() == ["022"]
+    assert script.get_heads() == ["023"]
     for revision, down, name in zip(CHAIN, ["013"] + CHAIN[:-1], NAMES):
         found = script.get_revision(revision)
         assert found.down_revision == down

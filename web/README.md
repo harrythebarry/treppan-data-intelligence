@@ -1,7 +1,7 @@
 # Treppan Data Intelligence: web application
 
 The four-module app (Databoards, Data Lens, Datarooms, Evidence Intelligence, plus Admin) as its own Vite + React 19 +
-TypeScript build. Spec: `docs/ARCHITECTURE.md` (sections 1, 3, 5, 9). The app's own guide, with the routes, the
+TypeScript build. Spec: `docs/ARCHITECTURE.md` (sections 1, 3, 5, 9). Start with `docs/HANDOVER.md` for what is checked. The app's own guide, with the routes, the
 repositories and the component kit: `src/data/README.md`.
 
 ## Run
@@ -49,7 +49,7 @@ Every repository call goes through `src/features/data/http/request.ts` over `aut
 `X-Data-Preview-As` while an administrator previews a role.
 
 - `DATA_BASE = /brain/data/v1`: the product API; every Data object (decision D2).
-- `ENGINE_BASE = /brain/data/engine/v1`: the engine API, exported for the finance screens that arrive next.
+- `ENGINE_BASE = /brain/data/engine/v1`: the engine API, used by the finance screens (`src/finance`).
 - Streamed bodies (Ask answers, job progress): `authorizedFetch` returns the response untouched, so read it with
   `streamLines(response, signal)` (newline-delimited or `data:` lines). A stream is read with `fetch`, not
   `EventSource`, because the token must be sent.
@@ -68,3 +68,7 @@ by the rules at the end of `src/data/styles/data.css`; tables scroll inside `.di
 
 `npm test` runs vitest in two projects: node (`*.test.ts`) and jsdom (`*.test.tsx`). No testing library and no mocking
 library: fakes are hand-written `fetch` functions. `VITE_API_BASE_URL` and `VITE_DATA_MOCKS` are forced empty.
+
+Last run for the handover: type check clean, `oxlint --deny-warnings src` clean, 681 tests in 67 files passed, build
+succeeded. The sample mode (`VITE_DATA_MOCKS=1`) shows demo data and is for tests and design work only; it is never a
+stand-in for the real API.

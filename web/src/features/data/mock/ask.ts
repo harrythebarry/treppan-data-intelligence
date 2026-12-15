@@ -33,6 +33,7 @@ export function createMockAskRepository(store: MockStore): AskRepository {
         store.audit('ask.answered', { type: 'answer', id: a.widget }, { after: { route: a.route } });
         return { ...card, question, spoken: `${card.title.split(',')[0]} is on the card. ${HOW[card.route]}` };
       }),
+    model: () => store.read(() => true),
     suggestions: () => store.read(() => S.ANSWERS.filter((a) => store.sees(a.kpi)).map((a) => a.question)),
     search: async (words) => {
       const wanted = plain(words);

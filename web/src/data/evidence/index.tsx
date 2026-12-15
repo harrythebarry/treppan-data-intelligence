@@ -1,5 +1,6 @@
 import '../styles/evidence.css';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { dataPaths } from '../paths';
 import { PlaybooksPage } from './PlaybooksPage';
 import { ReviewPage } from './ReviewPage';
 import { TaskPage } from './task/TaskPage';
@@ -18,6 +19,7 @@ export default function EvidenceModule() {
       <Route path="playbooks" element={<PlaybooksPage />} />
       <Route path="tasks/:ref" element={<TaskPage />} />
       <Route path=":id" element={<ReviewPage />} />
+      <Route path="*" element={<Navigate to={dataPaths.evidence} replace />} />
     </Routes>
   );
 }

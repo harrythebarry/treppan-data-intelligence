@@ -128,6 +128,9 @@ class Actor:
     # domain -> level -> the rows open at that level (docs/ARCHITECTURE.md section 4, "Levels and
     # rows go together"). Left out, every level held applies to the whole scope.
     opens: Mapping[str, Mapping[str, Scope]] | None = None
+    # Who is really asking, when `id` is not theirs: a preview has an id of its own, so that nothing
+    # kept by person (boards, rooms, tasks, follows, questions) is the viewer's in it.
+    viewer: str | None = None
 
     def __post_init__(self):
         if self.kind not in ("person", "system", "service"):
@@ -146,6 +149,11 @@ class Actor:
         object.__setattr__(self, "opens", _frozen_opens(self.opens, self.levels, self.scope))
 
     # -- questions every check asks -----------------------------------------------------
+    @property
+    def asked_by(self) -> str:
+        """The person behind the request, for the audit and the log."""
+        return self.viewer or self.id
+
     @property
     def is_person(self) -> bool:
         return self.kind == "person"
@@ -184,6 +192,14 @@ class Actor:
     @property
     def scope_hash(self) -> str:
         return scope_hash(self.scope)
+
+    @property
+    def access_hash(self) -> str:
+        """Everything that decides what this person may open: their positions, their parts, and the rows of each level."""
+        held = {"scope": self.grants_setting, "parts": sorted(self.parts), "positions": sorted(map(repr, self.positions)),
+                "levels": sorted(self.levels.items()),
+                "opens": {d: {level: grants_setting(rows) for level, rows in by.items()} for d, by in self.opens.items()}}
+        return hashlib.sha256(json.dumps(held, sort_keys=True).encode()).hexdigest()[:16]
 
     def with_scope(self, scope: Scope) -> Actor:
         """The actor cut to `scope`: every domain is narrowed with it, and nothing widens."""

@@ -65,7 +65,7 @@ def test_a_sentence_with_nothing_to_draw_says_so_and_makes_no_board(person):
     assert [b for b in rania.all("/boards") if not b.get("standard")] == []
 
 
-def test_without_a_model_a_sentence_answers_data_unavailable(person, monkeypatch):
+def test_without_a_model_a_sentence_becomes_a_board_by_code_and_shaping_says_why_not(person, monkeypatch):
     from app.ai import AzureModels, ModelUnavailable
 
     def none(self):
@@ -74,10 +74,19 @@ def test_without_a_model_a_sentence_answers_data_unavailable(person, monkeypatch
     monkeypatch.setattr(AzureModels, "require_chat", none)
     rania = person("rania")
     b = rania.board()
-    said = rania.refused("POST", "/boards:from-sentence", "data_unavailable", json={"sentence": "cash"})
+    made = rania.call("POST", "/boards:from-sentence", json={"sentence": "free cash, receivables overdue and the weather"})
+    assert made.status_code == 201, made.text
+    board = made.json()
+    assert len(board["pages"][0]["widgets"]) == 2 and board["owner"] == "rania"
+    assert "without a language model" in board["description"] and "weather" in board["description"]
+    # A figure that is not open to the person is left out of their board, and a sentence with none open is refused.
+    hana = person("hana").call("POST", "/boards:from-sentence", json={"sentence": "free cash and receivables overdue"}).json()
+    assert len(hana["pages"][0]["widgets"]) == 1
+    person("hana").refused("POST", "/boards:from-sentence", "out_of_scope", json={"sentence": "free cash"})
+    rania.refused("POST", "/boards:from-sentence", "invalid", json={"sentence": "the weather"})
+    said = rania.refused("POST", f"/boards/{b['id']}:shape", "data_unavailable",
+                         json={"page": b["pages"][0]["id"], "text": "add cash"})
     assert "template" in said["detail"]
-    rania.refused("POST", f"/boards/{b['id']}:shape", "data_unavailable",
-                  json={"page": b["pages"][0]["id"], "text": "add cash"})
     with engine().connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM ops.jobs")).scalar() == 0
 
@@ -159,7 +168,7 @@ def test_a_board_from_a_template_is_exported_with_who_and_when(person, audited):
     answer, done = a_file(rania, b)
     assert answer.status_code == 200 and len(answer.content) > 2000
     said = words(answer.content)
-    assert b["title"] in said and "exported by Rania Aziz" in said
+    assert b["title"] in said and "Exported by\nRania Aziz" in said
     assert audited(b["id"])[-1] == "board.exported"
     person("yusuf").refused("GET", f"/boards/exports/{done['job']}", "not_found")
     assert person("yusuf").call("GET", f"/api/v1/exports/{done['export']}/download").status_code == 404
@@ -193,7 +202,10 @@ def test_filters_and_a_tiles_own_filters_reach_the_file(person):
     b = rania.ok("POST", f"/boards/{b['id']}/pages/{b['pages'][0]['id']}/widgets",
                  json={"widget": "w-ap-open", "ownFilters": {"company": "Trading"}})
     answer, _ = a_file(rania, b, filters={"company": "Development"})
-    assert "Payables outstanding (Trading)" in words(answer.content)
+    said = words(answer.content)
+    assert "Payables outstanding (Trading)" in said
+    # A sheet has no headings, so each figure names the part of the page it stands in.
+    assert "Sign-off\nSection" in said and "\nTiles with their own filters" in said
 
 
 def test_the_worker_process_makes_the_file(client, loads):

@@ -56,10 +56,8 @@ def title_from(words: str) -> str:
 def _queue(actor: Actor, payload: dict, key: str) -> dict:
     if actor.previewing:
         raise DataError("forbidden", "Nothing can be changed while previewing a role.")
-    try:
-        AzureModels().require_chat()
-    except ModelUnavailable as error:
-        raise DataError("data_unavailable", NO_MODEL) from error
+    if not has_model():
+        raise DataError("data_unavailable", NO_MODEL)
     try:
         job = submit(KIND, payload, key)
     except ServiceError as error:
@@ -80,6 +78,28 @@ def from_sentence(actor: Actor, sentence: str, key: str) -> dict:
     if not sentence:
         raise DataError("invalid", "Say what the board should show.")
     return _queue(actor, {"kind": "sentence", "instruction": sentence}, key)
+
+
+def has_model() -> bool:
+    try:
+        AzureModels().require_chat()
+    except ModelUnavailable:
+        return False
+    return True
+
+
+def by_code(conn, actor: Actor, sentence: str) -> dict:
+    """The board without a model: the tiles whose figures the sentence names. What was not recognised is said on it."""
+    from app.modules.ask import service as ask
+
+    if actor.previewing:
+        raise DataError("forbidden", "Nothing can be changed while previewing a role.")
+    found = ask.tiles_from_sentence(actor, sentence)
+    missed = [words for m in found["missed"] if (words := plain_sentence(m))]
+    said = "Made from your words without a language model."
+    if missed:
+        said += f" Not recognised: {', '.join(missed)}."
+    return service.create(conn, actor, title_from(sentence), [t["widget"] for t in found["tiles"]], said[:300])
 
 
 def shape(actor: Actor, board_id: str, page_id: str, words: str, key: str) -> dict:

@@ -20,7 +20,7 @@ from app.modules.figures.domains import (
 )
 from app.platform.actor import Actor, ScopeGrant, acting_as, covers, system_actor
 from app.platform.errors import DataError
-from app.semantic_model import measure_states, measure_value
+from app.semantic_model import measure_states, measure_value, period_label
 
 
 def freeze(actor: Actor, pub, kpi: str, slice_: str, month: str | None = None) -> tuple[str, dict]:
@@ -43,6 +43,11 @@ def freeze(actor: Actor, pub, kpi: str, slice_: str, month: str | None = None) -
         request |= {"period": None, "date_from": f"{month}-01",
                     "date_to": f"{month}-{calendar.monthrange(year, number)[1]:02d}"}
     return name, request
+
+
+def when(request: Mapping) -> str | None:
+    """The period the figure is read for, in words: a month's collections and the year's are both right and differ."""
+    return period_label(request.get("period") or (request.get("date_from") or "")[:7])
 
 
 def scope_of(request: Mapping):
@@ -82,6 +87,10 @@ def rows_of(pub, link: Mapping):
 
 
 def opens(actor: Actor, pub, link: Mapping, tied: bool) -> bool:
-    """Whether a person may see a task's figure: View on its domain over every row of it, or the tracked exception."""
-    domains, rows = domains_of_measures([link["kpi"]]), rows_of(pub, link)
-    return covers(rows_open(actor, domains), rows) or tracked_opens(actor, domains, rows, tied)
+    """Whether a person may see a task's figure: View on its domain over every row of it, or the tracked exception. A
+    place or a figure the load no longer has opens to nobody."""
+    try:
+        domains, rows = domains_of_measures([link["kpi"]]), rows_of(pub, link)
+    except DataError:
+        return False
+    return covers(rows_open(actor, domains), rows) or tracked_opens(actor, domains, rows, tied and not actor.previewing)

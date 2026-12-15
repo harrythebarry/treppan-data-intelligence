@@ -8,10 +8,12 @@ import { Tag } from '../common/Tag';
 import { useRepos } from '../context';
 import { usePageTitle } from '../layout/pageTitle';
 import { dataPaths, MODULE_NAMES } from '../paths';
+import { LoadError } from '../evidence/LoadError';
 import { usePersona } from '../persona/usePersona';
 import { useDataResource } from '../useData';
 import { Widget } from '../widgets/Widget';
 import { fmt } from '../widgets/format';
+import { dueLabel } from '../rooms/rules';
 import { greeting } from './greeting';
 
 type Mod = Exclude<ModuleId, 'admin'>;
@@ -23,6 +25,9 @@ const CARDS: { id: Mod; to: string; tone: Tone; blurb: string }[] = [
 ];
 const MODULE_TONE: Record<ModuleId, Tone> = { boards: 'gold', lens: 'red', rooms: 'amber', evidence: 'purple', admin: 'gray' };
 
+/** "4 open rooms": the engine counts, and some modules leave the number out of their words. */
+const counted = ({ count, label }: { count: number; label: string }): string => (/^[a-z]/.test(label) ? `${count || 'No'} ${label}` : label);
+
 /**
  * Home (Today): the greeting and data date, the modules with what waits in each, the figures the person follows, what
  * needs them, and today's data items (at most five). Four reads (architecture 7).
@@ -30,7 +35,7 @@ const MODULE_TONE: Record<ModuleId, Tone> = { boards: 'gold', lens: 'red', rooms
 export default function HomePage() {
   usePageTitle(null);
   const repos = useRepos();
-  const { me, mayUse } = usePersona();
+  const { me, mayUse, access, accessError, reloadAccess } = usePersona();
   const summary = useDataResource('home:summary', () => repos.home.summary());
   const followed = useDataResource('home:followed', () => repos.home.followed());
   const needs = useDataResource('home:needs', () => repos.home.needsYou());
@@ -38,6 +43,13 @@ export default function HomePage() {
   const s = summary.data;
   const n = needs.data?.length ?? 0;
   const first = me?.name.split(' ')[0] ?? '';
+  /* A read that failed with nothing to show: the page says so and asks again, never "Loading…" for good. */
+  const failed = [summary, followed, needs, daily].filter((r) => r.error && !r.data && !r.loading);
+  const noAccess = !access && accessError;
+  const retry = () => {
+    if (noAccess) reloadAccess?.();
+    failed.forEach((r) => void r.reload());
+  };
   const [hour] = useState(() => new Date().getHours());
 
   return (
@@ -60,13 +72,14 @@ export default function HomePage() {
           </div>
           {s ? <Stale load={s.load}>{`${s.certified} KPIs certified, ${s.underReview} under review${s.awaiting ? `, ${s.awaiting} awaiting sign-off` : ''}`}</Stale> : null}
         </div>
+        {noAccess || failed.length ? <LoadError error={noAccess ? accessError : failed[0].error} onRetry={retry} what="This page" /> : null}
 
         <div className="di-grid di-g-cards">
           {CARDS.filter((c) => mayUse(c.id)).map((c) => (
             <Link key={c.id} to={c.to} className="di-card pad link">
               <span className="di-row between center">
                 <b style={{ fontSize: 14, fontWeight: 600 }}>{MODULE_NAMES[c.id]}</b>
-                {s ? <Tag tone={c.tone}>{s.modules[c.id].label}</Tag> : null}
+                {s ? <Tag tone={s.modules[c.id].count ? c.tone : 'gray'}>{counted(s.modules[c.id])}</Tag> : null}
               </span>
               <span className="di-small di-muted">{c.blurb}</span>
               {s ? <span className="di-small">{s.modules[c.id].headline}</span> : null}
@@ -91,7 +104,7 @@ export default function HomePage() {
           <div className="di-card">
             <EmptyState title="No figures are open to you yet.">Ask your data administrator, or follow a board.</EmptyState>
           </div>
-        ) : (
+        ) : failed.includes(followed) ? null : (
           <div className="di-skel" style={{ height: 110 }} aria-hidden="true" />
         )}
 
@@ -121,7 +134,7 @@ export default function HomePage() {
                           {x.title}
                           <div className="di-small di-muted">{x.detail}</div>
                         </td>
-                        <td className={x.urgent ? 'di-down' : undefined}>{x.due}</td>
+                        <td className={x.urgent ? 'di-down' : undefined}>{dueLabel(x.due)}</td>
                         <td className="r">
                           <Link to={x.to} aria-label={`Open: ${x.title}`}>
                             Open
@@ -132,7 +145,7 @@ export default function HomePage() {
                   ) : (
                     <tr>
                       <td colSpan={4} className="di-empty">
-                        {needs.data ? 'Nothing waits on you.' : 'Loading…'}
+                        {needs.data ? 'Nothing waits on you.' : failed.includes(needs) ? 'Could not be read.' : 'Loading…'}
                       </td>
                     </tr>
                   )}
@@ -153,7 +166,7 @@ export default function HomePage() {
                   </Link>
                 ))
               ) : (
-                <EmptyState title={daily.data ? 'Nothing new from the data today.' : 'Loading…'} />
+                <EmptyState title={daily.data ? 'Nothing new from the data today.' : failed.includes(daily) ? 'Could not be read.' : 'Loading…'} />
               )}
             </div>
           </Card>

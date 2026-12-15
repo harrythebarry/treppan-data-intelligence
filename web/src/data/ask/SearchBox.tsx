@@ -60,7 +60,7 @@ export function SearchBox({ context, autoFocus, onDone }: { context?: AskContext
   };
   const ask = (question: string) => {
     leave();
-    sheets.open({ type: 'ask', question, ...(context ? { context } : {}) });
+    sheets.open({ type: 'ask', question, now: true, ...(context ? { context } : {}) });
   };
   const go = (hit: SearchHit) => {
     const to = pathOf(hit);

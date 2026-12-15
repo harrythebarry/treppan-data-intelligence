@@ -13,6 +13,7 @@ export const isDataPath = (pathname: string): boolean => pathname === DATA_BASE 
 
 export const dataPaths = {
   home: DATA_BASE,
+  ask: `${DATA_BASE}/ask`,
   boards: `${DATA_BASE}/boards`,
   templates: `${DATA_BASE}/boards/templates`,
   board: (id: Id) => `${DATA_BASE}/boards/${encodeURIComponent(id)}`,

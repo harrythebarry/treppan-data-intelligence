@@ -27,6 +27,7 @@ from app.db import all_rows, engine, one
 from app.domain import model_for
 from app.modules.access import service as access
 from app.modules.figures import service as figures
+from app.modules.figures.domains import sees_measure
 from app.modules.home import service as home
 from app.modules.lens import signals, watches
 from app.modules.lens.audience import Directory, owners_of
@@ -57,28 +58,71 @@ def state_of(link: Mapping) -> str:
     return status
 
 
+_settled: list = []
+
+
+def register_settled(source) -> None:
+    """`source(task ids) -> {task id: state}`: what a reviewer decided of finished tasks. Evidence registers it."""
+    _settled[:] = [source]
+
+
+def states(links: list[Mapping]) -> dict:
+    """{link id: the app's state}. A finished task waits for its figure, or for its reviewer, whichever closes it first;
+    what the reviewer decided stands."""
+    out = {k["id"]: state_of(k) for k in links}
+    waiting = [k for k in links if k["brain_status"] == "done"]
+    if waiting and _settled:
+        decided = _settled[0]([k["task_id"] for k in waiting])
+        out |= {k["id"]: decided[k["task_id"]] for k in waiting if k["task_id"] in decided}
+    return out
+
+
+_rooms: list = []
+
+
+def register_rooms(source) -> None:
+    """`source(actor, room ids) -> those they may open`. Rooms registers it."""
+    _rooms[:] = [source]
+
+
+def behind(actor: Actor, links: list[Mapping]) -> set[str]:
+    """Which rooms and signals behind these tasks the person may open. That a discussion is behind a task is the room's
+    to say."""
+    asked = {k["room"] for k in links if k["room"]}
+    out = set(_rooms[0](actor, asked)) if asked and _rooms else set()
+    found = [r for i in {k["signal_id"] for k in links if k["signal_id"]} if (r := signals.row_of(str(i)))]
+    names = signals.names_now() if found else None
+    return out | {str(r["id"]) for r in found if signals.readable(actor, r, names)}
+
+
 def involved(actor: Actor, link: Mapping) -> bool:
     return actor.id in (link["owner"], link["raiser"], *(link["watchers"] or []))
 
 
 def open_to(actor: Actor, link: Mapping) -> bool:
     """Whether this person may know of the task: it is theirs, or its figure's domain is open to them where it is. Seeing
-    the figure only through a task of their own opens that task and never another on the same figure."""
-    return involved(actor, link) or figures.sees(actor, link["kpi"], link["slice"], refs=[])
+    the figure only through a task of their own opens that task and never another on the same figure, and whoever sees one
+    company of the group is not told of a task on the group's figure: its state says whether that reached its target."""
+    return involved(actor, link) or figures.sees_rows(actor, link["kpi"], link["slice"], reading.scope_of(link["request"]),
+                                                      refs=[])
 
 
-def present(actor: Actor, link: Mapping, value: float | None, pub=None) -> dict:
+def present(actor: Actor, link: Mapping, value: float | None, pub=None, state: str | None = None,
+            opens: set[str] | None = None) -> dict:
     """A task as this person sees it: its figures only when every row of them is open to this person."""
     out = {"id": link["task_id"], "kpi": link["kpi"], "slice": link["slice"], "owner": link["owner"],
            "raiser": link["raiser"], "watchers": link["watchers"], "title": link["title"], "project": link["place"],
-           "due": link["due"].isoformat(), "state": state_of(link), "direction": "min" if link["op"] == "gte" else "max",
+           "due": link["due"].isoformat(), "state": state or states([link])[link["id"]], "direction": "min" if link["op"] == "gte" else "max",
            "dataState": link["brain_state"], "url": link["task_url"], "link": str(link["id"]), "version": link["version"]}
-    if link["room"]:
+    opens = behind(actor, [link]) if opens is None else opens
+    if link["room"] in opens:
         out["room"] = link["room"]
-    if link["signal_id"]:
+    if str(link["signal_id"]) in opens:
         out["signal"] = str(link["signal_id"])
     if reading.opens(actor, pub or figures.active_load(), link, involved(actor, link)):
         out["target"] = float(link["target"])
+        if period := reading.when(link["request"]):
+            out["period"] = period
         if link["raised_value"] is not None:
             out["atRaise"] = float(link["raised_value"])
         if value is not None:
@@ -110,8 +154,8 @@ def values_now(links: list[Mapping]) -> dict:
 
 
 def answer(actor: Actor, links: list[Mapping]) -> list[dict]:
-    values, pub = values_now(links), figures.active_load()
-    return [present(actor, link, values[link["id"]], pub) for link in links]
+    values, pub, state, opens = values_now(links), figures.active_load(), states(links), behind(actor, links)
+    return [present(actor, link, values[link["id"]], pub, state[link["id"]], opens) for link in links]
 
 
 def tracked_tasks(actor: Actor, kpi: str | None = None, slice_: str | None = None, open_: bool = False) -> list[dict]:
@@ -122,8 +166,10 @@ def tracked_tasks(actor: Actor, kpi: str | None = None, slice_: str | None = Non
         except DataError:
             return []
     links = [r for r in all_rows(LINKS + " AND (CAST(:k AS text) IS NULL OR kpi=:k) ORDER BY created_at DESC, id", {"k": kpi})
-             if (not slice_ or figures.fold(r["slice"]) == figures.fold(slice_))
-             and (not open_ or state_of(r) in OPEN_STATES)]
+             if not slice_ or figures.fold(r["slice"]) == figures.fold(slice_)]
+    if open_:
+        state = states(links)
+        links = [r for r in links if state[r["id"]] in OPEN_STATES]
     return answer(actor, [r for r in links if open_to(actor, r)])
 
 
@@ -193,20 +239,23 @@ def places(kpi: str, request: Mapping, slice_: str) -> tuple[list[dict], str | N
 
 
 def goal_on(kpi: str) -> dict | None:
-    """The line a running lens holds this KPI to."""
+    """The line a running lens holds this KPI to. Shown only to whoever has View on the KPI."""
     found = one("""SELECT goal FROM di.lens_lenses WHERE kpi=:k AND status='active' AND deleted_at IS NULL
                    AND goal->>'op' IN ('min','max') ORDER BY origin DESC, created_at LIMIT 1""", {"k": kpi})
     return found["goal"] if found else None
 
 
-def target_for(pub, kpi: str, request: Mapping, signal: Mapping | None) -> tuple[float | None, str | None]:
-    """(the target, min or max) where one exists: the signal's line, a lens's goal, or the plan. Else the person says."""
+def target_for(actor: Actor, pub, kpi: str, slice_: str, request: Mapping, signal: Mapping | None
+               ) -> tuple[float | None, str | None]:
+    """(the target, min or max) where one exists: the signal's line, a lens's goal, or the plan. Else the person says. A
+    lens's goal takes View on the KPI and a plan is a figure of its own: a task on one opens neither."""
     if signal and signal["objective"] is not None and not signal["measure"]:
         return float(signal["objective"]), (goal_on(kpi) or {}).get("op")
-    if goal := goal_on(kpi):
+    if (goal := goal_on(kpi)) and sees_measure(actor, kpi):
         return float(goal["value"]), goal["op"]
     if kpi in PLAN:
-        return reading.read(pub, PLAN[kpi], request), "min" if kpi == "COLLECTIONS_ACTUAL" else "max"
+        plan = reading.read(pub, PLAN[kpi], request) if figures.sees(actor, PLAN[kpi], slice_) else None
+        return plan, "min" if kpi == "COLLECTIONS_ACTUAL" else "max"
     return None, None
 
 
@@ -233,7 +282,7 @@ def suggest(actor: Actor, kpi: str, slice_: str, signal_id: str | None = None) -
         kpi, slice_ = signal["kpi"], signal["slice"]
     name, request = reading.freeze(actor, pub, kpi, slice_, signal["month"] if signal else None)
     measure = model_for(pub["semantic_version"]).measures[kpi]
-    target, op = target_for(pub, kpi, request, signal)
+    target, op = target_for(actor, pub, kpi, name, request, signal)
     up = (op or ("max" if measure.get("good") == "down" else "min")) == "min"
     out = {"kpi": kpi, "slice": name, "open": open_tasks_on(actor, kpi, name), "owners": [], "projects": [],
            "direction": "min" if up else "max",
@@ -241,7 +290,7 @@ def suggest(actor: Actor, kpi: str, slice_: str, signal_id: str | None = None) -
     if target is not None:
         out["target"] = target
     people = Directory()
-    out["owners"] = owners_of(people, measure["owner"], lambda a: figures.sees(a, kpi, name))
+    out["owners"] = owners_of(people, measure["owner"], lambda a: figures.sees_rows(a, kpi, name, reading.scope_of(request)))
     if name != figures.GROUP:
         out["owners"] += [p for p in people.lead_of(name) if p not in out["owners"]]
     if out["owners"]:
@@ -390,25 +439,30 @@ def tracked_refs(actor: Actor) -> list[dict]:
 
 
 def around(actor: Actor, kpi: str, slice_: str) -> tuple[list[dict], int]:
+    """The tasks on a figure this person may know of, and how many more there are on rows that are open to them. One on
+    the group's figure is not mentioned to somebody who sees one company of it."""
     links = [r for r in all_rows(LINKS + " AND kpi=:k ORDER BY created_at DESC", {"k": kpi})
              if figures.fold(r["slice"]) == figures.fold(slice_)]
-    """The tasks on a figure this person may know of, and how many more there are."""
     mine = [r for r in links if open_to(actor, r)]
-    return [{"kind": "task", "id": r["task_id"], "title": r["title"]} for r in mine], len(links) - len(mine)
+    known = {r["id"] for r in mine}
+    more = sum(r["id"] not in known and figures.sees_rows(actor, kpi, slice_, reading.scope_of(r["request"])) for r in links)
+    return [{"kind": "task", "id": r["task_id"], "title": r["title"]} for r in mine], more
 
 
 def needs(actor: Actor) -> list[dict]:
     """My finished tasks whose figure has not followed."""
+    rows = all_rows(LINKS + " AND owner=:me AND brain_status='done' AND brain_state='awaiting_figure'", {"me": actor.id})
+    state = states(rows)
     return [{"id": f"task-{r['task_id']}", "module": "evidence", "title": r["title"],
              "detail": "Done, and the figure has not moved yet", "due": r["due"].isoformat(), "urgent": r["due"] < date.today(),
-             "to": f"/data/evidence/tasks/{r['task_id']}"} for r in all_rows(
-                 LINKS + " AND owner=:me AND brain_status='done' AND brain_state='awaiting_figure'", {"me": actor.id})]
+             "to": f"/data/evidence/tasks/{r['task_id']}"} for r in rows
+            if state[r["id"]] == "awaiting_evidence"]
 
 
 def conversations(actor: Actor, kpi: str, slice_: str | None) -> list[dict]:
     """For a watch: each task and each state it reaches is something new to say."""
     word = {"awaiting_evidence": "done, awaiting the figure", "verified": "verified", "in_progress": "started",
-            "not_verified": "cancelled", "open": "raised"}
+            "not_verified": "cancelled", "open": "raised", "done_override": "accepted with a reason"}
     return [{"id": f"{t['id']}:{t['state']}", "title": f"{t['title']}, {word.get(t['state'], t['state'])}",
              "link": f"/data/evidence/tasks/{t['id']}"} for t in tracked_tasks(actor, kpi, slice_)]
 

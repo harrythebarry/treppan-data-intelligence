@@ -1,0 +1,72 @@
+{
+  "wave": 4,
+  "passed": true,
+  "results": [
+    {
+      "agent": "access-proof",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/access_matrix tests/leaks",
+      "exit": 0,
+      "seconds": 505,
+      "tail": [
+        "........................................................................ [ 80%]",
+        "..................                                                       [100%]",
+        "90 passed in 500.78s (0:08:20)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "access-proof",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider",
+      "exit": 0,
+      "seconds": 1578,
+      "tail": [
+        "........................................................................ [ 88%]",
+        "........................................................................ [ 92%]",
+        "........................................................................ [ 96%]",
+        ".......................................................                  [100%]",
+        "1711 passed in 1575.79s (0:26:15)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "e2e",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx playwright test",
+      "exit": 0,
+      "seconds": 1065,
+      "tail": [
+        "  Slow test file: e2e/pages.spec.ts (9.8m)",
+        "  Slow test file: e2e/m2-data-lens.spec.ts (5.5m)",
+        "  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel",
+        "  33 passed (17.7m)",
+        "",
+        "Acceptance: 30 pass, 3 need real data, 0 fail, 0 not run. /Users/palivelasrihari/FakhruddinAI/treppan-data-intelligence/web/e2e/.output/acceptance.md"
+      ]
+    },
+    {
+      "agent": "e2e",
+      "command": "bash deploy/scripts/smoke.sh",
+      "exit": 0,
+      "seconds": 15,
+      "tail": [
+        "ok    and removed: 200",
+        "ok    its audit entries: board.deleted, board.created",
+        "Smoke check passed at http://127.0.0.1:8071",
+        "deploy/scripts/smoke.sh: line 18: 42159 Terminated: 15          \"$PY\" harness/scripts/lane.py \"$part\" \"$LANE\" < /dev/null > \"$LOGS/$part.log\" 2>&1",
+        "deploy/scripts/smoke.sh: line 18: 42160 Terminated: 15          \"$PY\" harness/scripts/lane.py \"$part\" \"$LANE\" < /dev/null > \"$LOGS/$part.log\" 2>&1",
+        "deploy/scripts/smoke.sh: line 18: 42161 Terminated: 15          \"$PY\" harness/scripts/lane.py \"$part\" \"$LANE\" < /dev/null > \"$LOGS/$part.log\" 2>&1"
+      ]
+    },
+    {
+      "agent": "handover",
+      "command": "PATH=/opt/homebrew/bin:$PATH python3 deploy/scripts/validate_manifests.py",
+      "exit": 0,
+      "seconds": 0,
+      "tail": [
+        "overlay dev: 17 documents, 9 kinds rendered",
+        "overlay prod: 17 documents, 9 kinds rendered",
+        "plain YAML: parsed",
+        "manifests ok"
+      ]
+    }
+  ]
+}

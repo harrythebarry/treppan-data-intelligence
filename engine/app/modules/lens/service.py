@@ -14,6 +14,7 @@ from sqlalchemy import text
 from app.db import all_rows, engine
 from app.domain import model_for
 from app.modules.figures import service as figures
+from app.modules.figures.domains import sees_measure
 from app.platform import audit, lifecycle
 from app.platform.actor import Actor
 from app.platform.errors import DataError
@@ -47,9 +48,10 @@ def manages(actor: Actor) -> bool:
 
 
 def present(row: Mapping, actor: Actor) -> dict:
-    """A lens as this person sees it: without its numbers when they do not see its KPI."""
+    """A lens as this person sees it: without its numbers unless they have View on its KPI. A task of theirs opens its
+    own figure and not the line somebody holds it to."""
     goal, rule = dict(row["goal"]), dict(row["rule"])
-    if not figures.sees(actor, row["kpi"]):
+    if not sees_measure(actor, row["kpi"]):
         goal.pop("value", None)
         rule.pop("threshold", None)
     return {"id": row["id"], "name": row["name"], "objective": row["objective"], "kind": row["kind"], "kpi": row["kpi"],

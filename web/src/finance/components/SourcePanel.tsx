@@ -1,7 +1,6 @@
 /* oxlint-disable react/set-state-in-effect -- carried over from Decision-Intelligence (not Fast Refresh or lint-clean by design) */
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
   ChevronLeft,
@@ -13,7 +12,7 @@ import {
   MessageCircleQuestion,
   X,
 } from "lucide-react";
-import { api, apiFile, jsonPost, queryString, saveBlob } from "../lib/api";
+import { api, apiFile, jsonPost, saveBlob } from "../lib/api";
 import { drillSchema, type Drill, type Filters, type PageFilters } from "../lib/contracts";
 import { useCatalog, useFilterLabels } from "../lib/catalog";
 import { addStep, drillFilters, nextDimension, removeStep, stepBack, type DrillStep } from "../lib/drill";
@@ -32,6 +31,7 @@ import { Button } from "./ui/button";
 import { DataTable, ErrorNotice } from "./common";
 import { SignoffChip } from "./SignoffChip";
 import { type SourceTarget } from "./actionsContext";
+import { useAskSheet } from "./figureItems";
 
 const PAGE = 50;
 
@@ -45,7 +45,7 @@ export function SourcePanel({ target, onClose }: { target: SourceTarget | null; 
 }
 
 function SourceBody({ target, onClose }: { target: SourceTarget; onClose: () => void }) {
-  const navigate = useNavigate();
+  const ask = useAskSheet();
   const { status } = useWorkspace();
   const labelFor = useFilterLabels();
   const catalog = useCatalog(!target.drillPath);
@@ -98,10 +98,6 @@ function SourceBody({ target, onClose }: { target: SourceTarget; onClose: () => 
     setTrail(addStep(trail, { dimension: data.breakdown_dimension, value: String(value) }));
     setChosen(undefined);
     setOffset(0);
-  }
-  function filterText() {
-    const parts = Object.entries(filters).map(([k, v]) => (Array.isArray(v) ? v.join(", ") : formatCell(v, k)));
-    return parts.length ? parts.join(" · ") : "All businesses";
   }
   async function download() {
     setDownloading(true);
@@ -369,7 +365,9 @@ function SourceBody({ target, onClose }: { target: SourceTarget; onClose: () => 
           size="sm"
           onClick={() => {
             onClose();
-            navigate("/data/ask" + queryString({ ...pageFilters, question: `Explain ${label} for ${filterText()}` }));
+            const question = `Why did ${label.charAt(0).toLowerCase()}${label.slice(1)} change?`;
+            // The place the panel was narrowed to wins over the page's.
+            ask(question, { ...pageFilters, ...Object.fromEntries(Object.entries(filters).filter((e): e is [string, string] => typeof e[1] === "string")) });
           }}
         >
           <MessageCircleQuestion /> Ask about this

@@ -119,14 +119,15 @@ def involved(actor: Actor, t: Mapping) -> bool:
 
 
 def visible(actor: Actor, t: Mapping, also: tuple[str | None, ...] = ()) -> bool:
-    """Its own people, those named on it (`also`: who reviews it, who can confirm it), and, with Evidence, whoever
-    holds a role at the group or is really open to the figure it is tied to: seeing that figure through a task of their
-    own opens no other task."""
+    """Its own people, those named on it (`also`: who reviews it, who can confirm it), and, with Evidence, whoever is
+    really open to the figure it is tied to (seeing that figure through a task of their own opens no other task) or, of a
+    task tied to none, holds a role at the group. A state says whether a figure reached its target, so a role at the
+    group without the figure's domain does not open it."""
     if involved(actor, t) or actor.id in also:
         return True
     if not actor.has("evidence"):
         return False
-    return actor.scope == "*" or bool(t["link"] and tasks.open_to(actor, t["link"]))
+    return tasks.open_to(actor, t["link"]) if t["link"] else actor.scope == "*"
 
 
 def reviewer_of(t: Mapping) -> str:

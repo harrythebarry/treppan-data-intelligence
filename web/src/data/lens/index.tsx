@@ -1,5 +1,6 @@
 import '../styles/lens.css';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { dataPaths } from '../paths';
 import { AlertsPage } from './AlertsPage';
 import { LensesPage } from './LensesPage';
 import { MondayPage } from './MondayPage';
@@ -22,6 +23,7 @@ export default function LensModule() {
       <Route path="alerts" element={<AlertsPage />} />
       <Route path="watches" element={<WatchesPage />} />
       <Route path=":signalId" element={<SignalsPage />} />
+      <Route path="*" element={<Navigate to={dataPaths.lens} replace />} />
     </Routes>
   );
 }

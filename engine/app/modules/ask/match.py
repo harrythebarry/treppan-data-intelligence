@@ -31,6 +31,7 @@ PRESETS = [
 ]
 MONTHS = "|".join(m.lower() for m in MONTH_NAMES)
 SINCE_LOAD = re.compile(r"\bsince (?:the )?(?:last|previous) (?:load|refresh|update)\b|\b(?:on|from) the (?:last|previous) load\b")
+AT_END = re.compile(r"\b(?:(?:at|by|as at|as of) )?(?:the )?(?:end|close) (?=of )")
 DEFINE = re.compile(r"\b(?:what does (?P<a>.+?) mean|(?:define|definition of|meaning of|what is meant by|explain the term) (?P<b>.+)"
                     r"|how (?:is|are) (?P<c>.+?) (?:calculated|worked out|defined|computed))(?: |$)")
 MOVED = {"rise", "rose", "risen", "rising", "up", "increase", "increased", "fall", "fell", "fallen", "falling", "down",
@@ -196,6 +197,7 @@ def match(question: str, measures, places: list[str], as_of: date, about: Found 
     _, filler, breakdown = vocabulary()
     words = fold(question)
     words, since_load = SINCE_LOAD.subn(" | ", words)
+    words, at_end = AT_END.subn("", words)
     words, periods = take_period(words, as_of)
     words, where = take_places(words, places)
     said = [stem(w) for w in words.split() if w != "|"]
@@ -224,6 +226,8 @@ def match(question: str, measures, places: list[str], as_of: date, about: Found 
         return Missed("unknown", ("many",), (kpi,))          # they asked for a count, and this is an amount
     if since_load and measure["kind"] != "balance":
         return Missed("time", near=(kpi,))                   # a flow is compared with the period before it
+    if at_end and not (periods and measure["kind"] == "balance" and _over(periods[0], as_of)):
+        return Missed("time", near=(kpi,))                   # only a balance stands at an end, and only at one that is past
     slice_ = where[0] if where else "Group" if "group" in asked else about.slice if about else "Group"
     if periods:
         period = fitting(measure, periods[0], as_of)
@@ -234,6 +238,12 @@ def match(question: str, measures, places: list[str], as_of: date, about: Found 
         period = fitting(measure, None if elsewhere else about.period, as_of)
         period = fitting(measure, None, as_of) if isinstance(period, Missed) else period
     return Found(kpi, slice_, period, "why" if why else "change" if moved or since_load else "figure")
+
+
+def _over(period: str, as_of: date) -> bool:
+    """Whether this period has ended by the load date."""
+    end = resolve_period(period, as_of)[1]
+    return end is not None and end < as_of
 
 
 def fitting(measure, period: str | None, as_of: date) -> str | None | Missed:

@@ -20,6 +20,7 @@ from app.db import all_rows, publications
 from app.domain import model_for
 from app.ingestion import CONTRACT, load_folders
 from app.oracle import MEASURES, NOT_COVERED, FinanceOracle
+from app.platform.actor import acting_as, system_actor
 from app.semantic_model import run_request
 
 FULL_ACCESS = {"allowed_businesses": "*", "allowed_projects": "*"}
@@ -128,4 +129,6 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # The figures are read as the system: who may see what is not what this checks.
+    with acting_as(system_actor("system:schedule")):
+        sys.exit(main())

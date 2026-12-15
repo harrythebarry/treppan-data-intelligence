@@ -15,6 +15,8 @@ export interface AskOptions {
  */
 export interface AskRepository {
   ask(question: string, context?: AskContext, options?: AskOptions): Promise<AskAnswer>;
+  /** Whether a language model may answer what code cannot. Without one, a question about one figure still gets its answer. */
+  model(): Promise<boolean>;
   /** Questions to try here. */
   suggestions(context?: AskContext): Promise<string[]>;
   /** Boards, signals, lenses, rooms, cases and KPIs by name: only what this person may open. */

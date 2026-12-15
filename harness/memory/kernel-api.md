@@ -174,7 +174,7 @@ app.report_revisions). For a module table: add `computed_scope text` and
 `app/modules/<name>/router.py` defining `router` (an `APIRouter`, with its own `prefix`) is mounted under
 `/api/data/v1` by `app/modules/__init__.py`; a module never edits `app/main.py` or `app/config.py`. Revisions, in
 order after `014_platform`: `015_figures_access`, `016_boards`, `017_lens`, `018_rooms`, `019_evidence`, `020_ask`,
-`021_admin_sources`, `022_brain`. Fill only your own. Tables in schema `di`, prefixed by module; the app role gets
+`021_admin_sources`, `022_brain`, `023_playbook_words`. Fill only your own. Tables in schema `di`, prefixed by module; the app role gets
 SELECT/INSERT/UPDATE/DELETE on them automatically (default privileges). Tests empty every `di` table between tests.
 
 ## Settings (app/config.py) the kernel reads

@@ -441,7 +441,7 @@ export function chartOptions(chart: Chart, theme: Theme): any {
   return {
     ...base,
     legend: legend(p.series.length > 1),
-    grid: { ...base.grid, top: p.series.length > 1 ? 36 : 12, right: zoom.length ? 24 : 20 },
+    grid: { ...base.grid, top: p.series.length > 1 ? 36 : 12, right: zoom.length ? 40 : horizontal ? 32 : 20 } /* half the last amount stands past the axis */,
     tooltip: {
       ...base.tooltip,
       ...(lineLike ? { axisPointer: { type: "line", lineStyle: { color: theme.axis } } } : {}),

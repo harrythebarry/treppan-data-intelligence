@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { dataPaths } from '../paths';
 import { OpenRoomHost } from './OpenRoomHost';
 import { RoomPage } from './RoomPage';
 import { RoomsListPage } from './RoomsListPage';
@@ -14,6 +15,7 @@ export default function RoomsModule() {
       <Routes>
         <Route index element={<RoomsListPage />} />
         <Route path=":id" element={<RoomPage />} />
+        <Route path="*" element={<Navigate to={dataPaths.rooms} replace />} />
       </Routes>
       <OpenRoomHost />
     </>

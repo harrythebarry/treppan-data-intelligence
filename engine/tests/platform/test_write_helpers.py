@@ -162,7 +162,9 @@ def test_if_match_is_required_and_a_stale_version_answers_the_current_object(ite
     assert body["current"]["title"] == "B" and body["current"]["version"] == 2
     entry = audit_rows(created["id"])[0]
     assert entry["action"] == f"{TYPE}.updated" and entry["actor"] == "cfo"
-    assert entry["before"]["title"] == "A" and entry["after"]["title"] == "B"
+    # Whoever reads the audit may open no figure, so it names what changed and never holds the row.
+    assert entry["before"] == {"name": "A", "version": 1}
+    assert entry["after"] == {"name": "B", "version": 2, "changed": ["title"]}
     assert entry["scope"] == "*" and entry["scope_hash"]
 
 
@@ -230,7 +232,8 @@ def test_a_private_row_is_there_only_for_who_deleted_it_and_the_audit_keeps_noth
     said = [e for e in audit_rows(private) if e["id"] > before]
     assert sorted(e["action"].split(".")[1] for e in said) == ["deleted", "restored", "updated", "updated"]
     assert all(e["before"] is None and e["after"] is None and e["reason"] is None for e in said)
-    assert any("55.0" in str(e["before"]) for e in audit_rows(shared))     # what the audit keeps of other rows
+    assert any((e["before"] or {}).get("name") == "Open" for e in audit_rows(shared))      # a name, without its figure
+    assert not any("55.0" in str((e["before"], e["after"])) for e in audit_rows(shared) if e["id"] > before)
 
 
 def test_a_record_is_never_deleted_nor_purged(items):

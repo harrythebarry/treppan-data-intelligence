@@ -112,3 +112,19 @@ def test_service_and_person_tokens_are_not_interchangeable():
     unbound = person_token("brain", "GET", "/x", audience="data-engine-internal", mth=None,
                            pth=None, jti=None)
     assert verify_internal_token(unbound, "GET", "/internal/v1/health", PEM)
+
+
+def _pem_of(key) -> str:
+    return key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+
+
+@pytest.mark.parametrize("joined", [lambda a, b: a + b, lambda a, b: b.strip() + "\n\n" + a.strip()])
+def test_during_a_rotation_both_public_keys_are_accepted_and_no_other(joined):
+    """The key is changed without signing anybody out: the engine holds the old and the new one for a while."""
+    new = _pem_of(Ed25519PrivateKey.generate())
+    both, now = joined(PEM, new), int(time.time())
+    assert verify_person_token(person_token("p-1", "GET", PATH, pos=GROUP), "GET", PATH, both)["sub"] == "p-1"
+    with pytest.raises(Unauthenticated):           # the old key is gone: what it signed is refused
+        verify_person_token(person_token("p-1", "GET", PATH, pos=GROUP), "GET", PATH, new)
+    with pytest.raises(Unauthenticated):           # a second key relaxes nothing else
+        verify_person_token(person_token("p-1", "GET", PATH, iat=now - 120, exp=now - 60), "GET", PATH, both)

@@ -80,7 +80,7 @@ function Loads() {
                     <td>{formatDate(l.as_of)}</td>
                     <td className="numeric" title={detail}>
                       {formatNumber(l.rows.gl_entries ?? null)}
-                      <small>{Object.keys(l.rows).length} extract files</small>
+                      {detail && <small>{Object.keys(l.rows).length} extract files</small>}
                     </td>
                     <td>
                       {l.controls_total ? (
@@ -246,12 +246,12 @@ export function DataPage() {
       </PageHeading>
       <div className="model-line panel" role="status">
         {configured ? <CheckCircle2 size={16} className="tone-good" /> : <PlugZap size={16} className="tone-warn" />}
-        <b>Model endpoint:</b>
-        <code>{ready?.model_endpoint ?? "unknown"}</code>
+        <b>{configured ? "Model endpoint:" : "No model is configured"}</b>
+        {configured && <code>{ready?.model_endpoint ?? "unknown"}</code>}
         <span className="small-muted">
           {configured
             ? "Ask, dashboards from a prompt, the brief and explanations are available."
-            : "No model is configured. Finance views, sources, pins, tasks and rooms work without one; Ask, dashboards from a prompt, the written brief and explanations need one."}
+            : "The finance views, sources, tasks and rooms work without one, and Ask answers questions about one figure. Lists and comparisons in Ask, the written brief and explanations need one."}
         </span>
         {status?.sample && <span className="chip">Sample ledger · {String(status.source ?? "generated")}</span>}
       </div>

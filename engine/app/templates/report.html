@@ -51,6 +51,6 @@ footer{font-size:9px;color:#66727f;border-top:1px solid #dde2e8;padding-top:10px
 {% if notes %}<section class="panel"><h2>Left out</h2><ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></section>{% endif %}
 {% if report.narrative and (report.narrative.caveats or report.narrative.suggested_questions) %}<section class="panel"><h2>Caveats and next questions</h2>
 <ul>{% for p in report.narrative.caveats %}<li>{{ p }}</li>{% endfor %}{% for p in report.narrative.suggested_questions %}<li>{{ p }}</li>{% endfor %}</ul></section>{% endif %}
-<footer>Treppan Finance on Syncra OS.{% if as_of %} Balances as of {{ as_of }}; flows over the period shown.{% endif %}{% if provenance.load_label %} Load {{ provenance.load_label }}.{% endif %}
+<footer>Treppan Finance on Syncra OS.{% if as_of %} Balances as of {{ as_of }}; flows over the period shown.{% endif %}{% if provenance.load_label %} Load {{ provenance.load_label }}.{% endif %}{% if provenance.exported_by %} Exported by {{ provenance.exported_by }}.{% endif %}
 Amounts in AED unless a column says otherwise.{% if provenance.sample %} Sample data: every figure is generated for this prototype.{% endif %}</footer>
 </body></html>

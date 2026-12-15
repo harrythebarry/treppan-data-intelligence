@@ -54,12 +54,14 @@ def of_link(link: Mapping, pub) -> tuple[Check, list[dict]]:
     value, said = on_the_loads(link, pub)
     model = model_for(pub["semantic_version"])
     label, unit = model.measures[link["kpi"]]["label"], model.measure_unit(link["kpi"])
-    verdict, day = of_figure(said), f"{pub['as_of']:%-d %b %Y}"
+    done = link["brain_status"] == "done" and str(link["raised_publication_id"]) != str(pub["id"])
+    verdict, day = of_figure(said, done), f"{pub['as_of']:%-d %b %Y}"
     if verdict == CANNOT_CHECK:
         why = "is under review on this load" if value is not None else "has no value in the records"
         return Check("figure", verdict, f"{label}, {link['slice']}: the figure {why}, so nothing is concluded."), []
     stated = f"{label}, {link['slice']}: {show(value, unit)}, target {TARGET[link['op']]} {show(float(link['target']), unit)}"
-    more = {SUPPORTED: " Two loads agree.", NOT_YET: " This load reaches it; a second has to agree.", CONTRADICTED: ""}
+    agreed = " Two loads agree." if said[:2] == ["met", "met"] else " The task is done and this load reaches it."
+    more = {SUPPORTED: agreed, NOT_YET: " This load reaches it; another has to agree.", CONTRADICTED: ""}
     return (Check("figure", verdict, f"{stated}, on the load of {day}.{more[verdict]}", figure=True),
             [{"kind": "figure", "title": stated, "where": f"Load of {day}", "figure": True,
               "side": "against" if verdict == CONTRADICTED else "for"}])

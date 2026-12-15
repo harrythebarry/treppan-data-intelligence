@@ -21,16 +21,23 @@ SETTLED = {"accept": "verified", "override": "done_override", "reopen": "in_prog
 
 
 def state_of(t: Mapping, case: Mapping | None) -> str:
-    """The app's task state. Done in Brain is not closed here until somebody has decided its case."""
+    """The app's task state. Done in Brain is not closed here until its figure follows or somebody has decided its
+    case; what the reviewer decided stands over the figure."""
     if t["status"] == "cancelled":
         return "not_verified"
     if t["status"] != "done":
         return t["status"]
+    return by_case(case) or ("verified" if t["link"] and t["link"]["brain_state"] == "verified" else "awaiting_evidence")
+
+
+def by_case(case: Mapping | None) -> str | None:
+    """What a finished task's case says of it; None when it leaves that to the figure."""
     if case and case["decision"]:
-        return SETTLED.get(case["decision"]["what"], "awaiting_evidence")
+        what = case["decision"]["what"]
+        return None if what == "wait" else SETTLED.get(what, "awaiting_evidence")
     if case and case["verdict"] == CANNOT_CHECK and any(c["about"] == "description" for c in case["checks"]):
         return "not_verified"
-    return "awaiting_evidence"
+    return None
 
 
 def last_cases(ids: Iterable[str]) -> dict[str, dict]:
@@ -38,6 +45,11 @@ def last_cases(ids: Iterable[str]) -> dict[str, dict]:
     return {r["task_id"]: r for r in all_rows(f"""{cases.JOINED.replace('SELECT c.*', 'SELECT DISTINCT ON (c.task_id) c.*', 1)}
         WHERE c.task_id = ANY(:ids) AND c.kind='task_done' AND c.deleted_at IS NULL
         ORDER BY c.task_id, (c.decision IS NULL) DESC, c.created_at DESC""", {"ids": list(ids)})}
+
+
+def settled(ids: Iterable[str]) -> dict[str, str]:
+    """{task: its state} for finished tasks whose case says it, so that every page says the same of them."""
+    return {task: said for task, case in last_cases(ids).items() if (said := by_case(case))}
 
 
 def fetch(actor: Actor, ref: str) -> dict:
@@ -64,7 +76,7 @@ def gate(actor: Actor, t: Mapping, d: Mapping | None, case: Mapping | None, open
     if t["link"]:
         label = figures._model(figures.active_load()).measures[t["link"]["kpi"]]["label"]
         check = next((c for c in held if c["figure"]), None)
-        parts.append({"key": "figure", "label": f"{label} reaches its target, on two loads",
+        parts.append({"key": "figure", "label": f"{label} reaches its target",
                       "state": PART.get(check["verdict"], "waiting") if check else "waiting",
                       "why": "Checked when the task is marked done." if check is None else
                       check["text"] if opens else cases.CLOSED_CHECK})
@@ -95,6 +107,8 @@ def figure_of(t: Mapping, opens: bool) -> dict | None:
         now, said = checking.on_the_loads(link, pub)
         out |= {"label": measure["label"], "unit": figures.unit_of(measure), "target": float(link["target"]),
                 "load": figures.present_load(pub), "twoLoadsAgree": said[:2] == ["met", "met"]}
+        if period := reading.when(link["request"]):
+            out["period"] = period
         if link["raised_value"] is not None:
             out["atRaise"] = float(link["raised_value"])
         if now is not None:
@@ -178,12 +192,12 @@ def page(actor: Actor, ref: str) -> dict:
 
 
 def listed(actor: Actor) -> list[dict]:
-    """The tasks this person may open here: their own, and with a role at the group every one that is followed."""
+    """The tasks this person may open here: their own, and with a role at the group every one that `visible` opens."""
     found = {r["task_id"]: board.from_link(r) for r in all_rows(tasks.LINKS + " ORDER BY created_at DESC")}
     for r in all_rows("SELECT * FROM di.evidence_tasks WHERE NOT linked AND status<>'cancelled' ORDER BY since DESC NULLS LAST"):
         found.setdefault(r["task_id"], board.from_row(r))
     whole = actor.scope == "*" and actor.has("evidence")
-    mine = [t for t in found.values() if whole or board.involved(actor, t)][:MOST]
+    mine = [t for t in found.values() if board.involved(actor, t) or (whole and board.visible(actor, t))][:MOST]
     last = last_cases(t["id"] for t in mine)
     return [present(actor, t, last.get(t["id"]), full=False) for t in mine]
 
@@ -192,11 +206,13 @@ def tracked(actor: Actor) -> list[dict]:
     """The tasks tied to a figure that this person may open, as the tasks module cuts them, with where each case stands."""
     rows = tasks.tracked_tasks(actor)
     last = last_cases(r["id"] for r in rows)
-    rows = [r for r in rows if board.visible(actor, {**r, "link": r},
-                                             (last[r["id"]]["reviewer"],) if r["id"] in last else ())]
+    raw = {r["task_id"]: board.from_link(r) for r in all_rows(tasks.LINKS + " AND task_id = ANY(:ids)",
+                                                              {"ids": [r["id"] for r in rows]})}
+    rows = [r for r in rows if r["id"] in raw and board.visible(
+        actor, raw[r["id"]], (last[r["id"]]["reviewer"],) if r["id"] in last else ())]
     for r in rows:
-        t = board.from_link(tasks.link_of(r["id"])) if r["id"] in last else None
-        if t:
+        if r["id"] in last:
+            t = raw[r["id"]]
             r["state"] = state_of(t, last[r["id"]])
             if cases_open(actor, t, last[r["id"]]):
                 r["caseId"] = last[r["id"]]["id"]

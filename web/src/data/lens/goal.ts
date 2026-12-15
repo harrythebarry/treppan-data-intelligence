@@ -80,10 +80,13 @@ export type Verdict = 'holds' | 'breached' | 'found' | 'not_running';
 export const VERDICT: Record<Verdict, { label: string; tone: Tone }> = {
   holds: { label: 'Holds', tone: 'green' },
   breached: { label: 'Breached', tone: 'red' },
-  /** An opportunity lens that found something: nothing is wrong. */
+  /** A lens that looks for something, not against a line, and found it: a place to act, or a change in a source. */
   found: { label: 'Found something', tone: 'blue' },
   not_running: { label: 'Not running', tone: 'gray' },
 };
+
+/** Whether what a lens finds is something to look at, not a breached line: a place to act, or a change in a source. */
+const looksFor = (kind: LensKind | undefined, goal: LensGoal): boolean => kind === 'opportunity' || (kind === 'quality' && goal.op === 'none');
 
 /**
  * Whether a lens holds on the active load: not running unless active; the engine's verdict once it has checked the lens
@@ -92,7 +95,7 @@ export const VERDICT: Record<Verdict, { label: string; tone: Tone }> = {
  */
 export function lensVerdict(lens: Pick<Lens, 'status' | 'holds' | 'goal' | 'deletedAt' | 'checked'> & { kind?: LensKind }, figure?: Pick<Figure, 'trend'>): Verdict {
   if (lens.deletedAt || lens.status !== 'active') return 'not_running';
-  if (lens.checked) return lens.holds ? 'holds' : lens.kind === 'opportunity' ? 'found' : 'breached';
+  if (lens.checked) return lens.holds ? 'holds' : looksFor(lens.kind, lens.goal) ? 'found' : 'breached';
   const holds = figure && lens.goal.op !== 'none' && figure.trend.length ? goalHolds(lens.goal, figure.trend) : lens.holds;
   return holds ? 'holds' : 'breached';
 }

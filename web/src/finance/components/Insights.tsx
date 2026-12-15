@@ -1,8 +1,6 @@
 /* oxlint-disable react-hooks/exhaustive-deps -- carried over from Decision-Intelligence (not Fast Refresh or lint-clean by design) */
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Database, MessageCircleQuestion, Sparkles } from "lucide-react";
-import { queryString } from "../lib/api";
 import { useJobs } from "../lib/jobs";
 import { useWorkspace } from "../lib/workspace";
 import { Sheet } from "./ui/sheet";
@@ -11,6 +9,7 @@ import { ErrorNotice, JobProgress, ModelNotice, NarrativeView, ScopeChips, scope
 import { useFilterLabels } from "../lib/catalog";
 import { useOptionalActions, type ExplainTarget } from "./actionsContext";
 import { Evidence } from "./Evidence";
+import { useAskSheet } from "./figureItems";
 import { FigureChart } from "./DashboardView";
 import { z } from "zod";
 import { chartSchema } from "../lib/contracts";
@@ -32,7 +31,6 @@ function ExplainBody({ target, onClose }: { target: ExplainTarget; onClose: () =
   const { submit, jobs } = useJobs();
   const { modelReady, readyKnown, publication } = useWorkspace();
   const actions = useOptionalActions();
-  const navigate = useNavigate();
   const labelFor = useFilterLabels();
   const [error, setError] = useState<unknown>();
   const asked = useRef(false);
@@ -65,9 +63,10 @@ function ExplainBody({ target, onClose }: { target: ExplainTarget; onClose: () =
   }, [readyKnown, modelReady]);
   const evidence = result ? evidenceSchema.safeParse(result.evidence) : null;
   const supporting = evidence?.success ? (evidence.data.related_chart ?? evidence.data.chart) : undefined;
+  const openAsk = useAskSheet();
   function ask(question: string) {
     onClose();
-    navigate("/data/ask" + queryString({ ...target.filters, question }));
+    openAsk(question, target.filters);
   }
   return (
     <div className="explain">
@@ -123,7 +122,7 @@ function ExplainBody({ target, onClose }: { target: ExplainTarget; onClose: () =
             <Database /> Open source
           </Button>
         )}
-        <Button variant="outline" size="sm" onClick={() => ask(`Explain ${target.title}`)}>
+        <Button variant="outline" size="sm" onClick={() => ask(`Why did ${target.title.charAt(0).toLowerCase()}${target.title.slice(1)} change?`)}>
           <MessageCircleQuestion /> Ask about this
         </Button>
       </footer>

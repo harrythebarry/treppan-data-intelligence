@@ -29,7 +29,6 @@ from app.semantic_model import (
     resolve_period,
     shift_months,
 )
-from app.tasks_service import freeze_request
 from tests.conftest import as_persona
 
 P = "/api/v1"
@@ -516,15 +515,6 @@ def test_the_bridge_shows_movements_only_under_a_filter_balances_do_not_carry(lo
                                  compare=False)
     roles = [r["bridge_role"] for r in charts(by_type)["cash_bridge"]["data"]["rows"]]
     assert roles[0] == "opening" and roles[-1] == "closing"
-
-
-def test_a_task_keeps_the_page_s_dimension_filters(loads):
-    frozen = freeze_request(loads[-1], "AR_OVERDUE", {}, {
-        "business": "Development", "where.customer_segment": "Unit buyer", "compare": "x",
-        "period": "2026-Q3"}, None)
-    assert frozen["page_filters"] == {"business": "Development",
-                                      "where.customer_segment": "Unit buyer"}
-    assert (frozen["date_from"], frozen["date_to"]) == ("2026-07-01", "2026-09-30")
 
 
 # ---------------------------------------------------------------- filter values

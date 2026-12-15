@@ -85,7 +85,7 @@ export function RoomHeader() {
 
   const items: MenuItem[] = [
     { id: 'settings', label: 'Room settings…', hint: byOwner ?? (open ? 'Title, description, where it is filed' : reopenWhy ? 'Kept as the record: it cannot change' : 'Reopen the room to change it'), disabled: !!byOwner || !open, onSelect: () => setSheet('settings') },
-    { id: 'handover', label: 'Hand over…', hint: byOwner ?? 'Make another member the owner', disabled: !!byOwner, onSelect: () => setSheet('handover') },
+    { id: 'handover', label: 'Hand over…', hint: room.ownerAway ? `${ownerName} can no longer open this room: choose who owns it now` : (byOwner ?? 'Make another member the owner'), disabled: !!byOwner && !room.ownerAway, onSelect: () => setSheet('handover') },
     open
       ? { id: 'close', label: 'Close with an outcome…', hint: byOwner ?? 'Decision recorded, tasks raised, or no action', disabled: !!byOwner, onSelect: () => setSheet('close') }
       : { id: 'reopen', label: 'Reopen', hint: reopenWhy ?? `Until ${until ? shortDate(until) : ''}, 30 days after closing`, disabled: !!reopenWhy, onSelect: () => void reopen() },
@@ -105,7 +105,7 @@ export function RoomHeader() {
             Close with an outcome
           </Button>
         ) : null}
-        {room.state === 'closed' ? <Tag tone="green">Closed · filed</Tag> : room.state === 'archived' ? <Tag tone="gray">Archived · kept as the record</Tag> : null}
+        {room.state === 'closed' ? <Tag tone="green">{room.filedUnder ? 'Closed · filed' : 'Closed'}</Tag> : room.state === 'archived' ? <Tag tone="gray">Archived · kept as the record</Tag> : null}
         <Menu
           label="Room options"
           width={300}
@@ -122,7 +122,7 @@ export function RoomHeader() {
       <div className="di-chips">
         <Tag tone={room.subject.kind === 'signal' ? 'red' : 'gray'}>{subjectLabel(room.subject)}</Tag>
         <Tag tone="gray">{`Data scope: ${scope}`}</Tag>
-        {room.filedUnder ? <Tag tone="gold">{`Filed under ${room.filedUnder.ref}`}</Tag> : <Tag tone="gray">Not filed yet</Tag>}
+        {room.filedUnder ? <Tag tone="gold">{`Filed under ${room.filedUnder.ref}`}</Tag> : <Tag tone="gray">{open ? 'Not filed yet' : 'Not filed'}</Tag>}
         <Tag tone="gray">{`Owner ${ownerName}`}</Tag>
         {room.outcome ? <Tag tone="green">{`Outcome: ${OUTCOME_LABEL[room.outcome]}`}</Tag> : null}
       </div>

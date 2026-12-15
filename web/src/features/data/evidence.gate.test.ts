@@ -5,7 +5,7 @@ import type { TaskKpi } from './evidence.repository';
 const kpi = (over: Partial<TaskKpi> = {}): TaskKpi => ({ kpi: 'COLLECTIONS', slice: 'Tréppan Tower', direction: 'up', visible: true, label: 'Collections vs plan', unit: 'pct', target: 90, now: 82, ...over });
 
 describe('the evidence gate rules', () => {
-  it('meets the figure part only when the latest two loads both reach the target', () => {
+  it('meets the figure part of a task still worked on only when the latest two loads both reach the target', () => {
     const met = gateStatus({ gate: { figure: true, evidence: false }, kpi: kpi(), facts: { latest: 91, previous: 90.5, target: 90 }, evidenceFound: false });
     expect(met.parts[0]).toMatchObject({ key: 'figure', state: 'met', label: 'Collections vs plan reaches its target' });
     expect(met.parts[0].why).toBe('91.0% on two loads that agree · target ≥ 90.0%');
@@ -13,8 +13,16 @@ describe('the evidence gate rules', () => {
     const one = gateStatus({ gate: { figure: true, evidence: false }, kpi: kpi(), facts: { latest: 91, previous: 84, target: 90 }, evidenceFound: false });
     expect(one.parts[0].state).toBe('waiting');
     expect(one.met).toBe(false);
+    expect(one.parts[0].why).toBe('91.0% on the latest load · mark the task done, or another load has to agree · target ≥ 90.0%');
     const short = gateStatus({ gate: { figure: true, evidence: false }, kpi: kpi(), facts: { latest: 82, previous: 84, target: 90 }, evidenceFound: false });
     expect(short.parts[0]).toMatchObject({ state: 'not_met', why: '82.0% now · target ≥ 90.0%' });
+  });
+
+  it('meets the figure part of a task marked done when one load after it was raised reaches the target', () => {
+    const done = { gate: { figure: true, evidence: false }, kpi: kpi(), evidenceFound: false, done: true };
+    const met = gateStatus({ ...done, facts: { latest: 91, previous: 84, target: 90 } });
+    expect(met.parts[0]).toMatchObject({ state: 'met', why: '91.0% on the latest load · target ≥ 90.0%' });
+    expect(gateStatus({ ...done, facts: { latest: 82, previous: 91, target: 90 } }).parts[0].state).toBe('not_met');
   });
 
   it('reads a downward target the other way', () => {

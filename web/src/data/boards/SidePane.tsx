@@ -53,7 +53,7 @@ export function SidePane({
       <div className="di-sidebody" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'shape' ? (
           <>
-            <Button size="sm" onClick={() => sheets.open({ type: 'ask', question: `What changed on ${b.title.toLowerCase()} since the last load?`, context: { board: b.id } })}>
+            <Button size="sm" onClick={() => sheets.open({ type: 'ask', question: `What changed on ${b.title.toLowerCase()} since the last load?`, context: { board: b.id, filters: slicers } })}>
               Ask about this board
             </Button>
             <ShapePanel key={page.id} board={b} page={page} editable={editable} blocked={blocked} write={write} />

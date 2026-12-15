@@ -351,26 +351,6 @@ def test_surfaced_findings_get_a_grounded_narrative(client, loads, tuned):
     assert surfaced and all(r["narrative"] and r["narrative"]["paragraphs"] for r in surfaced)
 
 
-# -- tasks
-
-def test_a_finding_becomes_a_task_on_its_figure(client, loads, tuned):
-    activate(client, loads[0])
-    row = finding(TRT_OCTOBER)
-    created = client.post(f"{P}/findings/{row['id']}/task", json={"owner_id": "cfo"})
-    assert created.status_code == 201, created.json()
-    task = one("SELECT * FROM app.tasks WHERE id=:t", {"t": created.json()["task_id"]})
-    assert task["measure_id"] == "COLLECTIONS_VS_PLAN" and str(task["finding_id"]) == \
-        str(row["id"])
-    assert task["target_op"] == "gte" and float(task["target_value"]) == 90
-    assert task["request"]["date_from"] == "2026-10-01"
-    assert task["request"]["filters"]["project"] == "Treppan Tower"
-    assert events(TRT_OCTOBER)[-1] == "task_created"
-    runway = one("SELECT id FROM app.findings WHERE lens_id='liquidity_runway' LIMIT 1")
-    if runway:
-        assert client.post(f"{P}/findings/{runway['id']}/task",
-                           json={"owner_id": "cfo"}).status_code == 422
-
-
 # -- the brief
 
 def test_the_brief_lists_the_surfaced_findings(client, loads, tuned):

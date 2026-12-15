@@ -51,14 +51,14 @@ def person(persona_id=None):
         return {"id": persona_id, "name": "Unknown person", "title": "", "department": "",
                 "businesses": [], "projects": []}
     actor = current_actor()
-    row = personas().get(actor.id) if actor.kind == "person" else None
+    row = personas().get(actor.asked_by) if actor.kind == "person" else None
     if actor.scope == "*":
         businesses = projects = None
     else:
         businesses = [g.business for g in actor.scope]
         restricted = [g for g in actor.scope if g.projects is not None]
         projects = sorted({p for g in restricted for p in g.projects}) if restricted else None
-    return {"id": actor.id, "name": actor.name, "title": actor.title,
+    return {"id": actor.asked_by, "name": actor.name, "title": actor.title,
             "department": (row or {}).get("department", ""), "businesses": businesses,
             "projects": projects}
 

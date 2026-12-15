@@ -29,10 +29,11 @@ import { DRAWABLE, FinanceChart, type Anchor, type PointHandler } from "./Financ
 import { PointMenu, type Point } from "./PointMenu";
 import { periodSummary } from "./Filters";
 import { useActions } from "./actionsContext";
+import { useFigureItems } from "./figureItems";
 
 export type MenuAction = { icon: typeof Database; label: string; onSelect: () => void; hidden?: boolean };
 
-/** A figure's actions: Source and Explain, behind one menu button. (Pin, task and room are the modules' own.) */
+/** A figure's actions behind one menu button: Source and Explain, then what the four modules offer (figureItems.ts). */
 export function FigureMenu({ label, items }: { label: string; items: MenuAction[] }) {
   const shown = items.filter((i) => !i.hidden);
   if (!shown.length) return null;
@@ -122,6 +123,7 @@ function OpenTile({ tile, pageFilters, options = {} }: { tile: Tile; pageFilters
   const figure = tileFigure(tile.value, tile.format, tile.unit);
   const element = tileElement(tile);
   const label = options.title ?? tile.label;
+  const more = useFigureItems(label, element.measure, element.filters, pageFilters);
   const compare = tile.compare;
   const change = compare ? compareText(compare, tile.format, tile.unit) : null;
   const tone = compare ? (compare.favourable === true ? "good" : compare.favourable === false ? "bad" : "neutral") : "neutral";
@@ -167,6 +169,7 @@ function OpenTile({ tile, pageFilters, options = {} }: { tile: Tile; pageFilters
                       value: tileText(tile.value, tile.format, tile.unit),
                     }),
                 },
+                ...more,
               ]}
             />
           )}
@@ -330,6 +333,7 @@ function OpenChart({
   const measure = measureOf(chart);
   const signoff = worstSignoff(chart.measures.map((m) => m.signoff));
   const canDrill = !!chart.request && !!measure;
+  const more = useFigureItems(options.title ?? chart.title, measure, chart.request?.filters, pageFilters);
   const title = options.title ?? chart.title;
   const when = chartWhen(chart);
   const sourceFor = (category: unknown, series: string | null) => {
@@ -481,6 +485,7 @@ function OpenChart({
                     actions.source({ measure: measure!, label: chart.title, filters: chart.request?.filters ?? {}, period: chart.request?.period ?? null, pageFilters }),
                 },
                 { icon: Sparkles, label: "Explain", hidden: !spec, onSelect: () => actions.explain({ kind: "chart", title: chart.title, element, filters: pageFilters }) },
+                ...more,
               ]}
             />
           )}

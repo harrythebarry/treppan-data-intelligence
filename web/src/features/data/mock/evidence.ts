@@ -213,7 +213,7 @@ export function createMockEvidenceRepository(store: MockStore): EvidenceReposito
       twoLoadsAgree: f.latest !== undefined && f.previous !== undefined && t.target !== undefined && (direction === 'down' ? f.latest <= t.target && f.previous <= t.target : f.latest >= t.target && f.previous >= t.target),
     };
   };
-  const statusOf = (r: TaskRec): GateStatus | undefined => {
+  const statusOf = (r: TaskRec, done = r.state === 'awaiting_evidence' || isClosed(r.state)): GateStatus | undefined => {
     if (!r.gate) return undefined;
     const t = trackedOf(r.id);
     const d = description(r.id);
@@ -223,6 +223,7 @@ export function createMockEvidenceRepository(store: MockStore): EvidenceReposito
       kpi: kpiView(r),
       ...(t && f && t.target !== undefined ? { facts: { latest: f.latest, previous: f.previous, target: t.target } } : {}),
       ...(d ? { description: { where: whereText(d.where) } } : {}),
+      done: done && r.createdAt < S.LOAD.at,
       evidenceFound: r.evidenceFound,
       ...(r.accepted ? { accepted: r.accepted, acceptedWhen: new Date(r.accepted.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) } : {}),
       reviewerName: r.gate.reviewer ? name(r.gate.reviewer) : undefined,
@@ -763,7 +764,7 @@ export function createMockEvidenceRepository(store: MockStore): EvidenceReposito
         if (!mayEdit(r)) throw new DataError('forbidden', 'Only the task’s owner or raiser can mark it done.');
         if (isClosed(r.state)) throw new DataError('invalid', 'The task is already closed.');
         const d = description(ref);
-        const status = statusOf(r);
+        const status = statusOf(r, true);
         const { outcome, state } = markDoneOutcome({ hasGate: !!r.gate, gateAsksEvidence: !!r.gate?.evidence, hasDescription: !!d, gateMet: !!status?.met });
         setState(r, state);
         let kase: Case | undefined;

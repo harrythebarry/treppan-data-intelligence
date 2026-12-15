@@ -6,7 +6,7 @@ import pytest
 
 from app.db import all_rows, engine
 from app.platform.outbox import has_figure
-from tests.rooms.conftest import COLLECTIONS, FIGURE, TOWER, outbox
+from tests.rooms.conftest import COLLECTIONS, FIGURE, TOWER, outbox, without_access
 
 DUE = (date.today() + timedelta(days=30)).isoformat()
 TASK = {"title": "Call the late buyers", "owner": "layla", "due": DUE, "target": 90}
@@ -173,6 +173,43 @@ def test_members_are_invited_removed_put_back_and_the_room_changes_hands(rooms):
     assert given["owner"] == "rania"
     rooms.refused("hana", "POST", here + ":close", "not_owner", json={"outcome": "none"}, version=given["version"])
     assert rooms.ask("omar", "DELETE", here + "/members/omar", expect=200)      # anybody but the owner may leave
+
+
+def test_a_member_hands_on_a_room_only_once_its_owner_can_no_longer_open_it(rooms):
+    room = rooms.open("hana")
+    here = f"/rooms/{room['id']}"
+    rooms.post("hana", here + "/members", {"person": "omar"})
+    version = rooms.get("rania", here)["version"]
+    assert "ownerAway" not in rooms.get("omar", here)
+    rooms.refused("omar", "POST", here + ":handover", "not_owner", json={"to": "rania"}, version=version)
+    without_access(rooms, "hana")
+    assert rooms.get("omar", here)["ownerAway"] is True
+    rooms.refused("yousef", "POST", here + ":handover", "forbidden", json={"to": "rania"}, version=version)
+    rooms.refused("omar", "POST", here + ":handover", "invalid", json={"to": "hana"}, version=version)
+    handed = rooms.post("omar", here + ":handover", {"to": "rania"}, version=version)
+    assert handed["owner"] == "rania" and "ownerAway" not in handed
+    rooms.refused("omar", "POST", here + ":handover", "not_owner", json={"to": "omar"}, version=version + 1)
+
+
+def test_a_room_whose_owner_left_brain_can_be_handed_on_and_none_can_while_brain_is_away(rooms, monkeypatch):
+    from app.modules.rooms import gate
+    from app.platform.errors import DataError
+
+    room = rooms.open("hana")
+    here = f"/rooms/{room['id']}"
+    rooms.post("hana", here + "/members", {"person": "omar"})
+    version, real = rooms.get("rania", here)["version"], gate.person
+
+    def away(who):
+        raise DataError("data_unavailable", "Brain did not answer.")
+
+    monkeypatch.setattr(gate, "person", away)
+    assert "ownerAway" not in rooms.get("omar", here)
+    rooms.refused("omar", "POST", here + ":handover", "data_unavailable", json={"to": "rania"}, version=version)
+    monkeypatch.setattr(gate, "person", real)
+    del rooms.brain.people_by_id["hana"]
+    assert rooms.get("omar", here)["ownerAway"] is True
+    assert rooms.post("omar", here + ":handover", {"to": "rania"}, version=version)["owner"] == "rania"
 
 
 def test_a_repeated_request_changes_nothing_twice(rooms):

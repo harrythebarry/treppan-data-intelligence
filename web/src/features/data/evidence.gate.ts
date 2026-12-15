@@ -4,7 +4,8 @@
  * backend the server computes the same and the page only draws it.
  *
  * Rules (design 10.3, the prototype's gate):
- * - Figure: met only when the latest two loads both reach the target ("two loads agree"); one load is "waiting".
+ * - Figure, on a task marked done: met when a load after the task was raised reaches the target.
+ * - Figure, on a task still worked on: met when the latest two loads both reach it ("two loads agree"); one is "waiting".
  * - Evidence found: needs a description of what to look for; met when it is found where it says to look.
  * - Reviewer accepts: waiting until the named person accepts.
  * - The gate is met when every part chosen is met. Marking done with no gate closes the task unchecked; with no
@@ -46,6 +47,8 @@ export interface GateFacts {
   kpi?: TaskKpi;
   /** The server's facts on the figure: the latest and previous load's value and the target (never sent to a reader outside access). */
   facts?: { latest?: number; previous?: number; target: number };
+  /** The task is marked done and a load has come in since it was raised: that one load is enough. */
+  done?: boolean;
   /** Whether the task has a description of what to look for, and where (its sources, in words). */
   description?: { where: string };
   evidenceFound: boolean;
@@ -67,7 +70,7 @@ export function gateStatus(f: GateFacts): GateStatus {
     } else {
       const nowOk = facts.latest !== undefined && reaches(facts.latest, facts.target, k.direction);
       const prevOk = facts.previous !== undefined && reaches(facts.previous, facts.target, k.direction);
-      const state = nowOk && prevOk ? 'met' : nowOk ? 'waiting' : 'not_met';
+      const state = nowOk && (prevOk || f.done) ? 'met' : nowOk ? 'waiting' : 'not_met';
       if (!k.visible) {
         parts.push({ key: 'figure', label: 'The tagged KPI reaches its target', state, why: 'Outside your data access' });
       } else {
@@ -75,7 +78,7 @@ export function gateStatus(f: GateFacts): GateStatus {
         const rel = `target ${relation(k.direction)} ${figureText(facts.target, unit)}`;
         const now = facts.latest !== undefined ? figureText(facts.latest, unit) : '–';
         const label = `${k.label ?? 'The tagged KPI'} reaches its target`;
-        const why = state === 'met' ? `${now} on two loads that agree · ${rel}` : state === 'waiting' ? `${now} on the latest load · waiting for a second load to agree · ${rel}` : `${now} now · ${rel}`;
+        const why = state === 'met' ? `${now} on ${prevOk ? 'two loads that agree' : 'the latest load'} · ${rel}` : state === 'waiting' ? `${now} on the latest load · mark the task done, or another load has to agree · ${rel}` : `${now} now · ${rel}`;
         parts.push({ key: 'figure', label, state, why });
       }
     }
@@ -94,11 +97,6 @@ export function gateStatus(f: GateFacts): GateStatus {
   }
   const missing = parts.filter((p) => p.state !== 'met');
   return { parts, met: parts.length > 0 && missing.length === 0, missing };
-}
-
-/** The figure part as the server judges it: from the facts, whatever the reader may see (used for the verdict). */
-export function figureMet(latest: number | undefined, previous: number | undefined, target: number | undefined, direction: KpiDirection): boolean {
-  return latest !== undefined && previous !== undefined && target !== undefined && reaches(latest, target, direction) && reaches(previous, target, direction);
 }
 
 /** The verdict of a check from the gate's parts: every part met → supported; a figure short of target → contradicted. */

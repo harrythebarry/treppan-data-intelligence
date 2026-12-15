@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHttpDataRepositories } from '../../features/data/http';
 import { resourceCache } from '../../features/data/useResource';
 import { DataContext } from '../context';
+import { PreviewStrip } from '../layout/PreviewStrip';
 import { mountNode, settle, unmountAll } from '../test/renderData';
 import { PersonaProvider } from './PersonaProvider';
 import { usePersona } from './usePersona';
@@ -28,7 +29,7 @@ function mount(refuse: string[] = []) {
       asked.push(as);
       if (as && refuse.includes(as)) return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
       const id = as ?? 'cfo';
-      return new Response(JSON.stringify({ persona: id, person, role: role(id, id === 'cfo'), tracked: [], ownRole: 'cfo', previewing: as }), { status: 200 });
+      return new Response(JSON.stringify({ persona: id, person, role: role(id, id === 'cfo'), tracked: [], ownRole: 'cfo', previewing: as, previewCut: as === 'ceo' }), { status: 200 });
     },
   });
   let now: ReturnType<typeof usePersona> | undefined;
@@ -41,6 +42,7 @@ function mount(refuse: string[] = []) {
       <DataContext.Provider value={{ repos, root: null }}>
         <PersonaProvider>
           <Probe />
+          <PreviewStrip />
         </PersonaProvider>
       </DataContext.Provider>
     </MemoryRouter>,
@@ -63,6 +65,25 @@ describe('Preview as, on a backend', () => {
     await settle();
     expect(asked.at(-1)).toBeNull();
     expect(value().isAdmin).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('says which role is previewed, says when something is left out, and ends the preview', async () => {
+    const { value } = mount();
+    const strip = () => document.querySelector('.di-preview');
+    await settle();
+    expect(strip()).toBeNull();
+    await act(async () => value().setPersona('emp'));
+    await settle();
+    expect(strip()?.textContent).toContain('You are previewing as emp.');
+    expect(strip()?.textContent).not.toContain('left out');
+    await act(async () => value().setPersona('ceo'));
+    await settle();
+    expect(strip()?.textContent).toContain('Figures outside your own access are left out of this preview.');
+    await act(async () => strip()?.querySelector('button')?.click());
+    await settle();
+    expect(strip()).toBeNull();
+    expect(value().persona).toBe('cfo');
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 

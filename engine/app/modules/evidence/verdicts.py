@@ -40,14 +40,15 @@ def overall(checks: Iterable[Check]) -> str:
     return SUPPORTED if said == {SUPPORTED} else NOT_YET
 
 
-def of_figure(verdicts: list[str]) -> str:
-    """From what the loads said of a task's figure, newest first (met, not_met, under_review). The target is reached
-    only when two loads agree."""
+def of_figure(verdicts: list[str], done: bool = False) -> str:
+    """From what the loads said of a task's figure, newest first (met, not_met, under_review). While the task is worked
+    on, the target is reached only when two loads agree. Once it is `done`, one load after it was raised is enough: the
+    rule Brain is told by (tasks/verify.py), so that no two pages differ."""
     if not verdicts or verdicts[0] == "under_review":
         return CANNOT_CHECK
     if verdicts[0] == "not_met":
         return CONTRADICTED
-    return SUPPORTED if len(verdicts) > 1 and verdicts[1] == "met" else NOT_YET
+    return SUPPORTED if done or (len(verdicts) > 1 and verdicts[1] == "met") else NOT_YET
 
 
 def names_another(words: str, verdict: str) -> bool:

@@ -1,5 +1,6 @@
 import '../styles/boards.css';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { dataPaths } from '../paths';
 import { BoardPage } from './BoardPage';
 import { BoardsLayout } from './BoardsLayout';
 import { TemplatesPage } from './TemplatesPage';
@@ -17,6 +18,7 @@ export default function BoardsModule() {
         <Route index element={<WorkspacePage />} />
         <Route path="templates" element={<TemplatesPage />} />
         <Route path=":id" element={<BoardPage />} />
+        <Route path="*" element={<Navigate to={dataPaths.boards} replace />} />
       </Route>
     </Routes>
   );

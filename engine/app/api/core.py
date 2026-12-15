@@ -76,6 +76,15 @@ def ready():
             "embeddings_configured": cfg.embeddings_configured}
 
 
+def _said_of(quality: dict | None) -> dict:
+    """A load's quality, without what counts the whole group's records (its customers, contracts and accounts, and the
+    items to watch) unless the person looks after the sources or the sign-off, as /controls and /watch ask."""
+    actor = current_actor()
+    if actor.has("sources") or actor.has("certify"):
+        return dict(quality or {})
+    return {k: v for k, v in (quality or {}).items() if k not in ("rows", "watch_items")}
+
+
 @router.get("/data/status", tags=["data"])
 def data_status():
     pub = require_publication()
@@ -89,7 +98,7 @@ def data_status():
         "workspace_epoch": str(one("SELECT epoch FROM ops.workspace_state WHERE singleton")["epoch"]),
         "publication_id": pub["id"], "snapshot_id": pub["batch_id"],
         "loaded_at": pub["loaded_at"], "as_of": pub["as_of"], "label": pub["label"],
-        "source_as_of": pub["as_of"], "quality": pub["quality"],
+        "source_as_of": pub["as_of"], "quality": _said_of(pub["quality"]),
         "sample": bool((pub["quality"] or {}).get("sample")),
         "context": dict(entries, semantic_version=pub["semantic_version"]),
         # Ready only when the model is set up and may be used on the data that is live now.
@@ -206,7 +215,7 @@ def loads():
     active = require_publication()
     result = []
     for pub in publications():
-        quality = pub["quality"] or {}
+        quality = _said_of(pub["quality"])
         result.append({
             "publication_id": str(pub["id"]), "as_of": str(pub["as_of"]), "label": pub["label"],
             "loaded_at": pub["loaded_at"], "active": pub["id"] == active["id"],
@@ -229,9 +238,7 @@ def activate_load(publication_id: str):
                      {"id": publication_id})
         audit.record(conn, "load.activated", "load", publication_id)
     from app.lenses import schedule_runs
-    from app.tasks_service import refresh_tasks
 
-    refresh_tasks(pub)
     schedule_runs(pub, "system:lens")  # a lens watches for the organisation, not for this person
     return {"publication_id": publication_id, "as_of": str(pub["as_of"]), "label": pub["label"]}
 

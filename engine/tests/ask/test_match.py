@@ -59,7 +59,15 @@ def test_no_question_that_needs_more_than_one_figure_is_matched(measures):
 @pytest.mark.parametrize(("question", "kpi", "place", "period", "kind"), [
     ("free cash", "FREE_CASH", "Group", None, "figure"),
     ("What's our cash at Hospitality?", "CASH_BALANCE", "Hospitality", None, "figure"),
-    ("Cash at the end of Q3 2026?", None, None, None, None),                      # "end" is not explained: refused
+    ("Cash at the end of Q3 2026?", "CASH_BALANCE", "Group", "2026-Q3", "figure"),
+    ("What was our cash balance at the end of October?", "CASH_BALANCE", "Group", "2026-10", "figure"),
+    ("What is our closing cash?", "CASH_BALANCE", "Group", None, "figure"),
+    ("free closing cash last month", "FREE_CASH", "Group", "last_month", "figure"),
+    ("What will cash be at the end of this month?", None, None, None, None),      # an end still to come is a forecast
+    ("cash at the end of November", None, None, None, None),
+    ("cash at the end of this year", None, None, None, None),
+    ("revenue at the end of October", None, None, None, None),                    # a flow has no value at an end
+    ("receivables outstanding at the end of October", None, None, None, None),    # kept at the load date only
     ("What was cash in October?", "CASH_BALANCE", "Group", "2026-10", "figure"),
     ("Revenue in December", "REVENUE", "Group", "2025-12", "figure"),             # the latest December that has begun
     ("Revenue for Trading last year", "REVENUE", "Trading", "2025", "figure"),

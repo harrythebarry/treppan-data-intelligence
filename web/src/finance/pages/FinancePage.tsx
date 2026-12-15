@@ -25,6 +25,12 @@ export function useTemplates() {
   });
 }
 
+/** The tabs scroll sideways on a phone: the one that is open stays in sight. */
+const intoView = (tab: HTMLAnchorElement | null) => {
+  const bar = tab?.parentElement;
+  if (tab && bar) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+};
+
 export function FinancePage() {
   const { view } = useParams();
   const [params] = useSearchParams();
@@ -59,7 +65,7 @@ export function FinancePage() {
         {templates.isPending
           ? Array.from({ length: 9 }, (_, i) => <span key={i} className="skeleton skeleton-tab" />)
           : list.map((t) => (
-              <NavLink key={t.id} to={`/data/finance/${t.id}${search}`} className={() => (t.id === id ? "active" : "")} aria-current={t.id === id ? "page" : undefined}>
+              <NavLink key={t.id} ref={t.id === id ? intoView : undefined} to={`/data/finance/${t.id}${search}`} className={() => (t.id === id ? "active" : "")} aria-current={t.id === id ? "page" : undefined}>
                 {t.title}
               </NavLink>
             ))}

@@ -9,7 +9,7 @@ import { PackButton } from '../evidence/PackButton';
 import { dataPaths } from '../paths';
 import { usePersona } from '../persona/usePersona';
 import { useDataResource } from '../useData';
-import { aed, fmt } from '../widgets/format';
+import { aed, against, fmt, known } from '../widgets/format';
 import '../styles/evidence.css';
 import type { SheetRequest } from './useSheets';
 
@@ -23,6 +23,10 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
   const slice = request.slice ?? 'Group';
   const ev = useDataResource(`evidence:figure:${request.kpi}:${slice}`, () => repos.figures.figureEvidence(request.kpi, slice));
   const e = ev.data;
+  const f = e?.figure;
+  /* What it was before, and when: the last load for a balance, the same span of last year for a flow. */
+  const before = e && f && against(f) && known(f.prev) ? `${fmt(f.prev, e.kpi.unit)} ${f.compareLabel ? `${f.compareLabel.startsWith('load') ? 'on the' : 'for'} ${f.compareLabel}` : 'on the load before'}` : '';
+  const waiting = !!e?.kpi.signoffState && e.kpi.signoffState !== 'under_review';
   const link = (kind: string, id: string) => (kind === 'room' ? dataPaths.room(id) : kind === 'case' ? dataPaths.evidenceCase(id) : dataPaths.tracked);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={e ? `Evidence · ${e.kpi.label}` : 'Evidence'}>
@@ -32,7 +36,7 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
       ) : (
         <>
           <div className="di-row center tight">
-            <Tag tone={e.kpi.cert === 'certified' ? 'green' : e.kpi.cert === 'work' ? 'blue' : 'amber'}>{e.kpi.cert === 'certified' ? 'Certified' : e.kpi.cert === 'work' ? 'Counted by Brain' : 'Under review'}</Tag>
+            <Tag tone={e.kpi.cert === 'certified' ? 'green' : e.kpi.cert === 'work' ? 'blue' : waiting ? 'gray' : 'amber'}>{e.kpi.cert === 'certified' ? 'Certified' : e.kpi.cert === 'work' ? 'Counted by Brain' : waiting ? 'Awaiting sign-off' : 'Under review'}</Tag>
             <span className="di-small di-muted">
               Load of {e.load.label} · owner {e.kpi.owner}
               {slice !== 'Group' ? ` · ${slice}` : ''}
@@ -44,7 +48,9 @@ export function EvidenceSheet({ request, onClose }: { request: Req; onClose: () 
             <p className="di-small">{e.definition}</p>
             {e.figure ? (
               <p className="di-small">
-                Value now <b className="di-num">{fmt(e.figure.value, e.kpi.unit)}</b>{e.figure.within?.length ? ` (${e.figure.within.join(', ')} only)` : ''}; previous load {fmt(e.figure.prev, e.kpi.unit)}
+                Value now <b className="di-num">{fmt(e.figure.value, e.kpi.unit)}</b>{e.figure.within?.length ? ` (${e.figure.within.join(', ')} only)` : ''}
+                {e.figure.period ? `, ${e.figure.period.toLowerCase()}` : ''}
+                {before ? `; ${before}` : ''}
                 {e.figure.target !== undefined ? `; target ${fmt(e.figure.target, e.kpi.unit)}` : ''}.
               </p>
             ) : (

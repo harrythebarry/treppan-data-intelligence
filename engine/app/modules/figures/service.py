@@ -220,6 +220,31 @@ def sees(actor: Actor, kpi_id: str, slice_: str | None = None, refs=None) -> boo
     return level_on(actor, kpi_id, place, name, refs) is not None
 
 
+def rows_seen(actor: Actor, kpi_id: str, slice_: str) -> Scope:
+    """The rows a person reads a KPI on at a slice; none when they do not see it there. "Group" is everything open to
+    them, so one person's is not another's."""
+    try:
+        name, _, place = locate(active_load(), slice_)
+    except DataError:
+        return ()
+    level = level_on(actor, kpi_id, place, name)
+    if level is None:
+        return ()
+    return rows_open(actor, domains_of_measures([kpi_id]), level) if place is None else (place,)
+
+
+def sees_rows(actor: Actor, kpi_id: str, slice_: str, rows: Scope, refs=None) -> bool:
+    """`sees`, for a figure somebody else read on `rows`. The group's figure is another figure to whoever sees one
+    company of it: theirs must cover every row of it."""
+    if rows == () or not sees(actor, kpi_id, slice_, refs):
+        return False
+    name, _, place = locate(active_load(), slice_)
+    if place is not None:
+        return True
+    level = level_on(actor, kpi_id, None, name, refs)
+    return covers(rows_open(actor, domains_of_measures([kpi_id]), level), rows)
+
+
 def rows_of(actor: Actor, measure: Mapping) -> Scope:
     """Where the rows behind a figure are open. They need View on the measure's domain and on
     every domain of the view they come from: scheduled receipts is a cash figure, but its rows
@@ -578,32 +603,3 @@ def export_widget(conn, actor: Actor, widget_id: str, filters: Mapping | None = 
 __all__ = ["GROUP", "active_load", "dimensions", "export_widget", "figure", "figure_evidence",
            "kpi", "kpis", "present_load", "register_around", "resolve_slice",
            "sees", "transactions", "widget", "widget_data", "widgets"]
-
-
-# -- the engine's own tracked tasks ----------------------------------------------------------
-def _engine_tasks(actor: Actor) -> list[dict]:
-    """Tasks in the engine's task list (app.tasks, from the engine API) as tracked refs. The
-    Brain-task links of the Evidence and Lens modules register their own source."""
-    with db.engine().connect() as conn:
-        rows = [dict(r) for r in conn.execute(text(
-            """SELECT id, measure_id, request, created_by, owner_id, watchers FROM app.tasks
-               WHERE work_status <> 'cancelled'
-                 AND (owner_id=:me OR created_by=:me OR watchers ? :me)"""),
-            {"me": actor.id}).mappings()]
-    if not rows:
-        return []
-    pub = active_load()
-    org = organisation(pub)
-    names = {**{p["project"]: p["project_name"] for p in org["projects"]},
-             **{e["entity"]: e["entity_name"] for e in org["entities"]}}
-    out = []
-    for r in rows:
-        page = (r["request"] or {}).get("page_filters") or {}
-        code = page.get("project") or page.get("entity") or page.get("business")
-        out.append({"id": str(r["id"]), "kpi": r["measure_id"],
-                    "slice": names.get(code, code) if code else GROUP, "owner": r["owner_id"],
-                    "raiser": r["created_by"], "watchers": list(r["watchers"] or [])})
-    return out
-
-
-access.register_tracked("engine_tasks", _engine_tasks)

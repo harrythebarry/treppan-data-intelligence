@@ -18,6 +18,7 @@ from app.errors import ModelUnavailable, ServiceError
 from .settings import ask_settings
 
 NOT_FOR_THIS_DATA = "The model is not available for this data."
+SWITCHED_OFF = "The model is switched off here."
 NOT_FOR_ASSISTANTS = "Assistants cannot read figures on this data until an administrator allows it."
 
 
@@ -61,6 +62,8 @@ def approved_local(use: str = "chat") -> bool:
 
 
 def allowed(use: str = "chat") -> bool:
+    if use == "chat" and ask_settings().certified_only:
+        return False        # one switch for every screen, not only Ask
     try:
         return approved_local(use) or only_sample_data()
     except Exception:  # noqa: BLE001 - whatever stops us reading the load, the answer is no
@@ -70,7 +73,8 @@ def allowed(use: str = "chat") -> bool:
 def check(use: str = "chat") -> None:
     """Called before anything is sent to a model: 'chat' (question, figures, narrative) or 'embedding'."""
     if not allowed(use):
-        raise NotForThisData()
+        off = use == "chat" and ask_settings().certified_only
+        raise NotForThisData(SWITCHED_OFF if off else NOT_FOR_THIS_DATA)
 
 
 def check_assistant() -> None:
@@ -87,4 +91,4 @@ def check_assistant() -> None:
 
 def model_ready() -> bool:
     """Whether a question may be planned by a model: configured, allowed for this data, and not switched off."""
-    return not ask_settings().certified_only and settings().chat_configured and allowed("chat")
+    return settings().chat_configured and allowed("chat")

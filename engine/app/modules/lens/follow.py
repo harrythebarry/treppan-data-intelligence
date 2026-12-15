@@ -219,11 +219,12 @@ def alert_news(people: audience.Directory, model, first_of_day: bool):
         if not alerts.due(r) or (r["frequency"] == "first_load" and not first_of_day):
             continue
         told.append(r)
-        where = "The group’s" if alerts.place(r["slice"]) == figures.GROUP else r["slice"]
-        words = plain(f"{where} {model.measures[r['kpi']]['label']} {alerts.DIRECTION[r['op']]}")
         for person in dict.fromkeys([r["owner"], *r["also_tell"]]):
-            if not alerts.may_hear(people, person, r["kpi"], r["slice"]):
+            at = alerts.hears(people, r, person)
+            if at is None:
                 continue
+            where = "The group’s" if at == figures.GROUP else at
+            words = plain(f"{where} {model.measures[r['kpi']]['label']} {alerts.DIRECTION[r['op']]}")
             out.setdefault(person, []).append(attention.Item(
                 event_id=f"evt_alert_{r['id']}_{r['last_publication_id']}", type="alert.met", object_type="alert",
                 object_id=str(r["id"]), text=words[:300], link="/data/lens/alerts" if person == r["owner"] else finance_view(r["kpi"], model),

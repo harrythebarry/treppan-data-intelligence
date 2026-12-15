@@ -11,6 +11,8 @@ export interface PersonaValue {
   persona: PersonaId;
   /** Switch "Preview as" (only when `canPreview`). */
   setPersona(persona: PersonaId): void;
+  /** Back to the person's own access. */
+  endPreview?: () => void;
   personas: Persona[];
   /** Data admins and the CFO may preview; on the mocks everyone may. */
   canPreview: boolean;

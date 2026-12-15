@@ -7,7 +7,7 @@ import pytest
 from app.db import all_rows, one
 from app.platform.outbox import has_figure
 from tests.evidence.conftest import record
-from tests.lens.conftest import outbox
+from tests.lens.conftest import COLLECTIONS, TOWER, outbox
 
 SECRET = "Bank confirmation for the escrow release"
 
@@ -47,8 +47,9 @@ def test_a_tracked_task_marked_done_opens_a_case_with_what_was_checked_and_its_r
     assert "92" not in json.dumps([dict(e) for e in events], default=str)
 
 
-def test_the_case_follows_the_loads_until_the_figure_is_there_on_two(ev):
-    """Contradicted on the first load, then checked again on each newer one while it is undecided."""
+def test_the_case_follows_the_loads_until_the_figure_is_there_and_every_page_says_verified(ev):
+    """Contradicted on the first load, then checked again on each newer one while it is undecided. The task is done, so
+    one load that reaches the target is enough: Brain, the task, the tracked list and the case agree."""
     made = ev.raised()
     ev.done(made["id"])
     said = [ev.case_of("hana", made["id"])["verdict"]]
@@ -56,7 +57,10 @@ def test_the_case_follows_the_loads_until_the_figure_is_there_on_two(ev):
         ev.activate(load)
         ev.tick()
         said.append(ev.case_of("hana", made["id"])["verdict"])
-    assert said == ["contradicted", "not_yet", "supported"]            # one load reaches it, then a second agrees
+    assert said == ["contradicted", "supported", "supported"]
+    ev.tick()
+    assert {ev.get("hana", f"/tasks/{made['id']}")["state"], ev.get("hana", f"/tracked-tasks/{made['id']}")["state"],
+            next(t["state"] for t in ev.get("hana", "/evidence/tracked") if t["id"] == made["id"])} == {"verified"}
 
 
 @pytest.mark.parametrize(("target", "cases"), [(90, 2), (100_000, 1)])
@@ -204,3 +208,20 @@ def test_the_tracked_page_says_where_the_case_stands(ev, who):
     ev.done(made["id"])
     row = next(t for t in ev.get(who, "/evidence/tracked") if t["id"] == made["id"])
     assert row["state"] == "awaiting_evidence" and row["target"] == 90 and row["caseId"].startswith("case-")
+
+
+def test_a_reviewers_decision_reads_the_same_on_the_task_in_the_room_and_in_the_list(ev):
+    room = ev.post("hana", "/rooms", {"title": "Collections at Tréppan Tower", "subject": {"kind": "blank"},
+                                      "kpi": COLLECTIONS, "slice": TOWER}, expect=201)["id"]
+    made = ev.raised(room=room)
+
+    def states():
+        return {ev.get("hana", f"/tasks/{made['id']}")["state"], ev.get("hana", f"/tracked-tasks/{made['id']}")["state"],
+                *(t["state"] for t in ev.get("hana", f"/rooms/{room}/tasks") if t["id"] == made["id"]),
+                *(t["state"] for t in ev.get("hana", "/tracked-tasks") if t["id"] == made["id"])}
+
+    ev.done(made["id"])
+    assert states() == {"awaiting_evidence"}
+    found = ev.case_of("hana", made["id"])
+    ev.post("hana", f"/cases/{found['id']}:decide", {"what": "override", "reason": "The bank confirmed it by phone"})
+    assert states() == {"done_override"}

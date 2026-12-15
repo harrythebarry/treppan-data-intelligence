@@ -114,6 +114,8 @@ export interface MyAccess {
   ownRole?: Id | null;
   /** The role being previewed; null or absent when the access is the person's own. */
   previewing?: Id | null;
+  /** The preview leaves something out: it never opens more than its viewer may open themselves. */
+  previewCut?: boolean;
   /** The rows the access covers: the whole group, or businesses with their projects (null: all of them). */
   scope?: '*' | { business: string; projects: string[] | null }[];
 }
@@ -853,6 +855,8 @@ export interface Room extends Lifecycle {
   meeting?: RoomMeeting;
   /** The time of the meeting its newest pre-read was cut for, once there is one (the data engine). */
   preReadFor?: Iso;
+  /** Its owner can no longer open it, so this member may hand it to somebody who can. */
+  ownerAway?: boolean;
 }
 
 /** A room notice for one member (new messages as a digest, a proposed decision, closing, reopening, an invite). No figures. */
@@ -1101,6 +1105,8 @@ export interface TrackedTask extends TrackedTaskRef {
   project: string;
   due: string;
   state: TaskState;
+  /** What the figure is read for ("October 2026", "Year to date"); the same figure for another period differs. */
+  period?: string;
   atRaise?: number;
   now?: number;
   target?: number;

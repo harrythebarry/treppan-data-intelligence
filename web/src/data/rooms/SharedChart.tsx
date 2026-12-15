@@ -9,7 +9,7 @@ import { usePersona } from '../persona/usePersona';
 import { useSheets } from '../sheets/useSheets';
 import { useDataResource } from '../useData';
 import { LineChart } from '../widgets/charts/LineChart';
-import { deltaOf, fmt, summarize } from '../widgets/format';
+import { against, deltaOf, fmt, summarize } from '../widgets/format';
 import { WidgetMenu } from '../widgets/WidgetMenu';
 import { useRoom } from './roomContext';
 import { figureNote, figureTitle, monthLabels } from './rules';
@@ -40,12 +40,14 @@ export function SharedChart() {
       <>
         <div className="di-row center tight">
           <span className="di-kv">{fmt(f.value, kpi.unit)}</span>
-          <span className={`di-kd ${d.good ? 'di-up' : 'di-down'}`}>
-            <span aria-hidden="true">{d.rising ? '▲' : '▼'} </span>
-            <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
-            {d.text}
-          </span>
-          <span className="di-small di-muted">{figureNote(f, kpi.unit, 'vs last load')}</span>
+          {against(f) ? (
+            <span className={`di-kd ${d.good ? 'di-up' : 'di-down'}`}>
+              <span aria-hidden="true">{d.rising ? '▲' : '▼'} </span>
+              <span className="di-sr">{d.rising ? 'Up' : 'Down'} </span>
+              {d.text}
+            </span>
+          ) : null}
+          <span className="di-small di-muted">{figureNote(f, kpi.unit, against(f))}</span>
         </div>
         <div className="di-room-chart">
           <LineChart data={line} summary={summarize(title, line)} />

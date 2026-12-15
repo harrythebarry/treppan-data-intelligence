@@ -253,3 +253,50 @@ describe('the sample ask', () => {
     for (const q of await ask.suggestions()) expect((await ask.ask(q)).spoken).toMatch(/^[^\d]+$/);
   });
 });
+
+describe('the Ask page', () => {
+  const page = async (answer: (q: string) => Promise<AskAnswer>, model = false, at = '/data/ask') => {
+    const repos = createMockDataRepositories({ fresh: true, latency: 0, persona: 'cfo' });
+    const asked: { q: string; filters?: unknown }[] = [];
+    repos.ask.model = async () => model;
+    repos.ask.ask = async (q, context) => {
+      asked.push({ q, filters: context?.filters });
+      return answer(q);
+    };
+    const { app } = await mountDataApp(at, 'cfo', repos);
+    await waitFor(() => !!app.querySelector('.di-ask-page input'));
+    return { asked, main: app.querySelector('.di-ask-page') as HTMLElement };
+  };
+
+  it('answers with no model set up, says which questions need one, and keeps the answers before', async () => {
+    const { main } = await page(async (q) => ({ ...CARD, id: q, question: q }));
+    await waitFor(() => !!main.textContent?.includes('need a model'));
+    expect(main.querySelector<HTMLInputElement>('input')!.disabled).toBe(false);
+    await askIt(main, 'What is cash?');
+    expect(main.querySelector('.di-answer')?.textContent).toContain('71.5%');
+    expect(main.textContent).not.toContain('Asked before');
+    await askIt(main, 'What is revenue?');
+    expect(main.querySelector('[aria-label="Asked before on this page"]')?.textContent).toContain('What is cash?');
+  });
+
+  it('keeps an answer on the page when the next question has none', async () => {
+    const { main } = await page(async (q) => {
+      if (q.includes('rain')) throw new DataError('invalid', 'No figure answers that.');
+      return CARD;
+    });
+    await askIt(main, CARD.question);
+    await askIt(main, 'Will it rain?');
+    expect(main.textContent).toContain('No figure answers that.');
+    expect(main.querySelector('[aria-label="Asked before on this page"]')?.textContent).toContain('71.5%');
+  });
+
+  it('fills the box from the address, with the page filters, and asks only when told to', async () => {
+    const { main, asked } = await page(async () => CARD, true, '/data/ask?question=What+is+cash%3F&project=TRT&period=last_month');
+    expect(main.querySelector('input')!.value).toBe('What is cash?');
+    expect(asked).toEqual([]);
+    expect(main.textContent).not.toContain('need a model');
+    await click(byText(main, 'button', 'Ask'));
+    await settle();
+    expect(asked).toEqual([{ q: 'What is cash?', filters: { project: 'TRT', period: 'last_month' } }]);
+  });
+});

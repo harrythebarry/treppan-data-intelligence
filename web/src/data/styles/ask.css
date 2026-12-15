@@ -32,3 +32,4 @@
 .di-app .di-ask-try{gap:2px}
 .di-app .di-ask-try .di-btn{justify-content:flex-start;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;text-align:left;white-space:normal}
 @media (max-width:900px){.di-app .di-top .di-search-open{display:grid}}
+.di-app .di-ask-page{max-width:860px}

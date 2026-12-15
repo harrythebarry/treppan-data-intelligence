@@ -209,7 +209,7 @@ def draft(t: Mapping, source: str = "manual") -> dict:
     if t["due"]:
         out["by"] = t["due"].isoformat()
     if t["link"]:
-        return {**out, "what": "The tracked figure reaches its target on two loads that agree.", "draftedFrom": "figure",
+        return {**out, "what": "The tracked figure reaches its target.", "draftedFrom": "figure",
                 "where": [{"kind": "figure", "label": LABELS["figure"]}]}
     first = {w.casefold().strip(".,:;") for w in t["title"].split()[:3]}
     chosen = next((id_ for id_, verbs in KIND_OF_TASK if first & set(verbs)), None)

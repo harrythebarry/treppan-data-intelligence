@@ -39,6 +39,7 @@ from app.platform.actor import (
     Position,
     ScopeGrant,
     acting_as,
+    intersect,
     normalise_grants,
     system_actor,
     union,
@@ -330,11 +331,18 @@ def holders(role_id: str, people: list[dict]) -> list[dict]:
     return [p for p in people if any(pos.role == role_id for pos in positions_of(p))]
 
 
+THEIRS = frozenset({"evidence"})     # parts that open what other people are working on
+
+
 def actor_as_role(admin: Actor, role_id: str) -> Actor | None:
     """Preview as a role: the role's levels and parts, and the scope where one person who holds
     it (the first by id) holds it; a role nobody holds sees everything only if it is a group
     role, and nothing otherwise. Parts are the role's own (the preview shows the role, not a
-    person's Brain permissions)."""
+    person's Brain permissions).
+
+    A preview is a way of looking, never a way in: it shows no figure, row or task its viewer could not open as
+    themselves. Each domain is at the lower of the two levels and on the rows both hold, and Evidence, which opens other
+    people's tasks, is there only for who holds it. `me` says when something was left out."""
     roles, mappings = read_state()
     role = roles.get(role_id)
     if role is None:
@@ -348,8 +356,11 @@ def actor_as_role(admin: Actor, role_id: str) -> Actor | None:
         positions = ()
     found = effective_access(positions, (), {role_id: role}, mappings)
     return Actor(id=admin.id, name=admin.name, title=admin.title, kind="person",
-                 positions=positions, scope=found.scope, levels=role.levels, opens=found.opens,
-                 parts=frozenset(role.parts), perms=admin.perms)
+                 positions=positions, scope=intersect(found.scope, admin.scope),
+                 levels={d: min(level, admin.levels[d], key=LEVELS.index) for d, level in role.levels.items()},
+                 opens={d: {level: intersect(rows, admin.scope_for(d, level)) for level, rows in by_level.items()}
+                        for d, by_level in found.opens.items()},
+                 parts=frozenset(role.parts) - (THEIRS - admin.parts), perms=admin.perms)
 
 
 set_actor_builder(build)
@@ -369,7 +380,9 @@ def register_tracked(name: str, source: TrackedSource) -> None:
 
 
 def tracked(actor: Actor) -> list[dict]:
-    if actor.kind != "person":
+    """The figures a person's own tasks open to them. A role that is previewed is on no task: the preview shows what the
+    role opens, not what its viewer's tasks do."""
+    if actor.kind != "person" or actor.previewing:
         return []
     found, seen = [], set()
     for source in list(_tracked_sources.values()):
@@ -444,15 +457,15 @@ def me(actor: Actor) -> dict:
     reach = role.reach if role else "projects"
     if actor.scope == "*":
         reach = "group"
-    person = present_person({"id": actor.id, "name": actor.name, "title": actor.title})
+    person = present_person({"id": actor.asked_by, "name": actor.name, "title": actor.title})
     own = role_id
     if actor.previewing:
-        row = next((p for p in known_people() if p["id"] == actor.id), None)
+        row = next((p for p in known_people() if p["id"] == actor.asked_by), None)
         own = next((p.role for p in positions_of(row or {}) if p.role in roles), None)
     return {
         "persona": role_id or "emp",
         "person": person,
-        "role": {"id": role_id or "none", "name": name, "people": [actor.id], "scope": reach,
+        "role": {"id": role_id or "none", "name": name, "people": [actor.asked_by], "scope": reach,
                  "levels": dict(actor.levels), "parts": app_parts(actor.parts),
                  "certify": "certify" in actor.parts, "sources": "sources" in actor.parts},
         "tracked": tracked(actor),
@@ -461,6 +474,9 @@ def me(actor: Actor) -> dict:
         # Where each domain is open at View: a level applies only where its role is held.
         "opens": present_opens(actor.opens),
         "previewing": actor.previewing,
+        # The preview leaves out what its viewer may not open themselves.
+        "previewCut": bool(actor.previewing and role and (
+            any(actor.levels[d] != level for d, level in role.levels.items()) or set(role.parts) - actor.parts)),
         # The person's own role while previewing another: choosing it ends the preview.
         "ownRole": own,
     }

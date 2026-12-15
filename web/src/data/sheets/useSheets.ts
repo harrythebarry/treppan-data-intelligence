@@ -18,8 +18,8 @@ export type SheetRequest =
   | { type: 'evidence'; kpi: Id; slice?: string; widget?: Id }
   /** Raise a Brain task from a figure (optionally from a room, or from a signal on it). */
   | { type: 'raiseTask'; widget: Id; slice?: string; room?: Id; signal?: Id }
-  /** Ask the data, with the page's context. */
-  | { type: 'ask'; question?: string; context?: AskContext };
+  /** Ask the data, with the page's context. `now`: the person already pressed Enter on the question. */
+  | { type: 'ask'; question?: string; context?: AskContext; now?: boolean };
 
 export interface SheetsApi {
   open(request: SheetRequest): void;

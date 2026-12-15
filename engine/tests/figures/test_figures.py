@@ -71,17 +71,23 @@ def test_a_project_scope_cannot_read_its_business_as_a_slice(anonymous):
 
 
 def raise_task(owner, measure, project=None, watchers=()):
+    """A task Brain holds, linked to a figure as the tasks module links it. Answers the task's id."""
     import json
+    from uuid import uuid4
+
+    from app.modules.figures import service
 
     page = {"project": project} if project else {}
+    name = service.locate(service.active_load(), project)[0]
     with engine("admin").begin() as conn:
-        return str(conn.execute(text(
-            """INSERT INTO app.tasks(created_by,title,measure_id,request,target_op,target_value,
-                                     owner_id,watchers)
-               VALUES('rania','Bring collections back on plan',:m,CAST(:r AS jsonb),'gte',90,:o,
-                      CAST(:w AS jsonb)) RETURNING id"""),
-            {"m": measure, "r": json.dumps({"measure": measure, "page_filters": page}),
-             "o": owner, "w": json.dumps(list(watchers))}).scalar_one())
+        return conn.execute(text(
+            """INSERT INTO di.tasks_links(status,task_id,title,kpi,slice,request,op,target,raised_publication_id,
+                                          raised_as_of,project_id,place,owner,raiser,watchers,due,created_by)
+               SELECT 'linked',:t,'Bring collections back on plan',:m,:s,CAST(:r AS jsonb),'gte',90,p.publication_id,
+                      current_date,'prj-trt','Finance operations',:o,'rania',CAST(:w AS jsonb),current_date+30,'rania'
+               FROM ops.active_publication p RETURNING task_id"""),
+            {"t": f"tsk-{uuid4().hex[:12]}", "m": measure, "s": name, "o": owner, "w": json.dumps(list(watchers)),
+             "r": json.dumps({"page": page, "scope": "*", "period": "year_to_date"})}).scalar_one()
 
 
 def test_tracked_opens_only_the_tracked_figure_on_its_slice(anonymous, oracle):

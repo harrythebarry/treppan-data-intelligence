@@ -35,13 +35,9 @@ def needs(actor: Actor) -> list[dict]:
 def daily(actor: Actor) -> list[dict]:
     """What they were told today, as far as they may still read it."""
     with engine().connect() as conn:
-        told = attention.told_today(conn, actor.id)
+        told = attention.still_told(conn, actor)
     out = []
     for r in told:
-        if r["object_type"] == "signal":
-            row = signals.row_of(r["object_id"])
-            if row is None or not signals.readable(actor, row, signals.names_now()):
-                continue
         out.append({"id": r["event_id"], "kind": r["kind"], "tone": r["tone"], "text": r["text"], "to": r["link"],
                     "severity": r["severity"], "canAct": r["can_act"]})
     return out
@@ -74,3 +70,11 @@ def monday(actor: Actor) -> dict:
     open_now = [s for s in readable if signals.state_of(s) in signals.OPEN]
     waiting = [t for t in tasks.tracked_tasks(actor, open_=True) if t["state"] == "awaiting_evidence"]
     return {"load": figures.present_load(pub), "moved": moved, "signals": signals.present(open_now, actor), "tasks": waiting}
+
+
+def _signals_still(actor: Actor, rows: list) -> list:
+    names = signals.names_now()
+    return [r for r in rows if (row := signals.row_of(r["object_id"])) and signals.readable(actor, row, names)]
+
+
+attention.register_still("signal", _signals_still)

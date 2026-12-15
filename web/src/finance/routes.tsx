@@ -15,7 +15,6 @@ const Library = lazy(() => import("./pages/DashboardStudioPage").then((m) => ({ 
 const StudioNew = lazy(() => import("./pages/DashboardStudioPage").then((m) => ({ default: m.DashboardNew })));
 const Template = lazy(() => import("./pages/DashboardStudioPage").then((m) => ({ default: m.TemplatePreview })));
 const Studio = lazy(() => import("./pages/DashboardStudioPage").then((m) => ({ default: m.DashboardStudio })));
-const AskPage = lazy(() => import("./pages/AskPage").then((m) => ({ default: m.AskPage })));
 const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const ReportBuilder = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportBuilder })));
 const BriefPage = lazy(() => import("./pages/BriefPage").then((m) => ({ default: m.BriefPage })));
@@ -33,8 +32,6 @@ export const financeRoutes = (
     <Route path="finance/studio/templates/:templateId" element={boards(<Template />)} />
     <Route path="finance/studio/:dashboardId" element={boards(<Studio />)} />
     <Route path="finance/:view" element={boards(<FinancePage />)} />
-    <Route path="ask" element={<AskPage />} />
-    <Route path="ask/:conversationId" element={<AskPage />} />
     <Route path="reports" element={<ReportsPage />} />
     <Route path="reports/new" element={<ReportBuilder />} />
     <Route path="reports/:reportId" element={<ReportBuilder />} />

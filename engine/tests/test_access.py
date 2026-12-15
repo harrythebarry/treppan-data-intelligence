@@ -49,7 +49,7 @@ class Scope:
 
 
 def test_an_unknown_persona_gets_400(client, anonymous):
-    for path in ("/me", "/filters", "/dashboards/standard/overview", "/pins", "/tasks"):
+    for path in ("/me", "/filters", "/dashboards/standard/overview", "/pins", "/alerts"):
         response = client.get(P + path, headers=as_persona("intruder"))
         assert response.status_code == 400
         assert response.json()["error"]["code"] == "unknown_persona"
@@ -144,14 +144,6 @@ def test_pins_and_rooms_render_in_the_persona_scope(client, oracle, persona):
     tile = next(p for p in pins if p["kind"] == "tile")["rendered"]
     assert number(tile["value"]) == number(oracle.value("CASH_BALANCE", scope=scope.raw))
     scope.check(next(p for p in pins if p["kind"] == "chart")["rendered"]["data"]["rows"], "pin")
-    room = client.post(P + "/rooms", headers=headers,
-                       json={"title": "Ageing", "kind": "chart", "element": chart}).json()
-    rendered = client.get(f"{P}/rooms/{room['id']}", headers=headers).json()["rendered"]
-    scope.check(rendered["data"]["rows"], "room")
-    want = oracle.value("AR_OPEN", group_by=["project", "ageing_bucket"], scope=scope.raw)
-    got = {(r["project"], r["ageing_bucket"]): number(r["ar_open"])
-           for r in rendered["data"]["rows"]}
-    assert got == {k: Decimal(v) for k, v in want.items()}
 
 
 def test_the_treppan_tower_lead_sees_no_row_without_a_project_and_no_other_project(
