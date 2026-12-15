@@ -1,0 +1,29 @@
+id: cash_13_week_outlook
+title: Thirteen-week cash outlook
+description: What open items say about the next thirteen weeks. Buyer instalments falling due and vendor invoices to pay, by week, project, business and vendor, set against free cash today. A projection from open items, not a forecast.
+category: cash
+audience: [Treasury, CFO]
+tags: [13 week, outlook, projection, liquidity]
+default_period: next_13_weeks
+filters: [business, entity, project]
+sections:
+- title: Starting point and outlook
+  tiles:
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: SCHEDULED_RECEIPTS, period: next_13_weeks}
+  - {measure: SCHEDULED_PAYMENTS, period: next_13_weeks}
+  - {measure: AP_OVERDUE, label: "Vendor invoices already overdue"}
+- title: Week by week
+  description: A projection from open items, not a forecast.
+  charts:
+  - {id: receipts_by_week, title: "Buyer instalments falling due, by week", kind: column, measures: [SCHEDULED_RECEIPTS], group_by: [due_week], period: next_13_weeks}
+  - {id: payments_by_week, title: "Vendor invoices falling due, by week and business", kind: stacked_bar, measures: [SCHEDULED_PAYMENTS], group_by: [due_week], series: business, period: next_13_weeks, limit: 200}
+- title: Where receipts come from
+  charts:
+  - {id: receipts_by_project, title: "Instalments falling due, by project", kind: bar, measures: [SCHEDULED_RECEIPTS], group_by: [project], period: next_13_weeks, sort: value_desc}
+  - {id: receipts_by_milestone, title: "Instalments falling due, by milestone", kind: bar, measures: [SCHEDULED_RECEIPTS], group_by: [milestone], period: next_13_weeks, sort: value_desc}
+- title: Where payments go
+  charts:
+  - {id: payments_by_project, title: "Vendor invoices falling due, by project", kind: bar, measures: [SCHEDULED_PAYMENTS], group_by: [project], period: next_13_weeks, sort: value_desc, note: "Invoices not charged to a project appear without a project."}
+  - {id: payments_by_vendor, title: "Largest vendor invoices falling due", kind: table, measures: [SCHEDULED_PAYMENTS], group_by: [vendor, business, cost_category], period: next_13_weeks, sort: value_desc, limit: 20}

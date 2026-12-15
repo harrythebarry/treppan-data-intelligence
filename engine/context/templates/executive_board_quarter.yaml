@@ -1,0 +1,35 @@
+id: executive_board_quarter
+title: Board quarterly pack
+description: The last completed quarter for the board. Result and margin, unit sales and collections, cash with escrow shown apart, and the projects that need funding.
+category: executive
+audience: [Board, CEO, CFO]
+tags: [board, quarter, pack, governance]
+default_period: last_quarter
+filters: [business, entity, project]
+sections:
+- title: The quarter
+  tiles:
+  - {measure: REVENUE}
+  - {measure: GROSS_MARGIN_PCT}
+  - {measure: NET_RESULT}
+  - {measure: SALES_VALUE}
+  - {measure: UNITS_SOLD}
+  - {measure: COLLECTIONS_VS_PLAN}
+- title: Position today
+  tiles:
+  - {measure: CASH_BALANCE}
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: AR_OVERDUE_90}
+  - {measure: AP_OVERDUE}
+  - {measure: CASH_EXPOSURE}
+- title: Result
+  charts:
+  - {id: pl_bridge, title: "From revenue to net result", kind: waterfall, measures: [NET_RESULT], group_by: [statement_line], filters: {statement_line: [Revenue, Cost of sales, Operating cost, Finance cost]}}
+  - {id: result_by_business, title: "Net result by business", kind: bar, measures: [NET_RESULT], group_by: [business], sort: value_asc}
+  - {id: revenue_result_by_quarter, title: "Revenue and net result by quarter", kind: combo, measures: [REVENUE, NET_RESULT], line: [NET_RESULT], group_by: [quarter], period: all}
+- title: Sales and cash
+  charts:
+  - {id: sales_by_project, title: "Sales value by project", kind: bar, measures: [SALES_VALUE], group_by: [project], sort: value_desc}
+  - {id: month_end_cash, title: "Month-end cash by account type", kind: stacked_bar, measures: [CASH_CLOSING], group_by: [month], series: account_type, period: last_12_months, limit: 200}
+  - {id: exposure_by_project, title: "Cash exposure by project", kind: bar, measures: [CASH_EXPOSURE], group_by: [project], sort: value_desc, note: "Positive is a funding gap. Proposed definition, awaiting the CFO's agreement."}

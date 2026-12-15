@@ -1,0 +1,25 @@
+id: sales_performance
+title: Unit sales performance
+description: Unit sales in the period by month, project and unit type, and the largest buyers, for the sales director and the CFO.
+category: sales
+audience: [Sales director, CFO]
+tags: [sales, bookings, units, off-plan]
+default_period: year_to_date
+filters: [entity, project, unit_type, broker]
+sections:
+- title: In the period
+  tiles:
+  - {measure: SALES_VALUE}
+  - {measure: UNITS_SOLD}
+- title: Month by month
+  charts:
+  - {id: sales_by_month, title: "Sales value and units sold by month", kind: combo, measures: [SALES_VALUE, UNITS_SOLD], line: [UNITS_SOLD], group_by: [month], period: last_12_months, limit: 120}
+- title: Mix
+  charts:
+  - {id: sales_by_project, title: "Sales value by project", kind: bar, measures: [SALES_VALUE], group_by: [project], sort: value_desc}
+  - {id: sales_by_unit_type, title: "Sales value by unit type", kind: donut, measures: [SALES_VALUE], group_by: [unit_type]}
+  - {id: units_by_unit_type, title: "Units sold by unit type", kind: bar, measures: [UNITS_SOLD], group_by: [unit_type], sort: value_desc}
+- title: Contracts
+  charts:
+  - {id: sales_table, title: "Sales by project and unit type", kind: table, measures: [SALES_VALUE, UNITS_SOLD], group_by: [project, unit_type], sort: dimension}
+  - {id: largest_buyers, title: "Largest buyers in the period", kind: table, measures: [SALES_VALUE, UNITS_SOLD], group_by: [customer, project], sort: value_desc, limit: 15}

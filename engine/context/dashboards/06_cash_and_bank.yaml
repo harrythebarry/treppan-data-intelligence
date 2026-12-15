@@ -1,0 +1,22 @@
+id: cash_and_bank
+order: 6
+title: Cash and bank
+description: Balances by bank account, free cash against escrow cash, and the state of bank reconciliation.
+default_period: year_to_date
+filters: [business, entity, project, bank_name, account_type, reconciliation_state]
+sections:
+- title: Position
+  tiles:
+  - {measure: CASH_BALANCE}
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH}
+  - {measure: UNRECONCILED_LINES}
+  - {measure: UNRECONCILED_AMOUNT}
+- title: Where the cash is
+  charts:
+  - {id: balance_by_account, title: "Balance by bank account", kind: bar, measures: [CASH_BALANCE], group_by: [bank_account]}
+  - {id: cash_by_type, title: "Free and restricted cash by business", kind: stacked_bar, measures: [FREE_CASH, RESTRICTED_CASH], group_by: [business]}
+- title: Bank reconciliation
+  charts:
+  - {id: unreconciled_by_account, title: "Unreconciled lines by account and age", kind: stacked_bar, measures: [UNRECONCILED_LINES], group_by: [bank_account], series: age_bucket}
+  - {id: unreconciled_state, title: "Unreconciled amount by state", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [bank_account, reconciliation_state]}

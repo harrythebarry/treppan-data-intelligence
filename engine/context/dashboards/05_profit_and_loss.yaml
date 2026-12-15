@@ -1,0 +1,25 @@
+id: profit_and_loss
+order: 5
+title: Profit and loss
+description: Revenue, margin and result by business, and unit sales.
+default_period: this_quarter
+filters: [business, entity, project, statement_line, source, unit_type]
+sections:
+- title: In the period
+  tiles:
+  - {measure: REVENUE}
+  - {measure: GROSS_MARGIN}
+  - {measure: GROSS_MARGIN_PCT}
+  - {measure: OPERATING_COST}
+  - {measure: NET_RESULT}
+  - {measure: SALES_VALUE}
+- title: Where money is made and lost
+  charts:
+  - {id: result_by_business, title: "Net result by business", kind: bar, measures: [NET_RESULT], group_by: [business], sort: value_asc}
+  - {id: statement_by_business, title: "Statement by business", kind: table, measures: [REVENUE, COST_OF_SALES, OPERATING_COST, NET_RESULT], group_by: [business]}
+  - {id: revenue_trend, title: "Revenue and net result by month", kind: combo, measures: [REVENUE, NET_RESULT], line: [NET_RESULT], group_by: [month], period: last_12_months}
+  - {id: operating_cost_by_account, title: "Operating cost by account", kind: bar, measures: [OPERATING_COST], group_by: [account_name], limit: 10}
+- title: Unit sales
+  charts:
+  - {id: sales_by_month, title: "Sales value by month", kind: column, measures: [SALES_VALUE], group_by: [month], period: last_12_months}
+  - {id: sales_by_project, title: "Sales value by project", kind: bar, measures: [SALES_VALUE], group_by: [project], period: year_to_date}

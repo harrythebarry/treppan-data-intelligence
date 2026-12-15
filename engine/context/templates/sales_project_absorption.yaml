@@ -1,0 +1,26 @@
+id: sales_project_absorption
+title: Project sales since launch
+description: How far each development has sold since launch, the units and mix sold, and the contracted instalments still to collect from buyers.
+category: sales
+audience: [Development director, Sales director, Board]
+tags: [absorption, launch, sales pace, backlog]
+default_period: all
+filters: [entity, project, unit_type, project_status]
+sections:
+- title: Since launch
+  tiles:
+  - {measure: SALES_VALUE}
+  - {measure: UNITS_SOLD}
+  - {measure: COLLECTIONS_ACTUAL, label: "Collected against instalments due"}
+  - {measure: UNCOLLECTED_INSTALMENTS}
+- title: By project
+  charts:
+  - {id: value_by_project, title: "Sales value by project", kind: bar, measures: [SALES_VALUE], group_by: [project], sort: value_desc}
+  - {id: units_by_project_type, title: "Units sold by project and unit type", kind: stacked_bar, measures: [UNITS_SOLD], group_by: [project], series: unit_type, limit: 200}
+- title: Sales pace
+  charts:
+  - {id: value_by_quarter_project, title: "Sales value by quarter and project", kind: stacked_bar, measures: [SALES_VALUE], group_by: [quarter], series: project, limit: 200}
+- title: Still to collect
+  charts:
+  - {id: backlog_by_project, title: "Contracted instalments still to collect, by project", kind: bar, measures: [UNCOLLECTED_INSTALMENTS], group_by: [project], sort: value_desc}
+  - {id: backlog_by_status, title: "Contracted instalments still to collect, by project status", kind: donut, measures: [UNCOLLECTED_INSTALMENTS], group_by: [project_status]}

@@ -1,0 +1,23 @@
+id: tax_vat_by_business
+title: VAT by business
+description: Output, input and net VAT for each business by tax period, and the VAT each business has paid to the Federal Tax Authority in cash.
+category: tax
+audience: [Tax manager, Business finance managers]
+tags: [VAT, businesses, tax periods]
+default_period: year_to_date
+filters: [business, entity]
+sections:
+- title: In the period
+  tiles:
+  - {measure: OUTPUT_VAT}
+  - {measure: INPUT_VAT}
+  - {measure: NET_VAT}
+  - {measure: CASH_PAYMENTS, label: "VAT paid in cash", filters: {cash_flow_category: [VAT paid]}}
+- title: By business
+  charts:
+  - {id: output_input_by_business, title: "Output and input VAT by business", kind: column, measures: [OUTPUT_VAT, INPUT_VAT], group_by: [business]}
+  - {id: net_by_business, title: "Net VAT by business", kind: bar, measures: [NET_VAT], group_by: [business], sort: value_desc, note: "A negative figure is a refund position."}
+- title: By tax period
+  charts:
+  - {id: net_by_period_business, title: "Net VAT by tax period and business", kind: stacked_bar, measures: [NET_VAT], group_by: [tax_period], series: business, period: all, limit: 200}
+  - {id: vat_paid_by_quarter_business, title: "VAT paid in cash by quarter and business", kind: stacked_bar, measures: [CASH_PAYMENTS], group_by: [quarter], series: business, filters: {cash_flow_category: [VAT paid]}, period: all, limit: 200}

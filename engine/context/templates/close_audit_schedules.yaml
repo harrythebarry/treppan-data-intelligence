@@ -1,0 +1,29 @@
+id: close_audit_schedules
+title: Audit support schedules
+description: The schedules auditors ask for at a period end, as tables. Bank balances by account, receivables and payables by counterparty and age, project cost against budget, VAT returns and the income statement by entity.
+category: close
+audience: [Controller, External audit]
+tags: [audit, schedules, year end, lead schedules]
+default_period: year_to_date
+filters: [business, entity]
+sections:
+- title: Bank
+  charts:
+  - {id: bank_schedule, title: "Bank balances by account", kind: table, measures: [CASH_BALANCE, FREE_CASH, RESTRICTED_CASH], group_by: [entity, bank_name, bank_account], sort: dimension, limit: 50}
+  - {id: unreconciled_schedule, title: "Unreconciled items by account", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [bank_account, reconciliation_state], sort: dimension}
+- title: Receivables
+  charts:
+  - {id: ar_ageing_schedule, title: "Receivables ageing by business", kind: table, measures: [AR_OPEN], group_by: [business, ageing_bucket], sort: dimension}
+  - {id: ar_commercial_schedule, title: "Receivables by commercial customer", kind: table, measures: [AR_OPEN, AR_OVERDUE, AR_OVERDUE_90], group_by: [business, customer], filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}, sort: value_desc, limit: 200}
+  - {id: ar_buyer_schedule, title: "Receivables by unit buyer", kind: table, measures: [AR_OPEN, AR_OVERDUE, AR_OVERDUE_90], group_by: [customer, project, unit], filters: {business: [Development]}, sort: value_desc, limit: 200, note: "The 200 largest buyer balances. Choose a project to see the rest."}
+- title: Payables
+  charts:
+  - {id: ap_ageing_schedule, title: "Payables ageing by business", kind: table, measures: [AP_OPEN], group_by: [business, ageing_bucket], sort: dimension}
+  - {id: ap_vendor_schedule, title: "Payables by vendor", kind: table, measures: [AP_OPEN, AP_OVERDUE], group_by: [business, vendor], sort: value_desc, limit: 200}
+- title: Projects
+  charts:
+  - {id: project_cost_schedule, title: "Project budget and cost by cost package", kind: table, measures: [PROJECT_BUDGET, PROJECT_ACTUAL_COST, COST_TO_COMPLETE], group_by: [project, cost_category], sort: dimension, limit: 60}
+- title: VAT and income statement
+  charts:
+  - {id: vat_schedule, title: "VAT returns by entity and period", kind: table, measures: [OUTPUT_VAT, INPUT_VAT, NET_VAT, VAT_VARIANCE], group_by: [entity, tax_period], sort: dimension, limit: 80}
+  - {id: income_statement_schedule, title: "Income statement by legal entity", kind: table, measures: [REVENUE, COST_OF_SALES, OPERATING_COST, NET_RESULT], group_by: [entity], sort: dimension}

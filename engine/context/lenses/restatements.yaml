@@ -1,0 +1,21 @@
+# A data lens: a standing objective checked on every load. See docs/DATA_LENSES.md.
+id: restatements
+title: Restated closed months
+objective: A closed month's figures do not change between loads.
+polarity: trust
+owner: Financial control
+materiality_aed: 250000
+budget: 2
+layers: [business, entity]
+checks:
+- id: closed_month_changed
+  title: Closed month changed
+  detector: restatement
+  # Collections are left out on purpose: late receipts move them by design.
+  measures: [REVENUE, COST_OF_SALES, OPERATING_COST, CASH_RECEIPTS, CASH_PAYMENTS]
+  months: closed_on_previous_load
+  tolerance_pct: 0.5
+  severity: high
+  explain_with: decompose
+  headline: "{slice} {measure} for {window} changed by {delta} since the load of {previous_load}"
+  explain_by: [account_name, cash_flow_category]

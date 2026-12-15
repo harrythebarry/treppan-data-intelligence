@@ -1,0 +1,20 @@
+id: vat
+order: 8
+title: VAT
+description: Output and input VAT from the ledger, the returns as filed, and refunds that are pending or blocked.
+default_period: year_to_date
+filters: [business, entity, return_status]
+sections:
+- title: In the period
+  tiles:
+  - {measure: OUTPUT_VAT}
+  - {measure: INPUT_VAT}
+  - {measure: NET_VAT}
+  - {measure: VAT_VARIANCE}
+  - {measure: VAT_REFUND_PENDING}
+  - {measure: VAT_BLOCKED}
+- title: Returns
+  charts:
+  - {id: net_vat_by_period, title: "Net VAT by tax period", kind: column, measures: [NET_VAT], group_by: [tax_period], period: all}
+  - {id: blocked_returns, title: "Refunds blocked and why", kind: table, measures: [VAT_BLOCKED], group_by: [entity, tax_period, blocked_reason], filters: {return_status: Blocked}, sort: value_desc, limit: 10}
+  - {id: return_status, title: "Returns by entity and status", kind: table, measures: [NET_VAT, VAT_VARIANCE, VAT_REFUND_PENDING], group_by: [entity, tax_period, return_status], sort: dimension, limit: 60}

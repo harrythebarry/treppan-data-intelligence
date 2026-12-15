@@ -1,0 +1,26 @@
+id: cash_business_movement
+title: Cash generation by business
+description: Which businesses generate cash and which consume it, month by month, and what each one spends it on.
+category: cash
+audience: [CFO, Treasury, FP&A]
+tags: [cash generation, burn, businesses, monthly]
+default_period: year_to_date
+filters: [business, entity, cash_flow_category]
+sections:
+- title: In the period
+  tiles:
+  - {measure: CASH_RECEIPTS}
+  - {measure: CASH_PAYMENTS}
+  - {measure: NET_CASH_MOVEMENT}
+- title: By business
+  charts:
+  - {id: net_cash_build, title: "How each business adds to net cash", kind: waterfall, measures: [NET_CASH_MOVEMENT], group_by: [business], sort: value_desc}
+  - {id: receipts_payments_by_business, title: "Receipts and payments by business", kind: column, measures: [CASH_RECEIPTS, CASH_PAYMENTS], group_by: [business]}
+- title: Month by month
+  charts:
+  - {id: net_cash_heatmap, title: "Net cash movement by month and business", kind: heatmap, measures: [NET_CASH_MOVEMENT], group_by: [month], series: business, period: last_12_months, limit: 200}
+  - {id: month_end_by_business, title: "Month-end cash by business", kind: line, measures: [CASH_CLOSING], group_by: [month], series: business, period: last_12_months, limit: 200}
+- title: What the cash is spent on
+  charts:
+  - {id: payments_by_business_category, title: "Payments by business and category", kind: stacked_bar, measures: [CASH_PAYMENTS], group_by: [business], series: cash_flow_category, filters: {direction: [Payment]}, limit: 200}
+  - {id: payments_by_category, title: "Payments by category", kind: bar, measures: [CASH_PAYMENTS], group_by: [cash_flow_category], filters: {direction: [Payment]}, sort: value_desc}

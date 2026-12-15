@@ -1,0 +1,57 @@
+# Names used by the sample ledger. Every figure generated from this file is sample data.
+# Correct a business, entity or project name here and re-run `make sample`; nothing else
+# in the application holds these names.
+entities:
+- {code: FPD, name: Fakhruddin Properties Development, business: Development, country: UAE, currency: AED}
+- {code: FPUK, name: Fakhruddin Properties UK, business: Development, country: United Kingdom, currency: GBP}
+- {code: FCN, name: Fakhruddin Contracting, business: Construction, country: UAE, currency: AED}
+- {code: FPM, name: Fakhruddin Property Management, business: Property Management, country: UAE, currency: AED}
+- {code: FHO, name: Fakhruddin Hospitality, business: Hospitality, country: UAE, currency: AED}
+- {code: FFM, name: Fakhruddin Facilities Management, business: Facilities Management, country: UAE, currency: AED}
+- {code: FTR, name: Fakhruddin Trading, business: Trading, country: UAE, currency: AED}
+
+# plan: post_handover (completed, instalments after handover), handover (completed in the
+# ledger period), construction (off-plan, escrow account).
+projects:
+- {code: LKC, name: Lake Central, entity: FPD, location: Business Bay, type: Residential tower,
+   status: Completed, launch: 2021-03-01, handover: 2024-06-30, units: 180, sold: 1.0,
+   price: 1450000, plan: post_handover}
+- {code: MMG, name: Maimoon Gardens, entity: FPD, location: Jumeirah Village Circle,
+   type: Residential community, status: Completed, launch: 2022-09-01, handover: 2025-09-30,
+   units: 220, sold: 0.95, price: 1150000, plan: handover, progress: [0.74, 1.03]}
+- {code: TRT, name: Treppan Tower, entity: FPD, location: Jumeirah Village Triangle,
+   type: Residential tower, status: Under construction, launch: 2024-03-01, handover: 2027-03-31,
+   units: 240, sold: 0.85, price: 1900000, plan: construction, progress: [0.18, 0.62],
+   escrow_opening: 61000000}
+- {code: HTR, name: Hatimi Residences, entity: FPD, location: Dubai Islands,
+   type: Residential building, status: Under construction, launch: 2024-11-01,
+   handover: 2027-12-31, units: 160, sold: 0.70, price: 2600000, plan: construction,
+   progress: [0.02, 0.38], escrow_opening: 9000000}
+- {code: TSR, name: Treppan Serenique Residences, entity: FPD, location: Dubai Islands,
+   type: Residential resort, status: Under construction, launch: 2025-06-01,
+   handover: 2028-06-30, units: 200, sold: 0.55, price: 2900000, plan: construction,
+   progress: [0.0, 0.22], cost_start: 2025-08-01}
+- {code: TLP, name: Treppan Living Prive, entity: FPD, location: Dubai Islands,
+   type: Residential tower, status: Launched, launch: 2026-05-01, handover: 2029-03-31,
+   units: 140, sold: 0.25, price: 3400000, plan: construction, progress: [0.0, 0.03],
+   cost_start: 2026-06-01}
+- {code: LDN, name: London Residences, entity: FPUK, location: London, type: Residential building,
+   status: Completed, launch: 2023-01-01, handover: 2024-12-15, units: 24, sold: 0.6,
+   price: 3900000, plan: post_handover}
+
+people:
+- {code: ceo, name: Chief Executive Officer, title: CEO, department: Executive office, businesses: '*', projects: '*', persona: true}
+- {code: cfo, name: Chief Financial Officer, title: CFO, department: Finance, businesses: '*', projects: '*', persona: true}
+- {code: finance_manager, name: Group Finance Manager, title: Finance manager, department: Financial control, businesses: '*', projects: '*', persona: true}
+- {code: head_sales, name: Head of Sales, title: Head of sales, department: Sales, businesses: Development, projects: '*', persona: true}
+- {code: collections_lead, name: Collections Lead, title: Collections lead, department: Receivables, businesses: Development, projects: '*', persona: true}
+- {code: project_finance_trt, name: Project Finance Lead - Treppan Tower, title: Project finance lead, department: Project finance, businesses: Development, projects: TRT, persona: true}
+- {code: hospitality_head, name: Head of Hospitality, title: General manager, department: Operations, businesses: Hospitality, projects: '*', persona: true}
+- {code: treasury_manager, name: Treasury Manager, title: Treasury manager, department: Treasury, businesses: '*', projects: '*', persona: false}
+- {code: receivables_supervisor, name: Receivables Supervisor - Group Services, title: Receivables supervisor, department: Receivables, businesses: Property Management|Facilities Management|Hospitality|Trading|Construction, projects: '*', persona: false}
+- {code: payables_supervisor, name: Payables Supervisor, title: Payables supervisor, department: Payables, businesses: '*', projects: '*', persona: false}
+- {code: tax_manager, name: Tax Manager, title: Tax manager, department: Tax, businesses: '*', projects: '*', persona: false}
+- {code: financial_controller, name: Financial Controller, title: Financial controller, department: Financial control, businesses: '*', projects: '*', persona: false}
+- {code: project_finance_di, name: Project Finance Lead - Dubai Islands, title: Project finance lead, department: Project finance, businesses: Development, projects: HTR|TSR|TLP, persona: false}
+- {code: construction_head, name: Head of Contracting, title: General manager, department: Operations, businesses: Construction, projects: '*', persona: false}
+- {code: hospitality_accountant, name: Hospitality Accountant, title: Accountant, department: Financial control, businesses: Hospitality, projects: '*', persona: false}

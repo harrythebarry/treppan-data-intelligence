@@ -1,0 +1,24 @@
+id: receivables_offplan_arrears
+title: Off-plan buyer arrears
+description: Unit buyers behind on their payment plans, by project, unit type, milestone and age, with a worklist by unit for the collections team.
+category: receivables
+audience: [Collections, Sales operations, Project finance]
+tags: [arrears, unit buyers, off-plan, worklist]
+default_period: year_to_date
+filters: [project, unit_type, ageing_bucket, invoice_status, milestone]
+sections:
+- title: Arrears today
+  tiles:
+  - {measure: AR_OVERDUE, filters: {business: [Development]}}
+  - {measure: AR_OVERDUE_90, filters: {business: [Development]}}
+  - {measure: AR_OPEN, label: "Disputed by buyers", filters: {business: [Development], invoice_status: [Disputed]}}
+  - {measure: DSO, filters: {business: [Development]}}
+  - {measure: COLLECTIONS_SHORTFALL, label: "Instalments due in the period, not collected", filters: {business: [Development]}}
+- title: Where the arrears are
+  charts:
+  - {id: arrears_by_project_age, title: "Arrears by project and age", kind: stacked_bar, measures: [AR_OVERDUE], group_by: [project], series: ageing_bucket, filters: {business: [Development]}, limit: 200}
+  - {id: arrears_by_unit_type, title: "Arrears by unit type", kind: bar, measures: [AR_OVERDUE], group_by: [unit_type], filters: {business: [Development]}, sort: value_desc}
+  - {id: shortfall_by_milestone, title: "Instalments not collected by milestone, all due to date", kind: bar, measures: [COLLECTIONS_SHORTFALL], group_by: [milestone], filters: {business: [Development]}, period: all, sort: value_desc}
+- title: Worklist
+  charts:
+  - {id: arrears_worklist, title: "Largest arrears, by buyer and unit", kind: table, measures: [AR_OVERDUE, AR_OVERDUE_90, AR_OPEN], group_by: [customer, project, unit], filters: {business: [Development]}, sort: value_desc, limit: 50}

@@ -1,0 +1,25 @@
+id: close_ledger_sources
+title: Where ledger entries come from
+description: The result split by the process that posted it, from sales and purchase invoices and payroll to bank charges and manual journals, so controllers can see how much of the income statement rests on manual entries.
+category: close
+audience: [Controller, Internal audit]
+tags: [manual journals, sources, journal review, controls]
+default_period: year_to_date
+filters: [business, entity, project, source]
+sections:
+- title: In the period
+  tiles:
+  - {measure: NET_RESULT, label: "Manual journals in the result", filters: {source: [Manual journal]}}
+  - {measure: REVENUE, label: "Revenue from sales invoices", filters: {source: [Sales invoice]}}
+  - {measure: NET_RESULT, label: "Cost from purchase invoices", filters: {source: [Purchase invoice]}}
+  - {measure: OPERATING_COST, label: "Payroll postings", filters: {source: [Payroll]}}
+- title: By source
+  charts:
+  - {id: result_by_source, title: "Net result by source", kind: bar, measures: [NET_RESULT], group_by: [source], filters: {source: [Sales invoice, Purchase invoice, Payroll, Bank charges, Manual journal]}, sort: value_desc}
+  - {id: statement_by_source, title: "Income statement lines by source and business", kind: table, measures: [REVENUE, COST_OF_SALES, OPERATING_COST, NET_RESULT], group_by: [source, business], filters: {source: [Sales invoice, Purchase invoice, Payroll, Bank charges, Manual journal]}, sort: dimension, limit: 60}
+- title: Month by month
+  charts:
+  - {id: source_heatmap, title: "Net result by month and source", kind: heatmap, measures: [NET_RESULT], group_by: [month], series: source, filters: {source: [Sales invoice, Purchase invoice, Payroll, Bank charges, Manual journal]}, period: last_12_months, limit: 200}
+- title: Cost by source and account
+  charts:
+  - {id: cost_by_source_account, title: "Operating cost by source and account", kind: table, measures: [OPERATING_COST], group_by: [source, account_name], filters: {source: [Purchase invoice, Payroll, Bank charges, Manual journal], account_name: [Payroll, Marketing, Rent and utilities, Professional fees, IT and software, Refurbishment and maintenance, Bank charges]}, sort: value_desc, limit: 30}

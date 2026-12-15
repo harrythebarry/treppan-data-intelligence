@@ -1,0 +1,22 @@
+id: receivables_commercial
+title: Commercial receivables
+description: What corporate, trade and hospitality customers owe Construction, Trading, Facilities Management, Property Management and Hospitality, how old it is, and who to call first.
+category: receivables
+audience: [Credit control, Business finance managers]
+tags: [credit control, trade debtors, ageing, DSO]
+filters: [business, entity, ageing_bucket, customer_segment, revenue_type]
+sections:
+- title: Position today
+  tiles:
+  - {measure: AR_OPEN, filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}}
+  - {measure: AR_OVERDUE, filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}}
+  - {measure: AR_OVERDUE_90, filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}}
+  - {measure: DSO, filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}}
+- title: Age and terms
+  charts:
+  - {id: ageing_by_business, title: "Receivables by business and age", kind: stacked_bar, measures: [AR_OPEN], group_by: [business], series: ageing_bucket, filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}, limit: 200}
+  - {id: dso_by_business, title: "Days sales outstanding by business", kind: bar, measures: [DSO], group_by: [business], filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}, sort: value_desc}
+  - {id: not_due_by_month, title: "Not yet due, by due month", kind: column, measures: [AR_OPEN], group_by: [due_month], filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality], ageing_bucket: [Not due]}}
+- title: Who to call
+  charts:
+  - {id: overdue_customers, title: "Customers with overdue balances", kind: table, measures: [AR_OVERDUE, AR_OVERDUE_90, AR_OPEN], group_by: [customer, business], filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}, sort: value_desc, limit: 40}

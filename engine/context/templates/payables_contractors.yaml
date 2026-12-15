@@ -1,0 +1,28 @@
+id: payables_contractors
+title: Contractors and subcontractors
+description: What the group owes and pays its main, MEP and finishing contractors and its subcontractors, by project and contractor, with the contract work still to be paid for.
+category: payables
+audience: [Procurement, Project finance, Payables]
+tags: [contractors, subcontractors, construction, packages]
+default_period: year_to_date
+filters: [business, project, vendor, cost_category]
+sections:
+- title: Position
+  tiles:
+  - {measure: AP_OPEN, label: "Owed to contractors", filters: {vendor_category: [Project contractor, Subcontractor]}}
+  - {measure: AP_OVERDUE, label: "Overdue to contractors", filters: {vendor_category: [Project contractor, Subcontractor]}}
+  - {measure: AP_DUE_30, label: "Due to contractors in 30 days", filters: {vendor_category: [Project contractor, Subcontractor]}}
+  - {measure: CASH_PAYMENTS, label: "Paid to development contractors", filters: {cash_flow_category: [Contractor payments]}}
+- title: Owed
+  charts:
+  - {id: owed_by_contractor, title: "Owed by contractor", kind: bar, measures: [AP_OPEN], group_by: [vendor], filters: {vendor_category: [Project contractor, Subcontractor]}, sort: value_desc, limit: 15}
+  - {id: owed_by_project_age, title: "Owed to contractors by project and age", kind: stacked_bar, measures: [AP_OPEN], group_by: [project], series: ageing_bucket, filters: {vendor_category: [Project contractor, Subcontractor]}, note: "Construction's subcontractors are not charged to a project and appear without one.", limit: 200}
+- title: Paid
+  description: Development contractor payments. Construction pays its subcontractors as supplier payments.
+  charts:
+  - {id: paid_by_month, title: "Contractor payments by month", kind: column, measures: [CASH_PAYMENTS], group_by: [month], filters: {cash_flow_category: [Contractor payments]}, period: last_12_months}
+  - {id: paid_by_contractor, title: "Paid to each contractor", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {cash_flow_category: [Contractor payments]}, sort: value_desc, limit: 12}
+  - {id: paid_by_account_type, title: "Contractor payments from escrow and operating accounts", kind: donut, measures: [CASH_PAYMENTS], group_by: [account_type], filters: {cash_flow_category: [Contractor payments]}}
+- title: Work still to pay for
+  charts:
+  - {id: contract_work_remaining, title: "Contract work still to be paid for, by project", kind: stacked_bar, measures: [COST_TO_COMPLETE], group_by: [project], series: cost_category, filters: {cost_category: [Main contractor, MEP, Facade and finishes]}, note: "Budget not yet spent on the main contract, MEP and facade packages. A negative figure is an overrun.", limit: 200}

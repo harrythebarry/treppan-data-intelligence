@@ -1,0 +1,35 @@
+id: business_hospitality
+title: Hospitality
+description: Fakhruddin Hospitality on one page. Rooms and food revenue by month, receipts by booking channel, payroll and refurbishment cost, and the unreconciled bank lines and open periods to clear.
+category: business
+audience: [Hospitality general manager, Business finance manager]
+tags: [Hospitality, hotel, booking channels]
+default_period: year_to_date
+filters: [entity, ageing_bucket, cash_flow_category, reconciliation_state]
+sections:
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Hospitality]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Hospitality]}}
+  - {measure: OPERATING_COST, filters: {business: [Hospitality]}}
+  - {measure: NET_RESULT, filters: {business: [Hospitality]}}
+- title: Cash and controls
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Hospitality]}}
+  - {measure: AR_OPEN, filters: {business: [Hospitality]}}
+  - {measure: UNRECONCILED_LINES, filters: {business: [Hospitality]}}
+  - {measure: CASH_RECEIPTS, label: "Receipts not yet identified", filters: {business: [Hospitality], cash_flow_category: [Unidentified receipts]}}
+  - {measure: OPEN_PERIODS, filters: {business: [Hospitality]}}
+- title: Revenue
+  charts:
+  - {id: revenue_margin_by_month, title: "Revenue and gross margin percentage by month", kind: combo, measures: [REVENUE, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [month], filters: {business: [Hospitality]}, period: last_12_months}
+  - {id: receipts_by_channel, title: "Receipts by booking channel", kind: bar, measures: [CASH_RECEIPTS], group_by: [counterparty], filters: {business: [Hospitality], cash_flow_category: [Customer collections]}, sort: value_desc}
+  - {id: owed_by_channel, title: "Owed by booking channel", kind: table, measures: [AR_OPEN, AR_OVERDUE], group_by: [customer], filters: {business: [Hospitality]}, sort: value_desc}
+- title: Cost
+  charts:
+  - {id: cost_by_account, title: "Operating cost by account", kind: bar, measures: [OPERATING_COST], group_by: [account_name], filters: {business: [Hospitality], account_name: [Payroll, Refurbishment and maintenance, Rent and utilities, Marketing, Professional fees, IT and software, Bank charges]}, sort: value_desc}
+  - {id: owed_by_vendor, title: "Owed by vendor", kind: bar, measures: [AP_OPEN], group_by: [vendor], filters: {business: [Hospitality]}, sort: value_desc}
+- title: Controls
+  charts:
+  - {id: unreconciled_by_counterparty, title: "Unreconciled bank lines by counterparty", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [counterparty, reconciliation_state], filters: {business: [Hospitality]}, sort: value_desc, limit: 20}
+  - {id: open_periods, title: "Periods not closed", kind: table, measures: [OPEN_PERIODS], group_by: [entity, month], filters: {business: [Hospitality], close_status: [Open]}, period: all, sort: dimension}

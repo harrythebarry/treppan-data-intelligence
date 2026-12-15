@@ -1,0 +1,22 @@
+id: payables_payment_discipline
+title: Vendor payment discipline
+description: Whether suppliers are paid on terms. Days payables outstanding and overdue amounts by business and vendor category, and the oldest unpaid invoices.
+category: payables
+audience: [Payables manager, Controller]
+tags: [DPO, overdue, payment terms, ageing]
+filters: [business, entity, vendor_category, cost_category]
+sections:
+- title: Position today
+  tiles:
+  - {measure: DPO}
+  - {measure: AP_OPEN}
+  - {measure: AP_OVERDUE}
+  - {measure: AP_OVERDUE, label: "Overdue more than 60 days", filters: {ageing_bucket: [61-90 days, Over 90 days]}}
+- title: Days to pay
+  charts:
+  - {id: dpo_by_business, title: "Days payables outstanding by business", kind: bar, measures: [DPO], group_by: [business], sort: value_desc}
+  - {id: dpo_by_category, title: "Days payables outstanding by vendor category", kind: bar, measures: [DPO], group_by: [vendor_category], sort: value_desc}
+- title: Overdue
+  charts:
+  - {id: overdue_by_category_age, title: "Overdue by vendor category and age", kind: stacked_bar, measures: [AP_OVERDUE], group_by: [vendor_category], series: ageing_bucket, filters: {ageing_bucket: [1-30 days, 31-60 days, 61-90 days, Over 90 days]}, limit: 200}
+  - {id: oldest_vendors, title: "Vendors overdue more than 60 days", kind: table, measures: [AP_OVERDUE], group_by: [vendor, business, ageing_bucket], filters: {ageing_bucket: [61-90 days, Over 90 days]}, sort: value_desc, limit: 25}

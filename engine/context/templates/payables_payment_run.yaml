@@ -1,0 +1,24 @@
+id: payables_payment_run
+title: Payment run planner
+description: What to pay in the next run. Invoices overdue and falling due by vendor, business and week, set against the free cash each business holds.
+category: payables
+audience: [Treasury, Payables]
+tags: [payment run, cash planning, vendors, due dates]
+filters: [business, entity, project, vendor_category, vendor]
+sections:
+- title: To pay
+  tiles:
+  - {measure: AP_OVERDUE}
+  - {measure: AP_DUE_30}
+  - {measure: SCHEDULED_PAYMENTS, period: next_13_weeks}
+  - {measure: FREE_CASH}
+- title: Can each business pay
+  charts:
+  - {id: free_cash_by_business, title: "Free cash by business", kind: bar, measures: [FREE_CASH], group_by: [business], sort: value_desc}
+  - {id: due_by_business, title: "Overdue and due in 30 days, by business", kind: stacked_bar, measures: [AP_OVERDUE, AP_DUE_30], group_by: [business]}
+- title: By week
+  charts:
+  - {id: due_by_week_category, title: "Vendor invoices falling due, by week and vendor category", kind: stacked_bar, measures: [SCHEDULED_PAYMENTS], group_by: [due_week], series: vendor_category, period: next_13_weeks, note: "Open vendor invoices by due week. A projection from open items.", limit: 200}
+- title: Run list
+  charts:
+  - {id: run_list, title: "Vendors to pay, overdue first", kind: table, measures: [AP_OVERDUE, AP_DUE_30, AP_OPEN], group_by: [vendor, business], sort: value_desc, limit: 40}

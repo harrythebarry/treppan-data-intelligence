@@ -1,0 +1,22 @@
+id: sales_top_customers
+title: Top customers by business
+description: The customers each business depends on, by cash received from them over the last twelve months and what they still owe.
+category: sales
+audience: [Business heads, Sales, Credit control]
+tags: [customers, key accounts, concentration]
+default_period: last_12_months
+filters: [business, entity, project]
+sections:
+- title: In the period
+  tiles:
+  - {measure: CASH_RECEIPTS, label: "Collected from customers", filters: {cash_flow_category: [Customer collections]}}
+  - {measure: AR_OPEN}
+  - {measure: AR_OVERDUE}
+- title: Largest customers
+  charts:
+  - {id: receipts_by_customer, title: "Largest customers by cash received", kind: bar, measures: [CASH_RECEIPTS], group_by: [counterparty], filters: {cash_flow_category: [Customer collections]}, sort: value_desc, limit: 15}
+  - {id: receipts_by_business, title: "Customer receipts by business", kind: donut, measures: [CASH_RECEIPTS], group_by: [business], filters: {cash_flow_category: [Customer collections]}}
+  - {id: receipts_by_month_business, title: "Customer receipts by month and business", kind: stacked_bar, measures: [CASH_RECEIPTS], group_by: [month], series: business, filters: {cash_flow_category: [Customer collections]}, limit: 200}
+- title: What they owe
+  charts:
+  - {id: customer_balances, title: "Customer balances", kind: table, measures: [AR_OPEN, AR_OVERDUE, DSO], group_by: [customer, business], sort: value_desc, limit: 30}

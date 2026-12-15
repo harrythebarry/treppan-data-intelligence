@@ -1,0 +1,26 @@
+id: cash_flow
+order: 2
+title: Cash flow
+description: What came in, what went out, and what open items say about the next thirteen weeks.
+default_period: year_to_date
+filters: [business, entity, project, account_type, bank_name, cash_flow_category]
+sections:
+- title: In the period
+  tiles:
+  - {measure: CASH_RECEIPTS}
+  - {measure: CASH_PAYMENTS}
+  - {measure: NET_CASH_MOVEMENT}
+  - {measure: CASH_BALANCE, label: Closing cash}
+- title: Movement
+  charts:
+  - {id: cash_bridge, title: "From opening to closing cash", kind: waterfall, measures: [NET_CASH_MOVEMENT], group_by: [cash_flow_category], bridge: cash}
+  - {id: monthly_cash, title: "Receipts and payments by month", kind: combo, measures: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT], line: [NET_CASH_MOVEMENT], group_by: [month], period: last_12_months}
+  - {id: closing_cash, title: "Closing cash by month", kind: area, measures: [CASH_CLOSING], group_by: [month], period: last_12_months}
+- title: Who drives it
+  charts:
+  - {id: receipts_by_project, title: "Receipts by business and category", kind: stacked_bar, measures: [CASH_RECEIPTS], group_by: [business], series: cash_flow_category}
+  - {id: largest_payees, title: "Largest payees", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], limit: 10}
+- title: Next thirteen weeks
+  description: A projection from open items, not a forecast.
+  charts:
+  - {id: projection, title: "Scheduled receipts and payments by week", kind: column, measures: [SCHEDULED_RECEIPTS, SCHEDULED_PAYMENTS], group_by: [due_week], period: next_13_weeks, note: "Instalments not yet collected and vendor invoices not yet paid, by due week."}

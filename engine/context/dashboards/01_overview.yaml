@@ -1,0 +1,25 @@
+id: overview
+order: 1
+title: Group overview
+description: Cash, receivables, payables and result across the group, with the exceptions that need attention.
+default_period: year_to_date
+filters: [business, entity, project]
+sections:
+- title: Position
+  tiles:
+  - {measure: CASH_BALANCE}
+  - {measure: FREE_CASH}
+  - {measure: NET_CASH_MOVEMENT}
+  - {measure: AR_OVERDUE}
+  - {measure: AP_DUE_30}
+  - {measure: NET_RESULT}
+- title: Where the group stands
+  charts:
+  - {id: cash_by_business, title: "Cash by business", kind: stacked_bar, measures: [FREE_CASH, RESTRICTED_CASH], group_by: [business]}
+  - {id: result_by_business, title: "Net result by business", kind: bar, measures: [NET_RESULT], group_by: [business], sort: value_asc}
+  - {id: collections_trend, title: "Collections against plan by month", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [month], period: last_12_months}
+  - {id: exposure_by_project, title: "Cash exposure by project", kind: bar, measures: [CASH_EXPOSURE], group_by: [project], note: "Positive is a funding gap. Proposed definition."}
+- title: Needs attention
+  charts:
+  - {id: overdue_customers, title: "Largest overdue receivables", kind: table, measures: [AR_OVERDUE], group_by: [customer, project], limit: 8}
+  - {id: unreconciled_accounts, title: "Bank accounts with unreconciled lines", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [bank_account], limit: 8}

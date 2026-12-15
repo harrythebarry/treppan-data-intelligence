@@ -1,0 +1,23 @@
+id: tax_vat_reconciliation
+title: VAT ledger against returns
+description: Whether the VAT in the ledger agrees with the returns as filed, by entity and tax period, so that differences are explained before the next filing.
+category: tax
+audience: [Tax, Controller]
+tags: [VAT reconciliation, variance, filing]
+default_period: all
+filters: [business, entity, return_status]
+sections:
+- title: All periods
+  tiles:
+  - {measure: OUTPUT_VAT}
+  - {measure: INPUT_VAT}
+  - {measure: NET_VAT}
+  - {measure: VAT_VARIANCE}
+- title: Differences
+  charts:
+  - {id: variance_by_entity, title: "Ledger less return, by legal entity", kind: bar, measures: [VAT_VARIANCE], group_by: [entity], sort: value_asc}
+  - {id: variance_by_return, title: "Returns by difference, ledger less return", kind: table, measures: [VAT_VARIANCE, NET_VAT], group_by: [entity, tax_period, return_status], sort: value_asc, limit: 20}
+- title: Ledger VAT
+  charts:
+  - {id: output_input_by_entity, title: "Output and input VAT by legal entity", kind: column, measures: [OUTPUT_VAT, INPUT_VAT], group_by: [entity]}
+  - {id: net_heatmap, title: "Net VAT by tax period and legal entity", kind: heatmap, measures: [NET_VAT], group_by: [tax_period], series: entity, limit: 200}

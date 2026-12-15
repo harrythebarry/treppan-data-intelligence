@@ -1,0 +1,24 @@
+id: performance_management_accounts
+title: Monthly management accounts
+description: The income statement month by month for the last twelve months, from revenue to net result, with each business's result by month, for the monthly management pack.
+category: performance
+audience: [Controller, FP&A, CFO]
+tags: [management accounts, monthly, income statement, MIS]
+default_period: last_12_months
+filters: [business, entity, project, source]
+sections:
+- title: Twelve months
+  tiles:
+  - {measure: REVENUE}
+  - {measure: GROSS_MARGIN}
+  - {measure: OPERATING_COST}
+  - {measure: NET_RESULT}
+- title: Income statement
+  charts:
+  - {id: pl_bridge, title: "From revenue to net result", kind: waterfall, measures: [NET_RESULT], group_by: [statement_line], filters: {statement_line: [Revenue, Cost of sales, Operating cost, Finance cost]}}
+  - {id: statement_by_month, title: "Income statement by month", kind: table, measures: [REVENUE, COST_OF_SALES, OPERATING_COST, NET_RESULT], group_by: [month], sort: dimension, limit: 24}
+- title: Month by month
+  charts:
+  - {id: result_by_month, title: "Net result by month", kind: column, measures: [NET_RESULT], group_by: [month]}
+  - {id: cost_by_month, title: "Cost of sales and operating cost by month", kind: stacked_bar, measures: [COST_OF_SALES, OPERATING_COST], group_by: [month]}
+  - {id: result_by_month_business, title: "Net result by month and business", kind: heatmap, measures: [NET_RESULT], group_by: [month], series: business, limit: 200}

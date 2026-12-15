@@ -1,0 +1,39 @@
+id: executive_cfo_month_brief
+title: CFO month-to-date brief
+description: The month so far for the CFO. Cash generated, instalments collected against plan, the result, what falls due in the coming weeks and the items to chase before month end.
+category: executive
+audience: [CFO, Finance director]
+tags: [month to date, weekly, exceptions, cash, collections]
+default_period: this_month
+filters: [business, entity, project]
+sections:
+- title: Month so far
+  tiles:
+  - {measure: NET_CASH_MOVEMENT}
+  - {measure: CASH_RECEIPTS}
+  - {measure: COLLECTIONS_VS_PLAN}
+  - {measure: SALES_VALUE}
+  - {measure: REVENUE}
+  - {measure: NET_RESULT}
+- title: Position today
+  tiles:
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: AR_OVERDUE}
+  - {measure: AP_DUE_30}
+  - {measure: UNRECONCILED_LINES}
+  - {measure: OPEN_PERIODS}
+- title: Month in detail
+  charts:
+  - {id: net_cash_by_business, title: "Net cash movement by business", kind: bar, measures: [NET_CASH_MOVEMENT], group_by: [business], sort: value_desc}
+  - {id: collections_by_project, title: "Instalments due and collected, by project", kind: column, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL], group_by: [project]}
+  - {id: result_by_business, title: "Net result by business", kind: bar, measures: [NET_RESULT], group_by: [business], sort: value_asc}
+- title: Coming weeks
+  description: A projection from open items, not a forecast.
+  charts:
+  - {id: receipts_by_week, title: "Buyer instalments falling due, by week", kind: column, measures: [SCHEDULED_RECEIPTS], group_by: [due_week], period: next_13_weeks}
+  - {id: payments_by_week, title: "Vendor invoices falling due, by week", kind: column, measures: [SCHEDULED_PAYMENTS], group_by: [due_week], period: next_13_weeks}
+- title: To chase
+  charts:
+  - {id: uncollected_in_period, title: "Instalments due in the period and not yet collected", kind: table, measures: [COLLECTIONS_SHORTFALL], group_by: [customer, project, unit], sort: value_desc, limit: 15}
+  - {id: overdue_vendors, title: "Most overdue vendors", kind: table, measures: [AP_OVERDUE, AP_OPEN], group_by: [vendor, business], sort: value_desc, limit: 10}

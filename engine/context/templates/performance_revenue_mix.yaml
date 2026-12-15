@@ -1,0 +1,23 @@
+id: performance_revenue_mix
+title: Revenue mix and growth
+description: Where revenue comes from, property sales by project and the operating businesses beside them, and how it has grown month by month since January 2025.
+category: performance
+audience: [CFO, FP&A, Board]
+tags: [revenue, growth, mix]
+default_period: year_to_date
+filters: [business, entity, project]
+sections:
+- title: In the period
+  tiles:
+  - {measure: REVENUE}
+  - {measure: REVENUE, label: "Revenue from property sales", filters: {business: [Development]}}
+  - {measure: REVENUE, label: "Revenue from the operating businesses", filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}}
+- title: Mix
+  charts:
+  - {id: revenue_share_by_business, title: "Revenue by business", kind: donut, measures: [REVENUE], group_by: [business]}
+  - {id: revenue_by_project, title: "Property sales revenue by project", kind: bar, measures: [REVENUE], group_by: [project], filters: {business: [Development]}, sort: value_desc}
+  - {id: operating_businesses, title: "Revenue of the operating businesses", kind: bar, measures: [REVENUE], group_by: [business], filters: {business: [Construction, Trading, Facilities Management, Property Management, Hospitality]}, sort: value_desc}
+- title: Growth
+  charts:
+  - {id: revenue_since_2025, title: "Revenue by month since January 2025", kind: line, measures: [REVENUE], group_by: [month], period: all}
+  - {id: revenue_by_quarter_business, title: "Revenue by quarter and business", kind: stacked_bar, measures: [REVENUE], group_by: [quarter], series: business, period: all, limit: 200}

@@ -1,0 +1,23 @@
+id: payables_vendor_spend
+title: Vendor spend and concentration
+description: Where the group's money goes by supplier and category, and how dependent each business is on its largest vendors.
+category: payables
+audience: [Procurement, CFO]
+tags: [spend, procurement, suppliers, concentration]
+default_period: last_12_months
+filters: [business, entity, project, vendor_category]
+sections:
+- title: In the period
+  tiles:
+  - {measure: CASH_PAYMENTS, label: "Paid to suppliers and contractors", filters: {cash_flow_category: [Supplier payments, Contractor payments]}}
+  - {measure: AP_OPEN}
+  - {measure: DPO}
+- title: Spend
+  charts:
+  - {id: spend_by_counterparty, title: "Largest suppliers by cash paid", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {cash_flow_category: [Supplier payments, Contractor payments]}, sort: value_desc, limit: 15}
+  - {id: spend_by_month_business, title: "Supplier and contractor payments by month and business", kind: stacked_bar, measures: [CASH_PAYMENTS], group_by: [month], series: business, filters: {cash_flow_category: [Supplier payments, Contractor payments]}, limit: 200}
+- title: Open balances
+  charts:
+  - {id: open_by_vendor, title: "Open balances by vendor", kind: treemap, measures: [AP_OPEN], group_by: [vendor], sort: value_desc, limit: 25}
+  - {id: open_by_category, title: "Open balances by vendor category", kind: donut, measures: [AP_OPEN], group_by: [vendor_category]}
+  - {id: open_by_business_category, title: "Open balances by business and vendor category", kind: stacked_bar, measures: [AP_OPEN], group_by: [business], series: vendor_category, limit: 200}

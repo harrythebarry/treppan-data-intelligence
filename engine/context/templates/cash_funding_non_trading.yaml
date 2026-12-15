@@ -1,0 +1,27 @@
+id: cash_funding_non_trading
+title: Group funding and non-trading cash
+description: Cash that does not come from customers or go to suppliers. Shareholder funding from group treasury, VAT paid and refunded, bank charges and receipts not yet identified.
+category: cash
+audience: [Treasury, CFO]
+tags: [shareholder funding, VAT cash, bank charges, unidentified receipts]
+default_period: last_12_months
+filters: [business, entity, bank_name]
+sections:
+- title: In the period
+  tiles:
+  - {measure: CASH_RECEIPTS, label: "Shareholder funding received", filters: {cash_flow_category: [Shareholder funding]}}
+  - {measure: CASH_RECEIPTS, label: "VAT refunds received", filters: {cash_flow_category: [VAT refund received]}}
+  - {measure: CASH_PAYMENTS, label: "VAT paid", filters: {cash_flow_category: [VAT paid]}}
+  - {measure: CASH_PAYMENTS, label: "Bank charges", filters: {cash_flow_category: [Bank charges]}}
+  - {measure: CASH_RECEIPTS, label: "Receipts not yet identified", filters: {cash_flow_category: [Unidentified receipts]}}
+- title: Shareholder funding
+  charts:
+  - {id: funding_by_month, title: "Shareholder funding by month", kind: column, measures: [CASH_RECEIPTS], group_by: [month], filters: {cash_flow_category: [Shareholder funding]}, period: all}
+  - {id: funding_by_business, title: "Shareholder funding by business", kind: bar, measures: [CASH_RECEIPTS], group_by: [business], filters: {cash_flow_category: [Shareholder funding]}, period: all, sort: value_desc}
+- title: VAT in cash
+  charts:
+  - {id: vat_cash_by_quarter, title: "VAT paid and refunds received, by quarter", kind: column, measures: [CASH_RECEIPTS, CASH_PAYMENTS], group_by: [quarter], filters: {cash_flow_category: [VAT refund received, VAT paid]}, period: all}
+- title: Charges and unidentified receipts
+  charts:
+  - {id: charges_by_bank, title: "Bank charges by bank", kind: bar, measures: [CASH_PAYMENTS], group_by: [bank_name], filters: {cash_flow_category: [Bank charges]}, sort: value_desc}
+  - {id: unidentified_receipts, title: "Receipts not yet identified", kind: table, measures: [CASH_RECEIPTS], group_by: [business, bank_account, month], filters: {cash_flow_category: [Unidentified receipts]}, sort: dimension}

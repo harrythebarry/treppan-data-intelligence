@@ -1,0 +1,32 @@
+# What the build may spend, and how spend is estimated.
+#
+# The orchestrator learns two things when an agent finishes: how many tool calls it made and a token count.
+# Neither is a bill. So cost here is an ESTIMATE at list prices, worked out per tool call:
+# each call re-reads the conversation so far (cached), adds the last tool result (written to the cache) and writes a
+# reply. Calibrate `calibration` against the real usage page after wave 1: actual / estimated.
+# On a subscription plan nothing here is charged in dollars; read it as a share of the plan's usage instead.
+
+currency: USD
+prices_as_of: "2026-11-03"          # per million tokens, list prices
+prices:
+  opus:   {input: 4.00, output: 20.00, cache_read: 0.20, cache_write: 5.00}
+  sonnet: {input: 2.00, output: 10.00, cache_read: 0.10, cache_write: 2.50}
+  fable:  {input: 8.00, output: 40.00, cache_read: 0.20, cache_write: 10.00}   # the orchestrator; not metered here
+
+turn_model:                          # one tool call, on average
+  context_tokens: 90000              # read from the cache
+  new_input_tokens: 2500             # the tool result, written to the cache
+  output_tokens: 700
+
+calibration: 1.0                     # multiply every estimate by this once real usage is known
+
+cap_usd: 300                         # all agents together; a wave does not start if its budget would cross this
+warn_at: 0.8                         # say so when spend passes this share of the cap
+
+rules:
+  - An agent's budget is in its definition (tool calls, tokens). At about 80% it finishes the unit in hand and reports.
+  - An agent that reports "partial" is re-run once with a narrowed brief; a second partial goes to the user.
+  - Opus is for work where a wrong answer is a security or money defect, or where the design is not settled.
+    Sonnet is for porting, wiring and documents with a clear spec. A Sonnet agent that fails its gate twice is
+    re-run on Opus, and that is recorded.
+  - The orchestrator's own usage is not in the ledger.

@@ -1,0 +1,27 @@
+id: performance_gross_margin
+title: Gross margin by business
+description: Revenue, cost of sales and gross margin for each business, how margin has moved month by month, and what makes up cost of sales.
+category: performance
+audience: [CFO, FP&A]
+tags: [margin, gross profit, cost of sales]
+default_period: year_to_date
+filters: [business, entity, project]
+sections:
+- title: In the period
+  tiles:
+  - {measure: REVENUE}
+  - {measure: COST_OF_SALES}
+  - {measure: GROSS_MARGIN}
+  - {measure: GROSS_MARGIN_PCT}
+- title: By business
+  charts:
+  - {id: revenue_cost_by_business, title: "Revenue and cost of sales by business", kind: column, measures: [REVENUE, COST_OF_SALES], group_by: [business]}
+  - {id: margin_pct_by_business, title: "Gross margin percentage by business", kind: bar, measures: [GROSS_MARGIN_PCT], group_by: [business], sort: value_desc}
+- title: Month by month
+  charts:
+  - {id: margin_by_month, title: "Gross margin and margin percentage by month", kind: combo, measures: [GROSS_MARGIN, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [month], period: last_12_months}
+  - {id: margin_pct_by_month_business, title: "Gross margin percentage by month and business", kind: line, measures: [GROSS_MARGIN_PCT], group_by: [month], series: business, period: last_12_months, limit: 200}
+- title: Cost of sales
+  charts:
+  - {id: cost_of_sales_by_account, title: "Cost of sales by account", kind: bar, measures: [COST_OF_SALES], group_by: [account_name], filters: {statement_line: [Cost of sales]}, sort: value_desc}
+  - {id: cost_of_sales_by_business, title: "Cost of sales by business and account", kind: stacked_bar, measures: [COST_OF_SALES], group_by: [business], series: account_name, filters: {statement_line: [Cost of sales]}, limit: 200}

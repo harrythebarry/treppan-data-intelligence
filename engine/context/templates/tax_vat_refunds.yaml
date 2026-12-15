@@ -1,0 +1,23 @@
+id: tax_vat_refunds
+title: VAT refunds and recoveries
+description: VAT refunds claimed, pending and blocked by entity and tax period, the input VAT behind them, and the refunds that have reached the bank.
+category: tax
+audience: [Tax, Treasury]
+tags: [VAT refund, input VAT, FTA, recoveries]
+default_period: all
+filters: [business, entity, return_status]
+sections:
+- title: Refunds
+  tiles:
+  - {measure: VAT_REFUND_PENDING}
+  - {measure: VAT_BLOCKED}
+  - {measure: CASH_RECEIPTS, label: "Refunds received in cash", filters: {cash_flow_category: [VAT refund received]}}
+  - {measure: INPUT_VAT}
+- title: Pending and blocked
+  charts:
+  - {id: pending_by_entity, title: "Refunds pending by legal entity", kind: bar, measures: [VAT_REFUND_PENDING], group_by: [entity], sort: value_desc}
+  - {id: refund_returns, title: "Refund returns by entity and period", kind: table, measures: [NET_VAT, VAT_REFUND_PENDING, VAT_BLOCKED], group_by: [entity, tax_period, return_status], filters: {return_status: [Refund claimed, Blocked, Refund received]}, sort: dimension}
+- title: Refunds received
+  charts:
+  - {id: refunds_by_quarter, title: "VAT refunds received by quarter", kind: column, measures: [CASH_RECEIPTS], group_by: [quarter], filters: {cash_flow_category: [VAT refund received]}}
+  - {id: input_vat_heatmap, title: "Recoverable input VAT by tax period and legal entity", kind: heatmap, measures: [INPUT_VAT], group_by: [tax_period], series: entity, limit: 200}

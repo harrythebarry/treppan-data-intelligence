@@ -1,0 +1,23 @@
+id: close_bank_reconciliation
+title: Bank reconciliation worklist
+description: Every bank line not yet signed off, by business, account, age and counterparty, starting with the lines that have no ledger document at all.
+category: close
+audience: [Financial control, Treasury operations]
+tags: [bank reconciliation, unmatched, worklist]
+filters: [business, entity, bank_name, account_type, reconciliation_state, age_bucket]
+sections:
+- title: Open items
+  tiles:
+  - {measure: UNRECONCILED_LINES}
+  - {measure: UNRECONCILED_AMOUNT}
+  - {measure: UNRECONCILED_LINES, label: "Lines with no ledger document", filters: {reconciliation_state: [No ledger document]}}
+  - {measure: UNRECONCILED_AMOUNT, label: "Open for more than 14 days", filters: {age_bucket: [15-30 days, Over 30 days]}}
+- title: Where they are
+  charts:
+  - {id: lines_by_business_state, title: "Unreconciled lines by business and state", kind: stacked_bar, measures: [UNRECONCILED_LINES], group_by: [business], series: reconciliation_state, limit: 200}
+  - {id: amount_by_age, title: "Unreconciled amount by age", kind: column, measures: [UNRECONCILED_AMOUNT], group_by: [age_bucket]}
+  - {id: amount_by_account, title: "Unreconciled amount by bank account", kind: bar, measures: [UNRECONCILED_AMOUNT], group_by: [bank_account], sort: value_desc}
+- title: Worklist
+  charts:
+  - {id: no_document, title: "Lines with no ledger document", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [bank_account, counterparty], filters: {reconciliation_state: [No ledger document]}, sort: value_desc}
+  - {id: by_counterparty, title: "Unreconciled lines by counterparty", kind: table, measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [counterparty, bank_account, age_bucket], sort: value_desc, limit: 200}

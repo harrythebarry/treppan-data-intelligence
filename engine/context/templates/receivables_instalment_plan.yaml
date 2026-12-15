@@ -1,0 +1,28 @@
+id: receivables_instalment_plan
+title: Instalment collections against plan
+description: How buyers are paying against their payment plans, by quarter, project, milestone and unit type, and whether late invoicing is holding collections back.
+category: receivables
+audience: [CFO, Collections, Project finance]
+tags: [payment plan, instalments, milestones, off-plan]
+default_period: year_to_date
+filters: [project, unit_type, milestone, invoicing_state]
+sections:
+- title: In the period
+  tiles:
+  - {measure: COLLECTIONS_PLAN}
+  - {measure: COLLECTIONS_ACTUAL}
+  - {measure: COLLECTIONS_SHORTFALL}
+  - {measure: COLLECTIONS_VS_PLAN}
+- title: Over time
+  charts:
+  - {id: plan_by_quarter, title: "Instalments due and collected by quarter", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [quarter], period: all}
+- title: By milestone, project and unit type
+  charts:
+  - {id: rate_by_milestone, title: "Collections against plan by milestone", kind: bar, measures: [COLLECTIONS_VS_PLAN], group_by: [milestone], sort: value_asc}
+  - {id: shortfall_heatmap, title: "Not yet collected, by project and milestone", kind: heatmap, measures: [COLLECTIONS_SHORTFALL], group_by: [project], series: milestone, limit: 200}
+  - {id: rate_by_unit_type, title: "Collections against plan by unit type", kind: bar, measures: [COLLECTIONS_VS_PLAN], group_by: [unit_type], sort: value_asc}
+- title: Invoicing discipline
+  description: An instalment invoiced after it falls due is harder to collect on time.
+  charts:
+  - {id: rate_by_invoicing, title: "Collections against plan, invoiced on time or late", kind: column, measures: [COLLECTIONS_VS_PLAN], group_by: [invoicing_state]}
+  - {id: invoicing_by_project, title: "Instalments due and not collected, by project and invoicing", kind: table, measures: [COLLECTIONS_PLAN, COLLECTIONS_SHORTFALL, COLLECTIONS_VS_PLAN], group_by: [project, invoicing_state], sort: dimension}

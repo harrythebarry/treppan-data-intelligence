@@ -1,0 +1,23 @@
+id: receivables_expected_receipts
+title: Expected customer receipts
+description: What customers should pay next. Invoices not yet due by due month and business, and payment-plan instalments falling due over the next thirteen weeks, by customer. A projection from open items.
+category: receivables
+audience: [Treasury, Collections]
+tags: [expected receipts, due dates, projection, cash planning]
+filters: [business, entity, project, customer_segment]
+sections:
+- title: What is coming
+  tiles:
+  - {measure: AR_OPEN, label: "Invoiced, not yet due", filters: {ageing_bucket: [Not due]}}
+  - {measure: SCHEDULED_RECEIPTS, label: "Instalments due in the next 13 weeks", period: next_13_weeks}
+  - {measure: AR_OVERDUE, label: "Already overdue"}
+- title: Invoices not yet due
+  charts:
+  - {id: not_due_by_month, title: "Invoices not yet due, by due month", kind: column, measures: [AR_OPEN], group_by: [due_month], filters: {ageing_bucket: [Not due]}}
+  - {id: not_due_by_business, title: "Invoices not yet due, by business", kind: bar, measures: [AR_OPEN], group_by: [business], filters: {ageing_bucket: [Not due]}, sort: value_desc}
+  - {id: not_due_customers, title: "Largest invoices not yet due", kind: table, measures: [AR_OPEN], group_by: [customer, business], filters: {ageing_bucket: [Not due]}, sort: value_desc, limit: 20}
+- title: Instalments falling due
+  description: A projection from open items, not a forecast.
+  charts:
+  - {id: instalments_by_week, title: "Instalments falling due, by week", kind: column, measures: [SCHEDULED_RECEIPTS], group_by: [due_week], period: next_13_weeks}
+  - {id: instalments_by_customer, title: "Largest instalments falling due", kind: table, measures: [SCHEDULED_RECEIPTS], group_by: [customer, project, milestone], period: next_13_weeks, sort: value_desc, limit: 25}

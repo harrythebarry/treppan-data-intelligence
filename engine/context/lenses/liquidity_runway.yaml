@@ -1,0 +1,37 @@
+# A data lens: a standing objective checked on every load. See docs/DATA_LENSES.md.
+id: liquidity_runway
+title: Liquidity runway
+objective: Free cash covers the next 13 weeks of committed outflows.
+polarity: risk
+owner: Treasury
+materiality_aed: 2000000
+budget: 2
+layers: [business]
+# The scheduled figures carry no controls of their own; payables and cash controls do.
+trust_from: [AP_OPEN, CASH_BALANCE]
+figures:
+  free_cash: {measure: FREE_CASH, window: as_of}
+  # Overdue payables count toward the need; arrears do not count toward cover.
+  payments_13w: {measure: SCHEDULED_PAYMENTS, window: {due_through_days: 91}}
+  receipts_13w: {measure: SCHEDULED_RECEIPTS, window: {due_between_days: [1, 91]}}
+  net_need: {expr: "payments_13w - receipts_13w", unit: AED}
+  coverage: {expr: "free_cash / net_need", unit: x}
+checks:
+- id: runway
+  title: Free cash short of 13 weeks' outflows
+  detector: threshold
+  figure: coverage
+  bands:
+  - {lt: 1.0, severity: high, impact: "net_need - free_cash"}
+  - {lt: 1.25, severity: watch, impact: "1.25 * net_need - free_cash"}
+  headline: "{slice}: free cash covers {value} the net outflows due in the next 13 weeks; {impact} short of the {threshold} band"
+- id: runway_shrinking
+  title: Runway shrinking since the last load
+  detector: change
+  figure: coverage
+  compare: previous_load
+  fires_when: {falls_by: 0.2}
+  only_when: {lt: 2.0}
+  severity: watch
+  impact: "(previous - value) * net_need"
+  headline: "{slice}: cover for the next 13 weeks fell from {previous} to {value} since the last load"

@@ -1,0 +1,30 @@
+id: projects_launch_treppan_living_prive
+title: Treppan Living Prive launch tracker
+description: How the latest launch is going. Units and value sold since launch, booking deposits paid into escrow, the channel mix, the first instalments, and early cost against budget.
+category: projects
+audience: [Development director, Sales director, CFO]
+tags: [launch, Treppan Living Prive, bookings, escrow]
+default_period: all
+filters: [unit_type, broker]
+sections:
+- title: Since launch
+  tiles:
+  - {measure: SALES_VALUE, filters: {project: [Treppan Living Prive]}}
+  - {measure: UNITS_SOLD, filters: {project: [Treppan Living Prive]}}
+  - {measure: COLLECTIONS_ACTUAL, label: "Collected from buyers", filters: {project: [Treppan Living Prive]}}
+  - {measure: COLLECTIONS_VS_PLAN, filters: {project: [Treppan Living Prive]}}
+  - {measure: ESCROW_BALANCE, filters: {project: [Treppan Living Prive]}}
+  - {measure: CASH_EXPOSURE, filters: {project: [Treppan Living Prive]}}
+- title: Sales
+  charts:
+  - {id: sales_by_month, title: "Sales value and units sold by month", kind: combo, measures: [SALES_VALUE, UNITS_SOLD], line: [UNITS_SOLD], group_by: [month], filters: {project: [Treppan Living Prive]}}
+  - {id: sales_by_channel, title: "Sales value by channel", kind: donut, measures: [SALES_VALUE], group_by: [broker], filters: {project: [Treppan Living Prive]}}
+  - {id: units_by_type, title: "Units sold by unit type", kind: bar, measures: [UNITS_SOLD], group_by: [unit_type], filters: {project: [Treppan Living Prive]}, sort: value_desc}
+- title: Cash
+  charts:
+  - {id: escrow_flows, title: "Paid into and released from escrow, by month", kind: column, measures: [CASH_RECEIPTS, CASH_PAYMENTS], group_by: [month], filters: {project: [Treppan Living Prive], account_type: [Escrow]}}
+  - {id: collections_by_milestone, title: "Instalments due and collected by milestone", kind: column, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL], group_by: [milestone], filters: {project: [Treppan Living Prive]}}
+- title: Cost
+  charts:
+  - {id: cost_by_package, title: "Budget and cost to date by cost package", kind: column, measures: [PROJECT_BUDGET, PROJECT_ACTUAL_COST], group_by: [cost_category], filters: {project: [Treppan Living Prive]}}
+  - {id: vendor_balances, title: "Open vendor and broker balances", kind: table, measures: [AP_OPEN, AP_DUE_30], group_by: [vendor], filters: {project: [Treppan Living Prive]}, sort: value_desc}

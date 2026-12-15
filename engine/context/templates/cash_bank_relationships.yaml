@@ -1,0 +1,26 @@
+id: cash_bank_relationships
+title: Bank relationships
+description: Cash, flows and open reconciliation items for each bank the group uses, to manage concentration and each banking relationship.
+category: cash
+audience: [Treasury, CFO]
+tags: [banks, concentration, counterparty risk]
+default_period: year_to_date
+filters: [business, entity, bank_name, account_type]
+sections:
+- title: Balances
+  tiles:
+  - {measure: CASH_BALANCE}
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: UNRECONCILED_AMOUNT}
+  charts:
+  - {id: balance_by_bank, title: "Cash by bank and account type", kind: stacked_bar, measures: [CASH_BALANCE], group_by: [bank_name], series: account_type, limit: 200}
+  - {id: share_by_bank, title: "Share of group cash by bank", kind: donut, measures: [CASH_BALANCE], group_by: [bank_name]}
+- title: Flows through each bank
+  charts:
+  - {id: flows_by_bank, title: "Receipts and payments by bank", kind: column, measures: [CASH_RECEIPTS, CASH_PAYMENTS], group_by: [bank_name]}
+  - {id: month_end_by_bank, title: "Month-end cash by bank", kind: line, measures: [CASH_CLOSING], group_by: [month], series: bank_name, period: last_12_months, limit: 200}
+- title: Accounts
+  charts:
+  - {id: accounts_by_bank, title: "Accounts at each bank", kind: table, measures: [CASH_BALANCE, FREE_CASH, RESTRICTED_CASH], group_by: [bank_name, bank_account], sort: value_desc}
+  - {id: unreconciled_by_bank, title: "Unreconciled lines by bank", kind: bar, measures: [UNRECONCILED_LINES], group_by: [bank_name], sort: value_desc}

@@ -1,0 +1,24 @@
+id: performance_project_profit
+title: Project profitability
+description: Revenue billed, cost of sales and margin for each development project, and the projects earning the least.
+category: performance
+audience: [Development director, CFO, Project finance]
+tags: [projects, margin, profitability, development]
+default_period: year_to_date
+filters: [entity, project]
+sections:
+- title: In the period
+  tiles:
+  - {measure: REVENUE, filters: {business: [Development]}}
+  - {measure: COST_OF_SALES, filters: {business: [Development]}}
+  - {measure: GROSS_MARGIN, filters: {business: [Development]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Development]}}
+- title: By project
+  charts:
+  - {id: margin_pct_by_project, title: "Gross margin percentage by project, lowest first", kind: bar, measures: [GROSS_MARGIN_PCT], group_by: [project], filters: {business: [Development]}, sort: value_asc}
+  - {id: statement_by_project, title: "Revenue, cost of sales and margin by project", kind: table, measures: [REVENUE, COST_OF_SALES, GROSS_MARGIN, GROSS_MARGIN_PCT], group_by: [project], filters: {business: [Development]}, sort: value_desc}
+  - {id: result_by_project, title: "Net result by project", kind: bar, measures: [NET_RESULT], group_by: [project], filters: {business: [Development]}, sort: value_asc, note: "Overheads not charged to a project appear without a project."}
+- title: Over time
+  charts:
+  - {id: revenue_by_quarter_project, title: "Revenue by quarter and project", kind: stacked_bar, measures: [REVENUE], group_by: [quarter], series: project, filters: {business: [Development]}, period: all, limit: 200}
+  - {id: margin_by_quarter, title: "Gross margin and margin percentage by quarter", kind: combo, measures: [GROSS_MARGIN, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [quarter], filters: {business: [Development]}, period: all}

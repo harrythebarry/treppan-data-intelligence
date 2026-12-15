@@ -1,0 +1,31 @@
+# A data lens: a standing objective checked on every load. See docs/DATA_LENSES.md.
+id: cash_opportunities
+title: Cash opportunities
+objective: Find cash the group can put to work or release.
+polarity: opportunity
+owner: Treasury
+materiality_aed: 5000000
+budget: 2
+layers: []
+use_figures: liquidity_runway
+figures:
+  surplus: {expr: "free_cash - 1.25 * max(net_need, 0)", unit: AED}
+checks:
+- id: idle_free_cash
+  title: Free cash above the 13-week need
+  detector: threshold
+  figure: surplus
+  bands: [{gt: 0, severity: info}]
+  impact: surplus
+  headline: "Free cash is {impact} above the next 13 weeks' net outflows plus a 25% buffer"
+- id: blocked_vat_refunds
+  title: Blocked VAT refunds
+  detector: threshold
+  measure: VAT_BLOCKED
+  window: as_of
+  layers: [business]
+  materiality_aed: 250000
+  bands: [{gt: 0, severity: watch}]
+  impact: VAT_BLOCKED
+  evidence: drill
+  headline: "{impact} of VAT refunds is blocked in {slice}; clearing the reason releases it"

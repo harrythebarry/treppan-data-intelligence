@@ -1,0 +1,34 @@
+id: business_facilities_management
+title: Facilities Management
+description: Fakhruddin Facilities Management on one page. Service revenue and margin, the labour and supplier payments behind its cost, client receivables and cash.
+category: business
+audience: [Facilities Management general manager, Business finance manager]
+tags: [Facilities Management, services, clients]
+default_period: year_to_date
+filters: [entity, ageing_bucket, vendor_category, cash_flow_category]
+sections:
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Facilities Management]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Facilities Management]}}
+  - {measure: OPERATING_COST, filters: {business: [Facilities Management]}}
+  - {measure: NET_RESULT, filters: {business: [Facilities Management]}}
+- title: Working capital
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Facilities Management]}}
+  - {measure: AR_OVERDUE, filters: {business: [Facilities Management]}}
+  - {measure: DSO, filters: {business: [Facilities Management]}}
+  - {measure: AP_OPEN, filters: {business: [Facilities Management]}}
+- title: Revenue and result
+  charts:
+  - {id: revenue_result_by_month, title: "Revenue and net result by month", kind: combo, measures: [REVENUE, NET_RESULT], line: [NET_RESULT], group_by: [month], filters: {business: [Facilities Management]}, period: last_12_months}
+  - {id: cost_by_account, title: "Operating cost by account", kind: bar, measures: [OPERATING_COST], group_by: [account_name], filters: {business: [Facilities Management], account_name: [Payroll, Rent and utilities, Marketing, Professional fees, IT and software, Bank charges]}, sort: value_desc}
+- title: Clients
+  charts:
+  - {id: receipts_by_client, title: "Largest clients by cash received", kind: bar, measures: [CASH_RECEIPTS], group_by: [counterparty], filters: {business: [Facilities Management], cash_flow_category: [Customer collections]}, sort: value_desc, limit: 10}
+  - {id: receivables_by_age, title: "Client receivables by age", kind: column, measures: [AR_OPEN], group_by: [ageing_bucket], filters: {business: [Facilities Management]}}
+  - {id: overdue_clients, title: "Clients with overdue balances", kind: table, measures: [AR_OVERDUE, AR_OPEN], group_by: [customer], filters: {business: [Facilities Management]}, sort: value_desc, limit: 15}
+- title: Labour and suppliers
+  charts:
+  - {id: paid_by_counterparty, title: "Largest payments", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {business: [Facilities Management]}, sort: value_desc, limit: 8}
+  - {id: owed_by_vendor, title: "Owed by vendor", kind: bar, measures: [AP_OPEN], group_by: [vendor], filters: {business: [Facilities Management]}, sort: value_desc}

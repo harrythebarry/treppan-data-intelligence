@@ -1,0 +1,28 @@
+id: projects_funding_outlook
+title: Development funding outlook
+description: Whether each project can pay for the rest of its build from escrow and buyer instalments, what falls due over the next thirteen weeks, and the shareholder funding received so far.
+category: projects
+audience: [CFO, Treasury, Board]
+tags: [funding, exposure, escrow, shareholder funding]
+default_period: all
+filters: [project, project_status]
+sections:
+- title: Funding position today
+  tiles:
+  - {measure: COST_TO_COMPLETE}
+  - {measure: ESCROW_BALANCE}
+  - {measure: UNCOLLECTED_INSTALMENTS}
+  - {measure: CASH_EXPOSURE}
+  - {measure: CASH_RECEIPTS, label: "Shareholder funding received", filters: {business: [Development], cash_flow_category: [Shareholder funding]}}
+- title: Remaining build
+  charts:
+  - {id: remaining_by_project, title: "Cost to complete by project", kind: bar, measures: [COST_TO_COMPLETE], group_by: [project], sort: value_desc}
+  - {id: exposure_by_status, title: "Cash exposure by project status", kind: bar, measures: [CASH_EXPOSURE], group_by: [project_status], sort: value_desc, note: "Positive is a funding gap. Proposed definition, awaiting the CFO's agreement."}
+- title: Next thirteen weeks
+  description: A projection from open items, not a forecast.
+  charts:
+  - {id: receipts_by_project, title: "Instalments falling due, by project", kind: bar, measures: [SCHEDULED_RECEIPTS], group_by: [project], period: next_13_weeks, sort: value_desc}
+  - {id: payments_by_project, title: "Vendor invoices falling due, by project", kind: bar, measures: [SCHEDULED_PAYMENTS], group_by: [project], filters: {business: [Development]}, period: next_13_weeks, sort: value_desc}
+- title: Shareholder funding
+  charts:
+  - {id: funding_by_month, title: "Shareholder funding received by month", kind: column, measures: [CASH_RECEIPTS], group_by: [month], filters: {business: [Development], cash_flow_category: [Shareholder funding]}}

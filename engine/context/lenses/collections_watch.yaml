@@ -1,0 +1,32 @@
+# A data lens: a standing objective checked on every load. See docs/DATA_LENSES.md.
+id: collections_watch
+title: Collections against plan
+objective: Every project collects at least 90% of the instalments due in each month.
+polarity: risk
+owner: Receivables
+materiality_aed: 1000000
+budget: 3
+layers: [business, project]
+checks:
+- id: monthly_collections_below_plan
+  title: Month collected below plan
+  detector: threshold
+  measure: COLLECTIONS_VS_PLAN
+  window: {complete_months: 3}
+  bands:
+  - {lt: 75, severity: high}
+  - {lt: 90, severity: watch}
+  impact: COLLECTIONS_SHORTFALL
+  explain_with: breakdown
+  headline: "{slice} collected {value} of the {window} plan; {impact} short"
+- id: severe_arrears_rising
+  title: Arrears over 90 days rising
+  detector: mix
+  measure: AR_OVERDUE_90
+  of: AR_OVERDUE
+  window: as_of
+  compare: previous_load
+  fires_when: {rises_by_pp: 5}
+  severity: watch
+  explain_with: decompose
+  headline: "{slice}: arrears over 90 days rose to {value} of overdue receivables, from {previous}"

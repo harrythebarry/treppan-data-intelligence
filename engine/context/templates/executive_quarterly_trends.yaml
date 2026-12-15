@@ -1,0 +1,22 @@
+id: executive_quarterly_trends
+title: Quarter-by-quarter trends
+description: How revenue, margin, cost, cash and collections have moved each quarter since January 2025, with unit sales back to the first launches.
+category: executive
+audience: [Board, CFO, FP&A]
+tags: [trend, quarterly, history, year on year]
+default_period: all
+filters: [business, entity, project]
+sections:
+- title: Profit
+  charts:
+  - {id: revenue_margin_by_quarter, title: "Revenue and gross margin percentage by quarter", kind: combo, measures: [REVENUE, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [quarter]}
+  - {id: result_by_quarter, title: "Net result by quarter", kind: column, measures: [NET_RESULT], group_by: [quarter]}
+  - {id: cost_by_quarter, title: "Cost of sales and operating cost by quarter", kind: stacked_bar, measures: [COST_OF_SALES, OPERATING_COST], group_by: [quarter]}
+- title: Cash
+  charts:
+  - {id: cash_by_quarter, title: "Receipts, payments and net cash by quarter", kind: combo, measures: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT], line: [NET_CASH_MOVEMENT], group_by: [quarter]}
+  - {id: month_end_cash, title: "Month-end cash since January 2025", kind: line, measures: [CASH_CLOSING], group_by: [month]}
+- title: Sales and collections
+  charts:
+  - {id: collections_by_quarter, title: "Instalments due and collected by quarter", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [quarter]}
+  - {id: sales_by_quarter, title: "Unit sales by quarter since the first launches", kind: combo, measures: [SALES_VALUE, UNITS_SOLD], line: [UNITS_SOLD], group_by: [quarter], note: "Sale contracts go back to 2021; the ledger starts in January 2025."}

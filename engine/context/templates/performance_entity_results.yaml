@@ -1,0 +1,23 @@
+id: performance_entity_results
+title: Results by legal entity
+description: Revenue, result, cash and open balances for each legal entity, including the UK entity, for statutory reporting and entity reviews.
+category: performance
+audience: [Group controller, Statutory reporting, Tax]
+tags: [legal entity, statutory, subsidiaries, UK]
+default_period: year_to_date
+filters: [entity, business]
+sections:
+- title: Results
+  charts:
+  - {id: statement_by_entity, title: "Income statement by legal entity", kind: table, measures: [REVENUE, COST_OF_SALES, OPERATING_COST, NET_RESULT], group_by: [entity], sort: value_desc}
+  - {id: result_by_entity, title: "Net result by legal entity", kind: bar, measures: [NET_RESULT], group_by: [entity], sort: value_asc}
+  - {id: result_by_quarter_entity, title: "Net result by quarter and legal entity", kind: heatmap, measures: [NET_RESULT], group_by: [quarter], series: entity, period: all, limit: 200}
+- title: Balances
+  charts:
+  - {id: cash_by_entity, title: "Free and restricted cash by legal entity", kind: stacked_bar, measures: [FREE_CASH, RESTRICTED_CASH], group_by: [entity]}
+  - {id: receivables_by_entity, title: "Receivables by legal entity", kind: table, measures: [AR_OPEN, AR_OVERDUE, DSO], group_by: [entity], sort: value_desc}
+  - {id: payables_by_entity, title: "Payables by legal entity", kind: table, measures: [AP_OPEN, AP_OVERDUE, DPO], group_by: [entity], sort: value_desc}
+- title: VAT and close
+  charts:
+  - {id: net_vat_by_entity, title: "Net VAT by legal entity", kind: bar, measures: [NET_VAT], group_by: [entity], sort: value_desc, note: "A negative figure is a refund position."}
+  - {id: open_periods_by_entity, title: "Periods not closed by legal entity", kind: bar, measures: [OPEN_PERIODS], group_by: [entity], sort: value_desc}

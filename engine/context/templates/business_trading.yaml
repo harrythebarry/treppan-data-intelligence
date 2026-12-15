@@ -1,0 +1,38 @@
+id: business_trading
+title: Trading
+description: Fakhruddin Trading on one page. Goods sales and margin, the trade debtor book and its age, supplier payables and cash, and the VAT returns.
+category: business
+audience: [Trading general manager, Business finance manager]
+tags: [Trading, goods, trade debtors]
+default_period: year_to_date
+filters: [entity, ageing_bucket, vendor_category, cash_flow_category]
+sections:
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Trading]}}
+  - {measure: GROSS_MARGIN, filters: {business: [Trading]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Trading]}}
+  - {measure: NET_RESULT, filters: {business: [Trading]}}
+- title: Working capital
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Trading]}}
+  - {measure: AR_OVERDUE, filters: {business: [Trading]}}
+  - {measure: DSO, filters: {business: [Trading]}}
+  - {measure: AP_DUE_30, filters: {business: [Trading]}}
+  - {measure: DPO, filters: {business: [Trading]}}
+- title: Sales and margin
+  charts:
+  - {id: revenue_margin_by_month, title: "Revenue and gross margin percentage by month", kind: combo, measures: [REVENUE, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [month], filters: {business: [Trading]}, period: last_12_months}
+  - {id: result_by_quarter, title: "Net result by quarter", kind: column, measures: [NET_RESULT], group_by: [quarter], filters: {business: [Trading]}, period: all}
+- title: Trade debtors
+  charts:
+  - {id: debtors_by_age, title: "Trade debtors by age", kind: column, measures: [AR_OPEN], group_by: [ageing_bucket], filters: {business: [Trading]}}
+  - {id: overdue_customers, title: "Customers with overdue balances", kind: table, measures: [AR_OVERDUE, AR_OVERDUE_90, AR_OPEN], group_by: [customer], filters: {business: [Trading]}, sort: value_desc, limit: 15}
+- title: Suppliers
+  charts:
+  - {id: owed_by_supplier, title: "Owed by supplier", kind: bar, measures: [AP_OPEN], group_by: [vendor], filters: {business: [Trading]}, sort: value_desc, limit: 8}
+  - {id: paid_by_supplier, title: "Paid to suppliers", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {business: [Trading], cash_flow_category: [Supplier payments]}, sort: value_desc, limit: 8}
+- title: Cash and VAT
+  charts:
+  - {id: net_cash_by_month, title: "Net cash movement by month", kind: column, measures: [NET_CASH_MOVEMENT], group_by: [month], filters: {business: [Trading]}, period: last_12_months}
+  - {id: vat_returns, title: "VAT returns", kind: table, measures: [NET_VAT, VAT_VARIANCE], group_by: [tax_period, return_status], filters: {business: [Trading]}, period: all, sort: dimension}

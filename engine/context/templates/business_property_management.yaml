@@ -1,0 +1,33 @@
+id: business_property_management
+title: Property Management
+description: Fakhruddin Property Management on one page. Management fee revenue, operating cost by account with payroll to the fore, what landlord accounts owe, and cash.
+category: business
+audience: [Property Management general manager, Business finance manager]
+tags: [Property Management, management fees, landlords]
+default_period: year_to_date
+filters: [entity, ageing_bucket, cash_flow_category]
+sections:
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Property Management]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Property Management]}}
+  - {measure: OPERATING_COST, filters: {business: [Property Management]}}
+  - {measure: NET_RESULT, filters: {business: [Property Management]}}
+- title: Working capital
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Property Management]}}
+  - {measure: AR_OVERDUE, filters: {business: [Property Management]}}
+  - {measure: AR_OVERDUE_90, filters: {business: [Property Management]}}
+  - {measure: DSO, filters: {business: [Property Management]}}
+- title: Fees and cost
+  charts:
+  - {id: fees_by_month, title: "Management fee revenue by month", kind: column, measures: [REVENUE], group_by: [month], filters: {business: [Property Management]}, period: last_12_months}
+  - {id: cost_by_month_account, title: "Operating cost by month and account", kind: stacked_bar, measures: [OPERATING_COST], group_by: [month], series: account_name, filters: {business: [Property Management], account_name: [Payroll, Rent and utilities, Marketing, Professional fees, IT and software, Bank charges]}, period: last_12_months, limit: 200}
+  - {id: cost_share, title: "Where operating cost goes", kind: donut, measures: [OPERATING_COST], group_by: [account_name], filters: {business: [Property Management], account_name: [Payroll, Rent and utilities, Marketing, Professional fees, IT and software, Bank charges]}}
+- title: Landlord accounts
+  charts:
+  - {id: receivables_by_age, title: "Landlord receivables by age", kind: column, measures: [AR_OPEN], group_by: [ageing_bucket], filters: {business: [Property Management]}}
+  - {id: overdue_landlords, title: "Landlord accounts with overdue balances", kind: table, measures: [AR_OVERDUE, AR_OVERDUE_90, AR_OPEN], group_by: [customer], filters: {business: [Property Management]}, sort: value_desc, limit: 20}
+- title: Cash
+  charts:
+  - {id: cash_by_month, title: "Receipts, payments and net cash by month", kind: combo, measures: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT], line: [NET_CASH_MOVEMENT], group_by: [month], filters: {business: [Property Management]}, period: last_12_months}

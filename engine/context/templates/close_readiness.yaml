@@ -1,0 +1,25 @@
+id: close_readiness
+title: Month-end close readiness
+description: Is last month ready to close? Periods still open by entity, bank lines not signed off, VAT differences and disputed invoices, beside the reconciliation checks on this load.
+category: close
+audience: [Controller, Financial control]
+tags: [month end, close, checklist, controls]
+default_period: last_month
+filters: [business, entity]
+panels: [controls]
+sections:
+- title: Checklist
+  tiles:
+  - {measure: OPEN_PERIODS}
+  - {measure: UNRECONCILED_LINES}
+  - {measure: UNRECONCILED_LINES, label: "Bank lines with no ledger document", filters: {reconciliation_state: [No ledger document]}}
+  - {measure: VAT_VARIANCE, label: "VAT ledger less returns", period: all}
+  - {measure: AR_OPEN, label: "Disputed customer invoices", filters: {invoice_status: [Disputed]}}
+- title: Close calendar
+  charts:
+  - {id: close_calendar, title: "Periods not closed, by month and legal entity", kind: heatmap, measures: [OPEN_PERIODS], group_by: [month], series: entity, note: "A filled cell is a month that has ended and is not yet closed.", limit: 200}
+- title: Open items by entity
+  charts:
+  - {id: unreconciled_by_entity, title: "Unreconciled bank lines by legal entity", kind: bar, measures: [UNRECONCILED_LINES], group_by: [entity], sort: value_desc}
+  - {id: vat_variance_by_return, title: "VAT ledger less returns, by entity and period", kind: table, measures: [VAT_VARIANCE], group_by: [entity, tax_period], period: all, sort: value_asc, limit: 10}
+  - {id: result_by_entity, title: "Net result by legal entity in the month", kind: bar, measures: [NET_RESULT], group_by: [entity], sort: value_asc}

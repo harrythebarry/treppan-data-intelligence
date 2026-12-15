@@ -1,0 +1,25 @@
+id: receivables_credit_risk
+title: Customer concentration and credit risk
+description: How concentrated the receivables book is, which customers and segments carry the oldest debt, and which invoices are in dispute.
+category: receivables
+audience: [CFO, Credit committee]
+tags: [concentration, credit risk, disputes, segments]
+filters: [business, entity, project, customer_segment, invoice_status]
+sections:
+- title: Book today
+  tiles:
+  - {measure: AR_OPEN}
+  - {measure: AR_OVERDUE_90}
+  - {measure: AR_OPEN, label: "Disputed invoices", filters: {invoice_status: [Disputed]}}
+  - {measure: DSO}
+- title: Concentration
+  charts:
+  - {id: largest_balances, title: "Largest customer balances", kind: treemap, measures: [AR_OPEN], group_by: [customer], sort: value_desc, limit: 25}
+  - {id: book_by_segment, title: "Receivables by customer segment", kind: donut, measures: [AR_OPEN], group_by: [customer_segment]}
+- title: Oldest debt
+  charts:
+  - {id: segment_by_age, title: "Customer segments by age of debt", kind: stacked_bar, measures: [AR_OPEN], group_by: [customer_segment], series: ageing_bucket, limit: 200}
+  - {id: oldest_customers, title: "Customers owing for more than 90 days", kind: bar, measures: [AR_OVERDUE_90], group_by: [customer], sort: value_desc, limit: 15}
+- title: Disputes
+  charts:
+  - {id: disputed_invoices, title: "Disputed invoices by customer and unit", kind: table, measures: [AR_OPEN, AR_OVERDUE], group_by: [customer, project, unit], filters: {invoice_status: [Disputed]}, sort: value_desc}

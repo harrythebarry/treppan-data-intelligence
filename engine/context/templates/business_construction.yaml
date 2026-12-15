@@ -1,0 +1,38 @@
+id: business_construction
+title: Construction
+description: Fakhruddin Contracting on one page. Contract revenue, margin and result, billings due from contract clients, subcontractor payables, shareholder funding and blocked VAT refunds.
+category: business
+audience: [Construction managing director, CFO]
+tags: [Construction, contracting, subcontractors]
+default_period: year_to_date
+filters: [entity, ageing_bucket, vendor_category, cash_flow_category]
+sections:
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Construction]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Construction]}}
+  - {measure: OPERATING_COST, filters: {business: [Construction]}}
+  - {measure: NET_RESULT, filters: {business: [Construction]}}
+- title: Cash and balances
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Construction]}}
+  - {measure: CASH_RECEIPTS, label: "Shareholder funding received", filters: {business: [Construction], cash_flow_category: [Shareholder funding]}}
+  - {measure: AR_OPEN, label: "Billed to contract clients", filters: {business: [Construction]}}
+  - {measure: AP_OPEN, filters: {business: [Construction]}}
+  - {measure: VAT_BLOCKED, filters: {business: [Construction]}}
+- title: Margin
+  charts:
+  - {id: margin_by_month, title: "Revenue, cost of sales and margin percentage by month", kind: combo, measures: [REVENUE, COST_OF_SALES, GROSS_MARGIN_PCT], line: [GROSS_MARGIN_PCT], group_by: [month], filters: {business: [Construction]}, period: last_12_months}
+  - {id: result_by_month, title: "Net result by month", kind: column, measures: [NET_RESULT], group_by: [month], filters: {business: [Construction]}, period: last_12_months}
+  - {id: cost_by_account, title: "Operating cost by account", kind: bar, measures: [OPERATING_COST], group_by: [account_name], filters: {business: [Construction], account_name: [Payroll, Rent and utilities, Marketing, Professional fees, IT and software, Bank charges]}, sort: value_desc}
+- title: Contract clients
+  charts:
+  - {id: owed_by_client, title: "Owed by contract client", kind: bar, measures: [AR_OPEN], group_by: [customer], filters: {business: [Construction]}, sort: value_desc}
+  - {id: billed_by_due_month, title: "Billings falling due, by month and client", kind: stacked_bar, measures: [AR_OPEN], group_by: [due_month], series: customer, filters: {business: [Construction], ageing_bucket: [Not due]}, limit: 200}
+- title: Subcontractors and suppliers
+  charts:
+  - {id: owed_by_vendor, title: "Owed by vendor", kind: bar, measures: [AP_OPEN], group_by: [vendor], filters: {business: [Construction]}, sort: value_desc}
+  - {id: paid_by_counterparty, title: "Largest payments", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {business: [Construction]}, sort: value_desc, limit: 8}
+- title: Cash
+  charts:
+  - {id: cash_by_month, title: "Receipts, payments and net cash by month", kind: combo, measures: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT], line: [NET_CASH_MOVEMENT], group_by: [month], filters: {business: [Construction]}, period: last_12_months}

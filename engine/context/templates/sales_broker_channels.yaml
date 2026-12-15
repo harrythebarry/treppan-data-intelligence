@@ -1,0 +1,27 @@
+id: sales_broker_channels
+title: Broker and direct sales
+description: Which channels sell the units, direct or through each broker network, what they sell, and the commission owed and paid to them.
+category: sales
+audience: [Sales director, CFO, Payables]
+tags: [brokers, channels, commission, agents]
+default_period: year_to_date
+filters: [project, unit_type, broker]
+sections:
+- title: In the period
+  tiles:
+  - {measure: SALES_VALUE}
+  - {measure: UNITS_SOLD}
+  - {measure: CASH_PAYMENTS, label: "Commission paid", filters: {cash_flow_category: [Sales commission]}}
+  - {measure: AP_OPEN, label: "Commission owed to brokers", filters: {vendor_category: [Sales broker]}}
+- title: Channel share
+  charts:
+  - {id: value_by_channel, title: "Sales value by channel", kind: donut, measures: [SALES_VALUE], group_by: [broker]}
+  - {id: units_by_channel, title: "Units sold by channel", kind: bar, measures: [UNITS_SOLD], group_by: [broker], sort: value_desc}
+  - {id: channel_by_project, title: "Sales value by project and channel", kind: stacked_bar, measures: [SALES_VALUE], group_by: [project], series: broker, limit: 200}
+- title: Over time
+  charts:
+  - {id: channel_by_quarter, title: "Sales value by quarter and channel", kind: stacked_bar, measures: [SALES_VALUE], group_by: [quarter], series: broker, period: all, limit: 200}
+- title: Commission
+  charts:
+  - {id: commission_owed, title: "Commission owed by broker", kind: table, measures: [AP_OPEN, AP_OVERDUE, AP_DUE_30], group_by: [vendor], filters: {vendor_category: [Sales broker]}, sort: value_desc}
+  - {id: commission_paid_by_month, title: "Commission paid by month", kind: column, measures: [CASH_PAYMENTS], group_by: [month], filters: {cash_flow_category: [Sales commission]}, period: last_12_months}

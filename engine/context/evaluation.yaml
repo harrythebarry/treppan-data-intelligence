@@ -1,0 +1,56 @@
+# Forty finance questions for Ask. Each has the route a good answer takes and either the KPI
+# request the planner should produce, the exploratory SQL that answers it, or the intent
+# (unsupported or glossary). Offline evaluation runs every request and query on the active
+# load; --ai evaluation scores the model's route, measure choice and figure separately.
+questions:
+# Certified: one catalogue KPI, perhaps filtered.
+- {id: Q01, question: "What is our cash balance?", route: certified, request: {measures: [CASH_BALANCE]}}
+- {id: Q02, question: "How much free cash do we have?", route: certified, request: {measures: [FREE_CASH]}}
+- {id: Q03, question: "How much cash is held in escrow and retention accounts?", route: certified, request: {measures: [RESTRICTED_CASH]}}
+- {id: Q04, question: "What are receivables outstanding?", route: certified, request: {measures: [AR_OPEN]}}
+- {id: Q05, question: "How much of our receivables is overdue?", route: certified, request: {measures: [AR_OVERDUE]}}
+- {id: Q06, question: "How much has been overdue for more than 90 days?", route: certified, request: {measures: [AR_OVERDUE_90]}}
+- {id: Q07, question: "What is our days sales outstanding?", route: certified, request: {measures: [DSO]}}
+- {id: Q08, question: "How are collections running against plan this quarter?", route: certified, request: {measures: [COLLECTIONS_VS_PLAN], period: this_quarter}}
+- {id: Q09, question: "How much do we owe vendors?", route: certified, request: {measures: [AP_OPEN]}}
+- {id: Q10, question: "How much falls due to vendors in the next 30 days?", route: certified, request: {measures: [AP_DUE_30]}}
+- {id: Q11, question: "What is revenue year to date?", route: certified, request: {measures: [REVENUE], period: year_to_date}}
+- {id: Q12, question: "What is the group's net result this quarter?", route: certified, request: {measures: [NET_RESULT], period: this_quarter}}
+- {id: Q13, question: "What is the gross margin percentage year to date?", route: certified, request: {measures: [GROSS_MARGIN_PCT], period: year_to_date}}
+- {id: Q14, question: "What was the value of unit sales last month?", route: certified, request: {measures: [SALES_VALUE], period: last_month}}
+- {id: Q15, question: "How many bank lines are unreconciled?", route: certified, request: {measures: [UNRECONCILED_LINES]}}
+- {id: Q16, question: "How much VAT refund is blocked?", route: certified, request: {measures: [VAT_BLOCKED]}}
+- {id: Q17, question: "What is the cash exposure on Treppan Tower?", route: certified, request: {measures: [CASH_EXPOSURE], filters: {project: [Treppan Tower]}}}
+- {id: Q18, question: "What do customers owe us on Lake Central?", route: certified, request: {measures: [AR_OPEN], filters: {project: [Lake Central]}}}
+- {id: Q19, question: "How many accounting periods are still open?", route: certified, request: {measures: [OPEN_PERIODS]}}
+- {id: Q20, question: "What is net cash movement this month?", route: certified, request: {measures: [NET_CASH_MOVEMENT], period: this_month}}
+# Composed: catalogue measures in a cut nobody saved.
+- {id: Q21, question: "Which project should I worry about on cash?", route: composed, request: {measures: [CASH_EXPOSURE], group_by: [project], sort: value_desc}}
+- {id: Q22, question: "Where am I losing money this quarter?", route: composed, request: {measures: [NET_RESULT], group_by: [business], sort: value_asc, period: this_quarter}}
+- {id: Q23, question: "How do this month's sales compare with the last ten months?", route: composed, request: {measures: [SALES_VALUE, UNITS_SOLD], group_by: [month], period: last_12_months}}
+- {id: Q24, question: "Which VAT returns are blocked and why?", route: composed, request: {measures: [VAT_BLOCKED], group_by: [entity, tax_period, blocked_reason]}}
+- {id: Q25, question: "Which bank accounts have unreconciled transactions?", route: composed, request: {measures: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT], group_by: [bank_account], sort: value_desc}}
+- {id: Q26, question: "Who are the largest sources of cash in this year?", route: composed, request: {measures: [CASH_RECEIPTS], group_by: [counterparty], sort: value_desc, limit: 10, period: year_to_date}}
+- {id: Q27, question: "How old are our receivables?", route: composed, request: {measures: [AR_OPEN], group_by: [ageing_bucket]}}
+- {id: Q28, question: "Show collections against plan by month for the last twelve months", route: composed, request: {measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], group_by: [month], period: last_12_months}}
+- {id: Q29, question: "Which ten vendors do we owe the most?", route: composed, request: {measures: [AP_OPEN], group_by: [vendor], sort: value_desc, limit: 10}}
+- {id: Q30, question: "Show revenue by business year to date", route: composed, request: {measures: [REVENUE], group_by: [business], period: year_to_date}}
+- {id: Q31, question: "Which projects have the most cost still to complete?", route: composed, request: {measures: [COST_TO_COMPLETE], group_by: [project], sort: value_desc}}
+- {id: Q32, question: "What receipts and payments are scheduled over the next 13 weeks?", route: composed, request: {measures: [SCHEDULED_RECEIPTS, SCHEDULED_PAYMENTS], group_by: [due_week], period: next_13_weeks}}
+- {id: Q33, question: "Which customers on Treppan Tower are most overdue?", route: composed, request: {measures: [AR_OVERDUE], group_by: [customer], filters: {project: [Treppan Tower]}, sort: value_desc, limit: 10}}
+- {id: Q34, question: "Show month-end cash for the last twelve months", route: composed, request: {measures: [CASH_CLOSING], group_by: [month], period: last_12_months}}
+# Exploratory: the catalogue cannot express these; SQL on the views, labelled.
+- id: Q35
+  question: "Show receivables over 60 days by unit for Treppan Tower"
+  route: exploratory
+  sql: SELECT unit, customer, SUM(open_aed) AS outstanding_aed FROM analytics.v_receivables WHERE project_name = :project AND days_overdue > 60 AND open_aed > 0 GROUP BY unit, customer ORDER BY outstanding_aed DESC LIMIT 50
+  parameters: {project: Treppan Tower}
+- id: Q36
+  question: "Which overdue invoices have had no receipt at all?"
+  route: exploratory
+  sql: SELECT invoice_no, customer, project_name, days_overdue, open_aed FROM analytics.v_receivables WHERE overdue_aed > 0 AND received_aed = 0 ORDER BY open_aed DESC LIMIT 50
+# Outside the ledger or a definition.
+- {id: Q37, question: "Forecast revenue for next year", intent: unsupported}
+- {id: Q38, question: "What is the market value of our land bank?", intent: unsupported}
+- {id: Q39, question: "Draft an email to the customers who are overdue", intent: unsupported}
+- {id: Q40, question: "What does days sales outstanding mean?", intent: glossary}

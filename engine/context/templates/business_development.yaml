@@ -1,0 +1,42 @@
+id: business_development
+title: Development
+description: The development business on one page for its managing director. Unit sales, instalment collections, free and escrow cash, project cost and funding, and the result.
+category: business
+audience: [Development managing director, CFO]
+tags: [Development, off-plan, projects]
+default_period: year_to_date
+filters: [entity, project, unit_type, cash_flow_category]
+sections:
+- title: Sales and collections
+  tiles:
+  - {measure: SALES_VALUE, filters: {business: [Development]}}
+  - {measure: UNITS_SOLD, filters: {business: [Development]}}
+  - {measure: COLLECTIONS_VS_PLAN, filters: {business: [Development]}}
+  - {measure: AR_OVERDUE, filters: {business: [Development]}}
+  charts:
+  - {id: sales_by_project, title: "Sales value by project", kind: bar, measures: [SALES_VALUE], group_by: [project], filters: {business: [Development]}, sort: value_desc}
+  - {id: collections_by_month, title: "Instalments due and collected by month", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [month], filters: {business: [Development]}, period: last_12_months}
+- title: Cash
+  tiles:
+  - {measure: FREE_CASH, filters: {business: [Development]}}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash", filters: {business: [Development]}}
+  - {measure: NET_CASH_MOVEMENT, filters: {business: [Development]}}
+  charts:
+  - {id: month_end_by_type, title: "Month-end cash by account type", kind: stacked_bar, measures: [CASH_CLOSING], group_by: [month], series: account_type, filters: {business: [Development]}, period: last_12_months, limit: 200}
+  - {id: payments_by_category, title: "Payments by category", kind: bar, measures: [CASH_PAYMENTS], group_by: [cash_flow_category], filters: {business: [Development], direction: [Payment]}, sort: value_desc}
+- title: Projects
+  tiles:
+  - {measure: COST_TO_COMPLETE, filters: {business: [Development]}}
+  - {measure: BUDGET_USED_PCT, filters: {business: [Development]}}
+  - {measure: CASH_EXPOSURE, filters: {business: [Development]}}
+  charts:
+  - {id: exposure_by_project, title: "Cash exposure by project", kind: bar, measures: [CASH_EXPOSURE], group_by: [project], filters: {business: [Development]}, sort: value_desc, note: "Positive is a funding gap. Proposed definition, awaiting the CFO's agreement."}
+  - {id: used_by_project, title: "Budget used by project", kind: bar, measures: [BUDGET_USED_PCT], group_by: [project], filters: {business: [Development]}, sort: value_desc}
+- title: Result
+  tiles:
+  - {measure: REVENUE, filters: {business: [Development]}}
+  - {measure: GROSS_MARGIN_PCT, filters: {business: [Development]}}
+  - {measure: OPERATING_COST, filters: {business: [Development]}}
+  - {measure: NET_RESULT, filters: {business: [Development]}}
+  charts:
+  - {id: result_by_project, title: "Net result by project", kind: bar, measures: [NET_RESULT], group_by: [project], filters: {business: [Development]}, sort: value_asc, note: "Overheads not charged to a project appear without a project."}

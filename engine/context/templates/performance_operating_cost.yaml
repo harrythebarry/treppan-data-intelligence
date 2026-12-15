@@ -1,0 +1,26 @@
+id: performance_operating_cost
+title: Operating cost and overheads
+description: Payroll, marketing, rent, professional fees and other running costs by business and month, to keep overheads in check.
+category: performance
+audience: [Controller, FP&A, COO]
+tags: [overheads, opex, payroll, cost control]
+default_period: year_to_date
+filters: [business, entity, project]
+sections:
+- title: In the period
+  tiles:
+  - {measure: OPERATING_COST}
+  - {measure: OPERATING_COST, label: "Payroll", filters: {account_name: [Payroll]}}
+  - {measure: OPERATING_COST, label: "Marketing", filters: {account_name: [Marketing]}}
+  - {measure: OPERATING_COST, label: "Rent and utilities", filters: {account_name: [Rent and utilities]}}
+  - {measure: OPERATING_COST, label: "Professional fees", filters: {account_name: [Professional fees]}}
+  - {measure: OPERATING_COST, label: "IT and software", filters: {account_name: [IT and software]}}
+- title: Where it goes
+  charts:
+  - {id: cost_by_account, title: "Operating cost by account", kind: bar, measures: [OPERATING_COST], group_by: [account_name], filters: {account_name: [Payroll, Marketing, Rent and utilities, Professional fees, IT and software, Refurbishment and maintenance, Bank charges]}, sort: value_desc}
+  - {id: cost_by_business, title: "Operating cost by business", kind: bar, measures: [OPERATING_COST], group_by: [business], sort: value_desc}
+  - {id: account_business_heatmap, title: "Operating cost by account and business", kind: heatmap, measures: [OPERATING_COST], group_by: [account_name], series: business, filters: {account_name: [Payroll, Marketing, Rent and utilities, Professional fees, IT and software, Refurbishment and maintenance, Bank charges]}, limit: 200}
+- title: Month by month
+  charts:
+  - {id: cost_by_month_business, title: "Operating cost by month and business", kind: stacked_bar, measures: [OPERATING_COST], group_by: [month], series: business, period: last_12_months, limit: 200}
+  - {id: payroll_by_month, title: "Payroll by month", kind: column, measures: [OPERATING_COST], group_by: [month], filters: {account_name: [Payroll]}, period: last_12_months}

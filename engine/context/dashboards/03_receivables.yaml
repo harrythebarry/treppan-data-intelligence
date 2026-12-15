@@ -1,0 +1,26 @@
+id: receivables
+order: 3
+title: Receivables and collections
+description: What customers owe, how old it is, and how collections run against the payment plans.
+default_period: year_to_date
+filters: [business, entity, project, unit_type, customer_segment, ageing_bucket, milestone]
+sections:
+- title: Position
+  tiles:
+  - {measure: AR_OPEN}
+  - {measure: AR_OVERDUE}
+  - {measure: AR_OVERDUE_90}
+  - {measure: COLLECTIONS_VS_PLAN}
+  - {measure: DSO}
+- title: Ageing
+  charts:
+  - {id: ageing_by_project, title: "Receivables by project and age", kind: stacked_bar, measures: [AR_OPEN], group_by: [project], series: ageing_bucket}
+  - {id: ageing_by_business, title: "Receivables by business and age", kind: stacked_bar, measures: [AR_OPEN], group_by: [business], series: ageing_bucket}
+- title: Collections against plan
+  charts:
+  - {id: collections_by_month, title: "Collected against instalments due, by month", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [month], period: last_12_months}
+  - {id: collections_by_project, title: "Collections against plan by project", kind: bar, measures: [COLLECTIONS_VS_PLAN], group_by: [project], sort: value_asc, period: this_quarter}
+  - {id: shortfall_by_invoicing, title: "Not yet collected, by invoicing state", kind: donut, measures: [COLLECTIONS_SHORTFALL], group_by: [invoicing_state], period: this_quarter}
+- title: Who owes
+  charts:
+  - {id: overdue_customers, title: "Largest overdue customers", kind: table, measures: [AR_OVERDUE, AR_OPEN], group_by: [customer, project], limit: 15}

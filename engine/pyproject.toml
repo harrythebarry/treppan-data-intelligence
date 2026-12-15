@@ -1,0 +1,37 @@
+[project]
+name = "syncra-os"
+version = "0.1.0"
+description = "Local Syncra OS analytical backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.34,<1",
+  "pydantic-settings>=2.7,<3",
+  "sqlalchemy>=2.0,<3",
+  "psycopg[binary]>=3.2,<4",
+  "alembic>=1.14,<2",
+  "pandas>=2.2,<3",
+  "pyyaml>=6,<7",
+  "sqlglot>=27,<31",
+  "langchain-openai>=1,<2",
+  "langgraph>=1,<2",
+  "jinja2>=3.1,<4",
+  "matplotlib>=3.9,<4",
+  "playwright>=1.55,<2",
+  "httpx>=0.28,<1",
+  "pytest>=8,<10",
+  "openpyxl>=3.1,<4",
+  "anthropic>=1,<2",
+  "cryptography>=44,<47",
+  "paramiko>=3.5,<5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

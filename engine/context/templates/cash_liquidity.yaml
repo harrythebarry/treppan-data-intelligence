@@ -1,0 +1,28 @@
+id: cash_liquidity
+title: Liquidity and free cash
+description: How much cash the group can actually use. Free cash on operating accounts, kept apart from escrow and retention cash, by business, legal entity and bank.
+category: cash
+audience: [CFO, Treasury]
+tags: [liquidity, free cash, escrow, headroom]
+default_period: last_12_months
+filters: [business, entity, bank_name, account_type]
+sections:
+- title: Position today
+  tiles:
+  - {measure: CASH_BALANCE}
+  - {measure: FREE_CASH}
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: AP_DUE_30, label: "Vendor payments due in 30 days"}
+  - {measure: AP_OVERDUE, label: "Vendor payments already overdue"}
+- title: Free cash
+  charts:
+  - {id: free_cash_by_business, title: "Free cash by business", kind: bar, measures: [FREE_CASH], group_by: [business], sort: value_desc}
+  - {id: free_cash_by_entity, title: "Free cash by legal entity", kind: bar, measures: [FREE_CASH], group_by: [entity], sort: value_desc}
+  - {id: free_cash_by_bank, title: "Free cash by bank", kind: donut, measures: [FREE_CASH], group_by: [bank_name], filters: {account_type: [Operating]}}
+- title: Restricted cash
+  description: Escrow and retention cash can be used only for the project it belongs to.
+  charts:
+  - {id: restricted_by_project, title: "Escrow and retention cash by project", kind: stacked_bar, measures: [RESTRICTED_CASH], group_by: [project], series: account_type, filters: {account_type: [Escrow, Retention]}, limit: 200}
+- title: History
+  charts:
+  - {id: month_end_by_type, title: "Month-end cash by account type", kind: area, measures: [CASH_CLOSING], group_by: [month], series: account_type, period: last_12_months, limit: 200}

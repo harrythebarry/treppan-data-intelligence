@@ -1,0 +1,31 @@
+id: cash_escrow_accounts
+title: Escrow and retention accounts
+description: Buyer money held under RERA escrow and retention rules, project by project. What was paid in, what was released to contractors, what remains, and whether the accounts are reconciled.
+category: cash
+audience: [Treasury, Project finance, Compliance]
+tags: [escrow, RERA, retention, restricted cash, off-plan]
+default_period: year_to_date
+filters: [project, bank_name, account_type]
+sections:
+- title: Held today
+  tiles:
+  - {measure: RESTRICTED_CASH, label: "Escrow and retention cash"}
+  - {measure: RESTRICTED_CASH, label: "Retention cash", filters: {account_type: [Retention]}}
+  - {measure: ESCROW_BALANCE}
+  - {measure: UNCOLLECTED_INSTALMENTS}
+  - {measure: UNRECONCILED_LINES, label: "Escrow lines not reconciled", filters: {account_type: [Escrow]}}
+- title: By project
+  charts:
+  - {id: restricted_by_project, title: "Escrow and retention cash by project", kind: stacked_bar, measures: [RESTRICTED_CASH], group_by: [project], series: account_type, filters: {account_type: [Escrow, Retention]}, limit: 200}
+  - {id: escrow_against_instalments, title: "Escrow held and instalments still to come in, by project", kind: column, measures: [ESCROW_BALANCE, UNCOLLECTED_INSTALMENTS], group_by: [project]}
+- title: In and out of escrow
+  charts:
+  - {id: escrow_flows_by_month, title: "Paid into and released from escrow, by month", kind: combo, measures: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT], line: [NET_CASH_MOVEMENT], group_by: [month], filters: {account_type: [Escrow]}, period: last_12_months}
+  - {id: escrow_flows_by_project, title: "Paid into and released from escrow, by project", kind: column, measures: [CASH_RECEIPTS, CASH_PAYMENTS], group_by: [project], filters: {account_type: [Escrow]}}
+  - {id: escrow_releases_by_contractor, title: "Escrow releases by contractor", kind: bar, measures: [CASH_PAYMENTS], group_by: [counterparty], filters: {account_type: [Escrow]}, sort: value_desc, limit: 10}
+- title: Month-end balances
+  charts:
+  - {id: escrow_month_end, title: "Month-end escrow and retention cash by project", kind: line, measures: [CASH_CLOSING], group_by: [month], series: project, filters: {account_type: [Escrow, Retention]}, period: last_12_months, limit: 200}
+- title: Reconciliation
+  charts:
+  - {id: escrow_unreconciled, title: "Unreconciled escrow lines by account and age", kind: stacked_bar, measures: [UNRECONCILED_LINES], group_by: [bank_account], series: age_bucket, filters: {account_type: [Escrow]}, limit: 200}

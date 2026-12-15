@@ -1,0 +1,26 @@
+id: projects_cost_control
+title: Construction cost control
+description: Cost to date against approved budget for each project and cost package, the budget lines that are overrun or close to it, and what is still owed to project vendors.
+category: projects
+audience: [Project finance, Development director, Quantity surveyors]
+tags: [budget, overrun, cost to complete, packages]
+filters: [project, cost_category, project_status]
+sections:
+- title: Across projects
+  tiles:
+  - {measure: PROJECT_BUDGET}
+  - {measure: PROJECT_ACTUAL_COST}
+  - {measure: BUDGET_USED_PCT}
+  - {measure: COST_TO_COMPLETE}
+  - {measure: AP_OPEN, label: "Owed to project vendors", filters: {business: [Development]}}
+- title: Budget used
+  charts:
+  - {id: used_by_project, title: "Budget used by project", kind: bar, measures: [BUDGET_USED_PCT], group_by: [project], sort: value_desc, note: "Above 100 per cent the project has overrun its approved budget."}
+  - {id: used_heatmap, title: "Budget used by project and cost package", kind: heatmap, measures: [BUDGET_USED_PCT], group_by: [project], series: cost_category, limit: 200}
+- title: Overruns and what is left
+  charts:
+  - {id: tightest_lines, title: "Budget lines over or closest to budget", kind: table, measures: [COST_TO_COMPLETE, BUDGET_USED_PCT, PROJECT_BUDGET], group_by: [project, cost_category], sort: value_asc, limit: 12, note: "A negative cost to complete is an overrun."}
+  - {id: remaining_by_package, title: "Cost to complete by cost package", kind: bar, measures: [COST_TO_COMPLETE], group_by: [cost_category], sort: value_desc}
+- title: Vendors
+  charts:
+  - {id: owed_by_project_package, title: "Owed to project vendors by project and cost package", kind: stacked_bar, measures: [AP_OPEN], group_by: [project], series: cost_category, filters: {business: [Development]}, note: "Development overheads not charged to a project appear without one.", limit: 200}

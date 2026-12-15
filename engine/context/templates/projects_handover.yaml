@@ -1,0 +1,28 @@
+id: projects_handover
+title: Handover and post-handover collections
+description: Instalments due at and after handover, the retention cash still held, and buyer arrears on completed projects, for the teams closing out handed-over developments.
+category: projects
+audience: [Collections, Project finance, Customer relations]
+tags: [handover, post-handover, retention, completed projects]
+default_period: all
+filters: [project, unit_type]
+sections:
+- title: At and after handover
+  tiles:
+  - {measure: COLLECTIONS_PLAN, label: "Due at and after handover", filters: {milestone: [Handover, Post-handover instalment]}}
+  - {measure: COLLECTIONS_ACTUAL, label: "Collected at and after handover", filters: {milestone: [Handover, Post-handover instalment]}}
+  - {measure: COLLECTIONS_SHORTFALL, label: "Not yet collected", filters: {milestone: [Handover, Post-handover instalment]}}
+  - {measure: SCHEDULED_RECEIPTS, label: "Post-handover instalments, next 13 weeks", filters: {milestone: [Handover, Post-handover instalment]}, period: next_13_weeks}
+  - {measure: RESTRICTED_CASH, label: "Retention cash held", filters: {account_type: [Retention]}}
+- title: By project and over time
+  charts:
+  - {id: handover_by_project, title: "Due and collected at and after handover, by project", kind: column, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL], group_by: [project], filters: {milestone: [Handover, Post-handover instalment]}}
+  - {id: handover_by_quarter, title: "Due and collected at and after handover, by quarter", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [quarter], filters: {milestone: [Handover, Post-handover instalment]}}
+  - {id: rate_by_milestone, title: "Collected against plan at handover and after", kind: column, measures: [COLLECTIONS_VS_PLAN], group_by: [milestone], filters: {milestone: [Handover, Post-handover instalment]}}
+- title: Completed projects
+  charts:
+  - {id: completed_arrears, title: "Arrears on Maimoon Gardens, Lake Central and London Residences, by age", kind: stacked_bar, measures: [AR_OVERDUE], group_by: [project], series: ageing_bucket, filters: {project: [Maimoon Gardens, Lake Central, London Residences]}, limit: 200}
+  - {id: shortfall_by_project_milestone, title: "Not yet collected at and after handover, by project", kind: stacked_bar, measures: [COLLECTIONS_SHORTFALL], group_by: [project], series: milestone, filters: {milestone: [Handover, Post-handover instalment]}, limit: 200}
+- title: Worklist
+  charts:
+  - {id: handover_worklist, title: "Buyers with handover instalments not collected", kind: table, measures: [COLLECTIONS_SHORTFALL], group_by: [customer, project, unit], filters: {milestone: [Handover, Post-handover instalment]}, sort: value_desc, limit: 30}

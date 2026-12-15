@@ -1,0 +1,21 @@
+id: payables
+order: 4
+title: Payables
+description: What the group owes vendors, what is overdue and what falls due next.
+default_period: year_to_date
+filters: [business, entity, project, vendor_category, cost_category, ageing_bucket, vendor]
+sections:
+- title: Position
+  tiles:
+  - {measure: AP_OPEN}
+  - {measure: AP_OVERDUE}
+  - {measure: AP_DUE_30}
+  - {measure: DPO}
+- title: Ageing
+  charts:
+  - {id: ap_ageing_by_business, title: "Payables by business and age", kind: stacked_bar, measures: [AP_OPEN], group_by: [business], series: ageing_bucket}
+  - {id: ap_by_category, title: "Payables by cost category", kind: bar, measures: [AP_OPEN], group_by: [cost_category], limit: 12}
+- title: What falls due
+  charts:
+  - {id: payments_due, title: "Vendor payments by due week", kind: column, measures: [SCHEDULED_PAYMENTS], group_by: [due_week], period: next_13_weeks, note: "Open vendor invoices by due week. A projection from open items."}
+  - {id: overdue_vendors, title: "Largest overdue vendors", kind: table, measures: [AP_OVERDUE, AP_OPEN], group_by: [vendor, cost_category], limit: 15}

@@ -1,0 +1,30 @@
+id: executive_risk_watchlist
+title: Financial risk watchlist
+description: Where the group could be surprised. Project funding gaps and overruns, old receivables, long-overdue suppliers, blocked VAT refunds, unreconciled cash and open periods, beside what Watch has flagged.
+category: executive
+audience: [CFO, Audit committee, Risk]
+tags: [risk, exceptions, audit committee, watch]
+default_period: year_to_date
+filters: [business, entity, project]
+panels: [watch]
+sections:
+- title: Exposures today
+  tiles:
+  - {measure: CASH_EXPOSURE}
+  - {measure: AR_OVERDUE_90}
+  - {measure: AP_OVERDUE, label: "Payables overdue more than 90 days", filters: {ageing_bucket: [Over 90 days]}}
+  - {measure: VAT_BLOCKED}
+  - {measure: UNRECONCILED_AMOUNT}
+  - {measure: OPEN_PERIODS}
+- title: Funding and cost
+  charts:
+  - {id: funding_gap_by_project, title: "Projects with a funding gap", kind: bar, measures: [CASH_EXPOSURE], group_by: [project], sort: value_desc, note: "Positive is a funding gap. Proposed definition, awaiting the CFO's agreement."}
+  - {id: budget_used_by_project, title: "Budget used by project", kind: bar, measures: [BUDGET_USED_PCT], group_by: [project], sort: value_desc, note: "Above 100 per cent the project has overrun its approved budget."}
+- title: Credit and suppliers
+  charts:
+  - {id: old_debt_by_business, title: "Receivables over 90 days by business", kind: bar, measures: [AR_OVERDUE_90], group_by: [business], sort: value_desc}
+  - {id: old_payables_by_business, title: "Payables overdue more than 90 days, by business", kind: bar, measures: [AP_OVERDUE], group_by: [business], filters: {ageing_bucket: [Over 90 days]}, sort: value_desc}
+- title: Controls
+  charts:
+  - {id: unreconciled_by_business, title: "Unreconciled bank amount by business and age", kind: stacked_bar, measures: [UNRECONCILED_AMOUNT], group_by: [business], series: age_bucket, limit: 200}
+  - {id: blocked_refunds, title: "VAT refunds blocked", kind: table, measures: [VAT_BLOCKED], group_by: [entity, tax_period, blocked_reason], filters: {return_status: [Blocked]}}

@@ -1,0 +1,22 @@
+id: projects
+order: 7
+title: Projects
+description: Cost against budget, cost to complete and cash exposure by project.
+default_period: year_to_date
+filters: [business, entity, project, project_status, cost_category]
+sections:
+- title: Across projects
+  tiles:
+  - {measure: PROJECT_BUDGET}
+  - {measure: PROJECT_ACTUAL_COST}
+  - {measure: COST_TO_COMPLETE}
+  - {measure: BUDGET_USED_PCT}
+- title: Cash exposure
+  description: Cost to complete, less escrow balance, less contracted instalments not yet collected. Proposed definition.
+  charts:
+  - {id: exposure_by_project, title: "Cash exposure by project", kind: bar, measures: [CASH_EXPOSURE], group_by: [project]}
+  - {id: exposure_parts, title: "What makes up the exposure", kind: table, measures: [COST_TO_COMPLETE, ESCROW_BALANCE, UNCOLLECTED_INSTALMENTS, CASH_EXPOSURE], group_by: [project]}
+- title: Cost against budget
+  charts:
+  - {id: budget_by_project, title: "Budget and cost to date by project", kind: column, measures: [PROJECT_BUDGET, PROJECT_ACTUAL_COST], group_by: [project]}
+  - {id: budget_by_category, title: "Budget and cost to date by cost category", kind: column, measures: [PROJECT_BUDGET, PROJECT_ACTUAL_COST], group_by: [cost_category]}

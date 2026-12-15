@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ report.title or 'Treppan Finance' }}</title>
+<style>
+*{box-sizing:border-box}body{font:11px Arial,Helvetica,sans-serif;color:#25303d;background:#fff;margin:0;line-height:1.5}
+header{border-bottom:2px solid #25303d;padding:0 0 14px;margin-bottom:16px}
+.brand{font-size:11px;letter-spacing:3px;font-weight:bold}.brand small{font-weight:normal;letter-spacing:0;color:#66727f;margin-left:6px}
+.sample{display:inline-block;margin-left:10px;padding:1px 8px;border:1px solid #b5737a;color:#8a3f47;border-radius:3px;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+h1{font-size:22px;line-height:1.2;margin:10px 0 6px}h2{font-size:14px;margin:18px 0 8px}h3{font-size:12px;margin:12px 0 6px}
+.meta{font-size:9.5px;color:#66727f}.panel{margin:12px 0;padding:12px 14px;border:1px solid #dde2e8;border-radius:6px;break-inside:avoid}
+.panel.chart{break-inside:auto}.plot{break-inside:avoid}h2,h3{break-after:avoid}.section-head{break-after:avoid}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;break-inside:avoid}
+.tile{padding:10px 12px;border:1px solid #dde2e8;border-radius:6px}.tile small{display:block;color:#66727f}
+.tile b{display:block;font-size:16px;margin:2px 0}.tile .compare{font-size:9px;color:#66727f}
+.chart img{width:100%;display:block;margin:6px 0}.note{color:#66727f;font-size:9px}
+table{width:100%;border-collapse:collapse;font-size:8.5px;table-layout:fixed}th{text-align:left;border-bottom:1px solid #25303d;padding:4px}
+td{padding:4px;border-bottom:1px solid #eef0f3;overflow-wrap:anywhere}td.num,th.num{text-align:right}
+tr{break-inside:avoid}thead{display:table-header-group}ul{padding-left:16px;margin:6px 0}p{margin:6px 0}
+.empty{color:#66727f;font-style:italic}.route{font-weight:bold}
+footer{font-size:9px;color:#66727f;border-top:1px solid #dde2e8;padding-top:10px;margin-top:18px;break-inside:avoid;overflow-wrap:anywhere}
+</style></head><body>
+<header>
+<div class="brand">TREPPAN FINANCE<small>on Syncra OS</small>{% if provenance.sample %}<span class="sample">Sample data</span>{% endif %}</div>
+<h1>{{ report.title or 'Finance report' }}</h1>
+<div class="meta">{% if as_of %}As of {{ as_of }}{% endif %}{% if provenance.load_label %} · Load {{ provenance.load_label }}{% endif %}{% if filters %} · {{ filters }}{% endif %}</div>
+{% if report.route_label %}<div class="meta"><span class="route">{{ report.route_label }}</span>{% if signoff %} · {{ signoff }}{% endif %}</div>{% endif %}
+{% if report.description %}<p class="meta">{{ report.description }}</p>{% endif %}
+</header>
+{% if report.narrative %}<section class="panel"><h2>{{ report.narrative.headline }}</h2>
+{% for p in report.narrative.paragraphs %}<p>{{ p }}</p>{% endfor %}
+{% if report.narrative.observations %}<ul>{% for p in report.narrative.observations %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</section>{% endif %}
+{% if attention.alerts or attention.tasks %}<section class="panel"><h2>Needs your attention</h2><ul>
+{% for a in attention.alerts %}<li>{{ a.message }}</li>{% endfor %}
+{% for t in attention.tasks %}<li>{{ t.title }}: {{ t.state_label }}{% if t.owner_name %} ({{ t.owner_name }}){% endif %}</li>{% endfor %}
+</ul></section>{% endif %}
+{% for section in sections %}
+{% if section.title %}<div class="section-head"><h2>{{ section.title }}</h2>{% if section.description %}<p class="note">{{ section.description }}</p>{% endif %}</div>{% endif %}
+{% if section.tiles %}<div class="tiles">{% for tile in section.tiles %}<div class="tile"><small>{{ tile.label }}</small><b>{{ tile.value }}</b>
+{% if tile.compare %}<div class="compare">{{ tile.compare }}</div>{% endif %}{% if tile.signoff %}<div class="compare">{{ tile.signoff }}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% for chart in section.charts %}<section class="panel chart"><div class="plot"><h3>{{ chart.title }}</h3>
+{% if chart.image %}<img src="{{ chart.image }}" alt="{{ chart.title }}">{% endif %}</div>
+{% if chart.view.rows %}<table><thead><tr>{% for h in chart.view.headers %}<th{% if chart.view.numeric[loop.index0] %} class="num"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in chart.view.rows %}<tr>{% for cell in row %}<td{% if chart.view.numeric[loop.index0] %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+{% if chart.view.more %}<p class="note">{{ chart.view.more }} more rows are in the saved result and the Excel export.</p>{% endif %}
+{% else %}<p class="empty">No matching records for these filters.</p>{% endif %}
+{% if chart.note %}<p class="note">{{ chart.note }}</p>{% endif %}
+{% if chart.data.truncated %}<p class="note">The query reached its row limit.</p>{% endif %}
+</section>{% endfor %}
+{% endfor %}
+{% if notes %}<section class="panel"><h2>Left out</h2><ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></section>{% endif %}
+{% if report.narrative and (report.narrative.caveats or report.narrative.suggested_questions) %}<section class="panel"><h2>Caveats and next questions</h2>
+<ul>{% for p in report.narrative.caveats %}<li>{{ p }}</li>{% endfor %}{% for p in report.narrative.suggested_questions %}<li>{{ p }}</li>{% endfor %}</ul></section>{% endif %}
+<footer>Treppan Finance on Syncra OS.{% if as_of %} Balances as of {{ as_of }}; flows over the period shown.{% endif %}{% if provenance.load_label %} Load {{ provenance.load_label }}.{% endif %}
+Amounts in AED unless a column says otherwise.{% if provenance.sample %} Sample data: every figure is generated for this prototype.{% endif %}</footer>
+</body></html>

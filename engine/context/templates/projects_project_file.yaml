@@ -1,0 +1,36 @@
+id: projects_project_file
+title: Project one-pager
+description: Everything finance knows about a development on one page. Budget and cost, sales, collections, escrow, arrears, vendors and result. Choose a project in the filter, or read it for all development projects together.
+category: projects
+audience: [Project director, Project finance, CFO]
+tags: [project, one page, summary]
+default_period: all
+filters: [project]
+sections:
+- title: Cost
+  tiles:
+  - {measure: PROJECT_BUDGET}
+  - {measure: PROJECT_ACTUAL_COST}
+  - {measure: COST_TO_COMPLETE}
+  - {measure: BUDGET_USED_PCT}
+- title: Sales and cash
+  tiles:
+  - {measure: SALES_VALUE}
+  - {measure: UNITS_SOLD}
+  - {measure: COLLECTIONS_VS_PLAN}
+  - {measure: ESCROW_BALANCE}
+  - {measure: UNCOLLECTED_INSTALMENTS}
+  - {measure: CASH_EXPOSURE}
+- title: Cost against budget
+  charts:
+  - {id: budget_by_package, title: "Budget and cost to date by cost package", kind: column, measures: [PROJECT_BUDGET, PROJECT_ACTUAL_COST], group_by: [cost_category]}
+  - {id: vendor_balances, title: "Largest open vendor balances", kind: table, measures: [AP_OPEN, AP_OVERDUE], group_by: [vendor], filters: {business: [Development]}, sort: value_desc, limit: 10}
+- title: Sales and collections
+  charts:
+  - {id: sales_by_quarter, title: "Sales value and units sold by quarter", kind: combo, measures: [SALES_VALUE, UNITS_SOLD], line: [UNITS_SOLD], group_by: [quarter]}
+  - {id: collections_by_quarter, title: "Instalments due and collected by quarter", kind: combo, measures: [COLLECTIONS_PLAN, COLLECTIONS_ACTUAL, COLLECTIONS_VS_PLAN], line: [COLLECTIONS_VS_PLAN], group_by: [quarter]}
+  - {id: receivables_by_age, title: "Buyer receivables by age", kind: column, measures: [AR_OPEN], group_by: [ageing_bucket], filters: {business: [Development]}}
+  - {id: receipts_next_weeks, title: "Instalments falling due in the next 13 weeks", kind: column, measures: [SCHEDULED_RECEIPTS], group_by: [due_week], period: next_13_weeks, note: "A projection from open items, not a forecast."}
+- title: Result
+  charts:
+  - {id: project_bridge, title: "From revenue to net result", kind: waterfall, measures: [NET_RESULT], group_by: [statement_line], filters: {business: [Development], statement_line: [Revenue, Cost of sales, Operating cost, Finance cost]}, note: "Without a project chosen this includes development overheads not charged to a project."}

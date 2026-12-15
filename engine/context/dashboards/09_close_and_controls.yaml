@@ -1,0 +1,14 @@
+id: close_and_controls
+order: 9
+title: Close and controls
+description: Whether the figures can be relied on - reconciliation checks on this load, periods still open, and what Watch has flagged.
+default_period: year_to_date
+filters: [business, entity, project, close_status, reconciliation_state]
+panels: [controls, watch]
+sections:
+- title: Month-end close
+  tiles:
+  - {measure: OPEN_PERIODS}
+  - {measure: UNRECONCILED_LINES}
+  charts:
+  - {id: open_periods, title: "Periods not closed", kind: table, measures: [OPEN_PERIODS], group_by: [entity, month], filters: {close_status: Open}, sort: dimension, period: all, limit: 40}

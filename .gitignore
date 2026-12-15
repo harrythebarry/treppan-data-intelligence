@@ -1,0 +1,25 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# node
+node_modules/
+dist/
+.vite/
+# data, exports, run output
+engine/data/input/
+engine/storage/
+engine/artifacts/
+artifacts/
+*.log
+.DS_Store
+# harness run output that is machine-local
+harness/runs/**/raw/
