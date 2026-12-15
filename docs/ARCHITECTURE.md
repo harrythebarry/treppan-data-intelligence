@@ -119,8 +119,16 @@ views show a row when any grant covers it. The setting passed to the views is `s
 | `view` | See the domain's figures within their scope |
 | `export` | View, and export or download transactions |
 
-A person's level for a domain is the highest among their roles. Role grants are in `di.role_grants`; every change needs
-a reason and is audited.
+**Levels and rows go together.** A level from one role applies only where that role is held. A finance manager at
+Development who is also project lead on a Hospitality project sees cash at Development and not at Hospitality. So for
+each domain and level the actor has a scope: the union of the grants from the positions whose role opens that domain
+at that level. A figure is read with the scope of its own domain; a request over several domains is read with the rows
+every one of them covers. The "highest level" of a domain is only what the app shows in a summary.
+
+Both questions are checked wherever a figure is computed, in the compiler and at the SQL boundary, so the product API,
+the engine API, jobs, exports and the MCP are all covered. Exports and transaction downloads need `export`.
+
+Role grants are in `di.role_grants`; every change needs a reason and is audited.
 
 **Parts and permissions.**
 
@@ -137,10 +145,14 @@ a reason and is audited.
 | `certify` | `data.kpis:certify` | Sign off KPIs, explain source changes |
 | `sources` | `data.connections:manage` | Loads, activation, controls, connectors |
 
+A part is open when a role the person holds grants it, or when they hold the Brain permission beside it. Switching a
+part off for a role therefore does not remove it from someone given the permission in Brain; effective access in Admin
+says which of the two opened it.
+
 Ownership is not a permission: deleting your own board, alert or message, or reviewing a case you are the reviewer of.
 
-**Stored results.** An answer, query result, brief or export records the scope it was computed under. It is shown only
-to a reader whose current scope covers that scope; otherwise it is redrawn or hidden.
+**Stored results.** An answer, query result, brief or export records the domains it read and the scope it was computed
+under. It is shown only to a reader whose current levels and scope cover both; otherwise it is redrawn or hidden.
 
 ## 5. The product API (`/api/data/v1`)
 

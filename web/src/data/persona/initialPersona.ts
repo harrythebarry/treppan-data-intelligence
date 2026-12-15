@@ -11,21 +11,25 @@ export function personaForUser(user: Pick<SessionUser, 'id' | 'role'> | null): P
   return 'cfo';
 }
 
-/** The "Preview as" choice kept for this person on this browser (a persona id only; never a figure). */
-export function storedPreview(userId: string | undefined): PersonaId | null {
+/** The "Preview as" choice kept for this person on this browser (a persona id only; never a figure). `anyRole`: on a
+ *  backend every role is a persona, so any role id is kept (the server answers 404 for one that is gone). */
+export function storedPreview(userId: string | undefined, anyRole = false): PersonaId | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as { user?: string; persona?: string };
-    return v.user === (userId ?? '') && (PERSONA_IDS as readonly string[]).includes(v.persona ?? '') ? (v.persona as PersonaId) : null;
+    const fits = (PERSONA_IDS as readonly string[]).includes(v.persona ?? '') || (anyRole && /^[\w-]{1,60}$/.test(v.persona ?? ''));
+    return v.user === (userId ?? '') && fits ? (v.persona as PersonaId) : null;
   } catch {
     return null;
   }
 }
 
-export function keepPreview(userId: string | undefined, persona: PersonaId): void {
+/** Keeps the choice; null forgets it (back to the person's own access). */
+export function keepPreview(userId: string | undefined, persona: PersonaId | null): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ user: userId ?? '', persona }));
+    if (persona === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, JSON.stringify({ user: userId ?? '', persona }));
   } catch {
     /* storage blocked: the choice lasts this page only */
   }

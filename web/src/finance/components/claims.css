@@ -1,0 +1,209 @@
+/* Claim checks in Ask. Uses the design tokens from styles.css, so dark mode follows them. */
+
+.verdict-supported { --verdict: var(--good); --verdict-soft: var(--good-soft); }
+.verdict-partly_supported { --verdict: var(--warn); --verdict-soft: var(--warn-soft); }
+.verdict-contradicted { --verdict: var(--bad); --verdict-soft: var(--bad-soft); }
+.verdict-inconclusive,
+.verdict-not_testable { --verdict: var(--muted); --verdict-soft: var(--sunken); }
+.verdict-explained { --verdict: var(--info); --verdict-soft: var(--info-soft); }
+
+.verdict-edge-supported { --edge: var(--good); }
+.verdict-edge-partly_supported { --edge: var(--warn); }
+.verdict-edge-contradicted { --edge: var(--bad); }
+.verdict-edge-inconclusive,
+.verdict-edge-not_testable { --edge: var(--border-strong); }
+.verdict-edge-explained { --edge: var(--info); }
+
+.verdict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--verdict);
+  background: var(--verdict-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--verdict) 22%, transparent);
+  white-space: nowrap;
+}
+.verdict-pill.large { font-size: 14px; padding: 4px 12px 4px 9px; }
+
+.verdict-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--verdict);
+  flex: none;
+  margin-top: 5px;
+}
+
+.claim-banner {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--edge);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.claim-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.claim-banner .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.claim-statement {
+  margin: 10px 0 8px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 550;
+  color: var(--foreground);
+  border: 0;
+}
+.claim-statement::before { content: "“"; color: var(--faint); }
+.claim-statement::after { content: "”"; color: var(--faint); }
+.claim-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.claim-meta button { margin-left: auto; }
+
+.load-timeline { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.load-timeline > ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+.load-timeline > ol > li {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.load-timeline > ol > li.current { border-color: var(--primary); background: var(--primary-soft); }
+.load-date { font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; }
+.load-date small { font-weight: 500; color: var(--primary); }
+.load-timeline ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.load-timeline ul li { display: flex; gap: 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+.claim-assertions { display: grid; gap: 10px; margin: 12px 0; }
+.assertion-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.assertion-card header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.assertion-index {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--sunken);
+  color: var(--muted);
+}
+.kind-chip { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); }
+.assertion-card h4 { margin: 8px 0 4px; font-size: 14px; font-weight: 600; }
+.assertion-finding { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--foreground); }
+
+.evidence-strength { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); margin-left: auto; }
+.evidence-strength .bars { display: inline-flex; gap: 2px; align-items: flex-end; }
+.evidence-strength .bars i { display: block; width: 4px; border-radius: 1px; background: var(--border-strong); }
+.evidence-strength .bars i:nth-child(1) { height: 6px; }
+.evidence-strength .bars i:nth-child(2) { height: 9px; }
+.evidence-strength .bars i:nth-child(3) { height: 12px; }
+.evidence-strength .bars i.on { background: var(--primary); }
+
+.claim-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.claim-figure {
+  border-radius: 9px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.claim-figure span { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claim-figure b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.claim-figure.role-claimed { border-style: dashed; background: transparent; }
+.claim-figure.role-member { border-color: var(--primary); background: var(--primary-soft); }
+
+.driver-bars, .comovement { margin: 12px 0 0; }
+.driver-bars figcaption, .comovement figcaption { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; }
+.driver-bars figcaption b, .comovement figcaption b { font-size: 12.5px; }
+.driver-bars figcaption span, .comovement figcaption span { font-size: 11.5px; color: var(--muted); }
+.driver-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.1fr) minmax(80px, 1.6fr) minmax(96px, auto);
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.driver-row.claimed { background: var(--primary-soft); }
+.driver-row.rest { color: var(--muted); }
+.driver-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.driver-name small { margin-left: 6px; font-size: 10.5px; font-weight: 600; color: var(--primary); text-transform: uppercase; }
+.driver-track { position: relative; height: 10px; background: linear-gradient(var(--border-strong), var(--border-strong)) center / 1px 100% no-repeat; }
+.driver-track i { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; min-width: 2px; }
+.driver-track i.pos { background: var(--chart-good, var(--good)); }
+.driver-track i.neg { background: var(--bad); opacity: 0.8; }
+.driver-value { text-align: right; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; line-height: 1.2; }
+.driver-value small { font-size: 10.5px; color: var(--muted); }
+
+.comovement svg { width: 100%; height: 64px; display: block; background: var(--soft); border-radius: 8px; border: 1px solid var(--border); }
+.comovement polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.comovement polyline.outcome, .comovement-key .outcome::before { stroke: var(--primary); background: var(--primary); }
+.comovement polyline.driver, .comovement-key .driver::before { stroke: var(--warn); background: var(--warn); }
+.comovement-key { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.comovement-key span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+
+.assertion-test { margin-top: 10px; font-size: 12.5px; }
+.assertion-test summary { cursor: pointer; color: var(--muted); font-weight: 500; }
+.assertion-test p { margin: 6px 0 0; }
+
+.claim-caveats { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
+
+/* The composer's choice between a question and a claim. */
+.ask-mode { justify-self: start; display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sunken); gap: 2px; }
+.ask-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ask-mode button[aria-pressed="true"] { background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-sm); }
+.ask-mode button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.claim-examples { display: grid; gap: 8px; margin-top: 8px; }
+.claim-examples h2 { font-size: 14px; margin: 18px 0 2px; display: flex; align-items: center; gap: 6px; }
+.claim-examples p { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 640px) {
+  .driver-row { grid-template-columns: minmax(70px, 1fr) minmax(60px, 1fr) auto; }
+  .claim-meta button { margin-left: 0; }
+  .evidence-strength { margin-left: 0; }
+}

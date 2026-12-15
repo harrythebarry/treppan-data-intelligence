@@ -21,6 +21,27 @@ owns:
   - web/src/data/widgets/**
   - web/src/data/persona/**
   - harness/memory/figures-api.md
+  - engine/app/semantic_model.py
+  - engine/app/query.py
+  - engine/app/dashboards.py
+  - engine/app/api/**
+  - engine/app/db.py
+  - engine/app/worker.py
+  - engine/app/lenses.py
+  - engine/app/tasks_service.py
+  - engine/app/semantics.py
+  - engine/app/analytics.py
+  - engine/app/workflows.py
+  - engine/app/claims.py
+  - engine/app/briefs.py
+  - engine/tests/**
+  - engine/app/platform/actor.py
+  - engine/app/platform/people.py
+  - engine/app/platform/results.py
+  - engine/app/platform/access.py
+  - engine/tests/platform/**
+  - web/src/features/data/**
+  - web/src/data/**
 budget:
   tool_calls: 450
   tokens: 1000000

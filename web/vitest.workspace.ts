@@ -7,6 +7,7 @@ export default defineWorkspace([
     test: {
       name: 'dom',
       include: ['src/**/*.test.tsx'],
+      setupFiles: ['src/finance/test/setup.ts'],
       environment: 'jsdom',
       environmentOptions: { jsdom: { url: 'http://localhost/data/', pretendToBeVisual: true } },
     },

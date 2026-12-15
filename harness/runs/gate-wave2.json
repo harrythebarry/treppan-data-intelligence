@@ -1,0 +1,77 @@
+{
+  "wave": 2,
+  "passed": true,
+  "results": [
+    {
+      "agent": "figures-access",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/figures tests/access tests/home",
+      "exit": 0,
+      "seconds": 287,
+      "tail": [
+        "........................................................................ [ 37%]",
+        "........................................................................ [ 75%]",
+        "...............................................                          [100%]",
+        "191 passed in 285.80s (0:04:45)",
+        "warning: `VIRTUAL_ENV=/Users/palivelasrihari/opt/anaconda3` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      ]
+    },
+    {
+      "agent": "figures-access",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider",
+      "exit": 0,
+      "seconds": 581,
+      "tail": [
+        "passed apart from known failures: tests/test_integrations.py::test_secrets_are_encrypted_and_never_returned"
+      ]
+    },
+    {
+      "agent": "figures-access",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/features/data src/data/home src/data/widgets",
+      "exit": 0,
+      "seconds": 4,
+      "tail": [
+        " \u2713 |dom| src/data/widgets/charts/charts.test.tsx (7 tests) 48ms",
+        "",
+        " Test Files  19 passed (19)",
+        "      Tests  204 passed (204)",
+        "   Start at  20:09:36",
+        "   Duration  2.67s (transform 911ms, setup 132ms, collect 2.88s, tests 564ms, environment 893ms, prepare 1.41s)"
+      ]
+    },
+    {
+      "agent": "finance-port",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx tsc --noEmit -p .",
+      "exit": 0,
+      "seconds": 8,
+      "tail": []
+    },
+    {
+      "agent": "finance-port",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/finance",
+      "exit": 0,
+      "seconds": 5,
+      "tail": [
+        "    expected: 'number',",
+        "    code: 'invalid_type',",
+        "    path: [ 'value' ],",
+        "    message: 'Invalid input: expected number, received string'",
+        "  }",
+        "]"
+      ]
+    },
+    {
+      "agent": "finance-port",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npm run build",
+      "exit": 0,
+      "seconds": 12,
+      "tail": [
+        "in \"node_modules/zod/v4/core/regexes.js\" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.",
+        "",
+        "(!) Some chunks are larger than 500 kB after minification. Consider:",
+        "- Using dynamic import() to code-split the application",
+        "- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks",
+        "- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+      ]
+    }
+  ]
+}

@@ -104,6 +104,111 @@
       "status": "done",
       "finished": "2026-12-15T12:04:50+00:00",
       "note": "Second pass: aligned compose, k8s and Makefile with the kernel and devbrain."
+    },
+    {
+      "agent": "figures-access",
+      "model": "opus",
+      "wave": 2,
+      "status": "partial",
+      "started": "2026-12-15T12:10:14+00:00",
+      "tool_uses": 167,
+      "tokens": 27717340,
+      "duration_ms": 4324498,
+      "est_usd": 14.69,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/aeb31267820412c72.output",
+      "usage": {
+        "input": 290,
+        "output": 192718,
+        "cache_read": 26414138,
+        "cache_write": 1110194
+      },
+      "measured": true,
+      "finished": "2026-12-15T13:22:31+00:00",
+      "note": "Levels not yet enforced on the engine's own /api/v1 figure routes; gates ready, in kernel files."
+    },
+    {
+      "agent": "finance-port",
+      "model": "sonnet",
+      "wave": 2,
+      "status": "partial",
+      "started": "2026-12-15T12:10:14+00:00",
+      "tool_uses": 98,
+      "tokens": 14304451,
+      "duration_ms": 1893792,
+      "est_usd": 3.35,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a026e792979876bd3.output",
+      "usage": {
+        "input": 196,
+        "output": 61851,
+        "cache_read": 13699713,
+        "cache_write": 542691
+      },
+      "measured": true,
+      "finished": "2026-12-15T12:41:58+00:00",
+      "note": "All screens ported and automated checks pass. Not seen in a browser; studio refused by the engine (403), passed to figures-access."
+    },
+    {
+      "agent": "finance-port",
+      "wave": 2,
+      "started": null,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a026e792979876bd3.output",
+      "tool_uses": 71,
+      "tokens": 14704199,
+      "usage": {
+        "input": 110,
+        "output": 37378,
+        "cache_read": 14338578,
+        "cache_write": 328133
+      },
+      "duration_ms": 5217933,
+      "measured": true,
+      "est_usd": 2.63,
+      "model": "sonnet",
+      "status": "partial",
+      "finished": "2026-12-15T13:37:18+00:00",
+      "note": "Second pass: eight screen faults fixed. Locked tiles wait for the engine's answer; studio tile editor not looked at."
+    },
+    {
+      "agent": "figures-access",
+      "wave": 2,
+      "started": null,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/aeb31267820412c72.output",
+      "tool_uses": 90,
+      "tokens": 9751489,
+      "usage": {
+        "input": 88,
+        "output": 116289,
+        "cache_read": 8767515,
+        "cache_write": 867597
+      },
+      "duration_ms": 7036548,
+      "measured": true,
+      "est_usd": 8.42,
+      "model": "opus",
+      "status": "done",
+      "finished": "2026-12-15T14:08:02+00:00",
+      "note": "Second pass: levels and rows enforced where figures are computed, per role and place; route walk covers both APIs."
+    },
+    {
+      "agent": "finance-port",
+      "wave": 2,
+      "started": null,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a026e792979876bd3.output",
+      "tool_uses": 53,
+      "tokens": 10176084,
+      "usage": {
+        "input": 98,
+        "output": 29512,
+        "cache_read": 9699888,
+        "cache_write": 446586
+      },
+      "duration_ms": 7829187,
+      "measured": true,
+      "est_usd": 2.38,
+      "model": "sonnet",
+      "status": "done",
+      "finished": "2026-12-15T14:20:54+00:00",
+      "note": "Third pass: locked tiles, strict closed contract, download link fixed. Found that export jobs failed in the worker."
     }
   ]
 }

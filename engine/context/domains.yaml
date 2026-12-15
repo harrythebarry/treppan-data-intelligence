@@ -1,0 +1,36 @@
+# The data domain of every catalogue measure (docs/ARCHITECTURE.md section 4, "Which figures").
+# A role holds one level per domain (none, tracked, view, export); a measure is shown at the level its
+# domain is held at. Every measure in registry.yaml must be listed here: tests/figures/test_domains.py
+# fails otherwise, and the figures service refuses a measure with no domain.
+#
+# `work` (tasks and their state) has no ledger measure yet; it is listed so the access matrix is whole.
+domains:
+  cash: [CASH_RECEIPTS, CASH_PAYMENTS, NET_CASH_MOVEMENT, CASH_BALANCE, FREE_CASH, RESTRICTED_CASH,
+         CASH_CLOSING, FREE_CASH_CLOSING, RESTRICTED_CASH_CLOSING, ESCROW_BALANCE, SCHEDULED_RECEIPTS,
+         SCHEDULED_PAYMENTS]
+  receivables: [AR_OPEN, AR_OVERDUE, AR_OVERDUE_90, DSO, COLLECTIONS_PLAN, COLLECTIONS_ACTUAL,
+                COLLECTIONS_VS_PLAN, COLLECTIONS_SHORTFALL, UNCOLLECTED_INSTALMENTS]
+  payables: [AP_OPEN, AP_OVERDUE, AP_DUE_30, DPO]
+  vat: [OUTPUT_VAT, INPUT_VAT, NET_VAT, VAT_VARIANCE, VAT_BLOCKED, VAT_REFUND_PENDING]
+  close: [UNRECONCILED_LINES, UNRECONCILED_AMOUNT, OPEN_PERIODS]
+  projects: [PROJECT_BUDGET, PROJECT_ACTUAL_COST, COST_TO_COMPLETE, BUDGET_USED_PCT, CASH_EXPOSURE]
+  sales: [SALES_VALUE, UNITS_SOLD]
+  profit: [REVENUE, COST_OF_SALES, GROSS_MARGIN, GROSS_MARGIN_PCT, OPERATING_COST, NET_RESULT]
+  work: []
+
+# The domain of each analytics view, for queries that name views rather than measures (the engine API's
+# exploratory SQL). A view mixing domains takes the strictest reading: every domain listed must be open.
+views:
+  v_cash_movements: [cash]
+  v_bank_position: [cash]
+  v_cash_monthly: [cash]
+  v_bank_unreconciled: [close]
+  v_receivables: [receivables]
+  v_collections: [receivables]
+  v_payables: [payables]
+  v_gl: [profit]
+  v_sales: [sales]
+  v_project_cost: [projects]
+  v_project_exposure: [projects, cash, receivables]
+  v_vat: [vat]
+  v_period_close: [close]

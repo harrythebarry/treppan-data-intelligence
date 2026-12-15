@@ -13,10 +13,10 @@ P = "/api/v1"
 
 @pytest.fixture
 def hooks():
+    """The kernel's hooks, put back as the modules left them."""
+    before = dict(people._hooks)
     yield people
-    people.set_actor_builder(None)
-    people.set_preview_builder(None)
-    people.set_people_source(None)
+    people._hooks.update(before)
 
 
 def test_activating_a_load_needs_sources(client, loads):

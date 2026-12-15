@@ -17,7 +17,7 @@ class DataProxySettings(BaseModel):
     route_list_max_stale_seconds: float = Field(
         600.0, ge=0, description="How long a list may be used past its TTL while the engine cannot be asked"
     )
-    requests_per_minute: int = Field(120, gt=0, description="Forwarded calls per person per minute, per Brain pod")
-    max_in_flight: int = Field(8, gt=0, description="Calls one person may have running at once, streams included")
+    requests_per_minute: int = Field(600, gt=0, description="Forwarded calls per person per minute, per Brain pod")
+    max_in_flight: int = Field(24, gt=0, description="Calls one person may have running at once, streams included")
     max_jobs: int = Field(2, gt=0, description="Calls on routes the engine marks as jobs, per person at once")
     max_body_bytes: int = Field(10 * 1024 * 1024, gt=0, description="Largest request body forwarded")

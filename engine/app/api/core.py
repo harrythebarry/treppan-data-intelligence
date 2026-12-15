@@ -14,7 +14,10 @@ from app.db import all_rows, engine, json_safe, one, publication, publications
 from app.errors import ServiceError
 from app.identity import current_user, person, personas
 from app.jobs import require_publication
+from app.modules.figures.domains import at_level, opens_whole
+from app.platform import audit
 from app.platform.access import part, public, signed_in
+from app.platform.actor import current_actor
 from app.platform.routes import declare
 from app.semantic_model import MetricRequest, clear_review_cache, drill, run_request
 
@@ -181,8 +184,10 @@ def drill_figure(body: DrillRequest):
 def drill_export(body: DrillRequest):
     """The transactions behind a figure as CSV, up to the query row cap."""
     cfg = settings()
-    result = drill(require_publication(), body.measure, body.filters, page(body.page_filters),
-                   period=body.period, limit=min(cfg.max_query_rows, 1000), offset=0)
+    with at_level("export"):
+        result = drill(require_publication(), body.measure, body.filters,
+                       page(body.page_filters), period=body.period,
+                       limit=min(cfg.max_query_rows, 1000), offset=0)
     rows = result["rows"]
     out = StringIO()
     writer = csv.writer(out)
@@ -220,11 +225,12 @@ def activate_load(publication_id: str):
     with engine().begin() as conn:
         conn.execute(text("UPDATE ops.active_publication SET publication_id=:id WHERE singleton"),
                      {"id": publication_id})
+        audit.record(conn, "load.activated", "load", publication_id)
     from app.lenses import schedule_runs
     from app.tasks_service import refresh_tasks
 
     refresh_tasks(pub)
-    schedule_runs(pub)
+    schedule_runs(pub, "system:lens")  # a lens watches for the organisation, not for this person
     return {"publication_id": publication_id, "as_of": str(pub["as_of"]), "label": pub["label"]}
 
 
@@ -235,8 +241,15 @@ def controls():
         """SELECT control_id,label,source_report,expected_aed,actual_aed,difference_aed,status,measures
         FROM ops.control_results WHERE batch_id=:b ORDER BY status DESC, control_id""",
         {"b": pub["batch_id"]})
+    shown = []
+    for row in rows:
+        row = dict(row)
+        if not opens_whole(current_actor(), row["measures"]):
+            # Whether a control passes is the source owner's business; its totals are figures.
+            row.update(expected_aed=None, actual_aed=None, difference_aed=None, closed=True)
+        shown.append(row)
     # Amounts travel as strings, never as floats.
-    return {"as_of": str(pub["as_of"]), "controls": json_safe([dict(r) for r in rows]),
+    return {"as_of": str(pub["as_of"]), "controls": json_safe(shown),
             "passed": sum(r["status"] == "pass" for r in rows), "total": len(rows)}
 
 

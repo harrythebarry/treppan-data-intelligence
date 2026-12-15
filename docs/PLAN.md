@@ -105,6 +105,10 @@ writes there. "Maps to" names the execution plan's sprint.
 
 ### Wave 3: the four modules and Ask (run in parallel)
 
+Started in two halves, three agents each. `data-lens`, `databoards` and `admin-sources` first, then `datarooms`,
+`evidence` and `ask-mcp`: rooms and cases raise and read tasks, which `data-lens` builds. Each agent works on its own
+copy of the database and its own ports (`harness/scripts/lane.py`). One gate covers the whole wave.
+
 | Id | Workstream | Delivers | Maps to | Model |
 |---|---|---|---|---|
 | `databoards` | Databoards | Boards, pages, tiles; templates; from a sentence; shape by prompt; follow, duplicate, transfer; publish to a department, company or group; certified boards; version history; saved filter sets; exports; scheduled sending and the weekly brief | Sprint 1, sprint 2 | Opus |

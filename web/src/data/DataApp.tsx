@@ -15,6 +15,7 @@ import { ConfirmProvider } from './common/ConfirmDialog';
 import { ToastProvider } from './common/Toaster';
 import { DataContext } from './context';
 import HomePage from './home/HomePage';
+import { financeRoutes } from '../finance/routes';
 import { DataLayout } from './layout/DataLayout';
 import { useDataTheme, useSideState } from './layout/prefs';
 import { ModuleRoute } from './ModuleRoute';
@@ -48,6 +49,7 @@ export default function DataApp({ repositories }: { repositories?: DataRepositor
                 <Routes>
                   <Route element={<DataLayout theme={theme} onTheme={setTheme} side={side} onToggleSide={toggleSide} />}>
                     <Route index element={<HomePage />} />
+                    {financeRoutes}
                     <Route path="boards/*" element={<ModuleRoute module="boards"><BoardsModule /></ModuleRoute>} />
                     <Route path="lens/*" element={<ModuleRoute module="lens"><LensModule /></ModuleRoute>} />
                     <Route path="rooms/*" element={<ModuleRoute module="rooms"><RoomsModule /></ModuleRoute>} />

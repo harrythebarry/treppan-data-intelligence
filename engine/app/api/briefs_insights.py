@@ -29,14 +29,15 @@ def today():
 
 
 def cached_brief(pub):
-    """Today's brief, unless it was worked out under a scope the reader no longer holds: then
-    there is none, and it is drawn again (the stored-results rule)."""
+    """Today's brief, unless it was worked out with levels or a scope the reader no longer
+    holds: then there is none, and it is drawn again (the stored-results rule)."""
     row = one(
-        """SELECT id,day,revision,content,created_at,computed_scope FROM app.briefs
+        """SELECT id,day,revision,content,created_at,computed_scope,computed_reads
+        FROM app.briefs
         WHERE user_id=:u AND day=:d AND publication_id=:p ORDER BY revision DESC LIMIT 1""",
         {"u": current_user(), "d": today(), "p": pub["id"]},
     )
-    if row is None or not results.visible(row["computed_scope"]):
+    if row is None or not results.row_visible(row):
         return None
     return results.drop_scope(row)
 

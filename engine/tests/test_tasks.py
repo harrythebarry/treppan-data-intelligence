@@ -282,8 +282,12 @@ def test_verification_reads_with_full_access_whoever_looks(client, database):
         "AR_OVERDUE", filters=filters, scope=HOSPITALITY) is None
     seen = task(client, task_id, as_persona("hospitality_head"))
     assert number(seen["current_value"]) == expected == number(seen["baseline_value"])
-    assert all(number(h["value"]) == oracle(database, h["as_of"]).value(
-        "AR_OVERDUE", filters=filters) for h in seen["history"])
+    # A watcher outside the figure's rows is tied to it by the task alone: its value when raised,
+    # now and the target, and none of the loads between.
+    assert seen["figure_level"] == "tracked" and seen["history"] == []
+    mine = task(client, task_id)["history"]
+    assert mine and all(number(h["value"]) == oracle(database, h["as_of"]).value(
+        "AR_OVERDUE", filters=filters) for h in mine)
 
 
 def test_a_restricted_creator_freezes_their_own_scope(client, database):

@@ -60,8 +60,8 @@ def conversations():
 def conversation(conversation_id: UUID):
     row = own_conversation(conversation_id)
     messages = all_rows(
-        """SELECT m.id,m.question,m.response,m.created_at,m.computed_scope,j.id AS job_id,
-        j.status,j.error
+        """SELECT m.id,m.question,m.response,m.created_at,m.computed_scope,m.computed_reads,
+        j.id AS job_id,j.status,j.error
         FROM app.messages m LEFT JOIN ops.jobs j ON j.payload->>'message_id'=m.id::text
         WHERE m.conversation_id=:id ORDER BY m.created_at""",
         {"id": conversation_id},
@@ -69,7 +69,7 @@ def conversation(conversation_id: UUID):
     shown = []
     for message in messages:
         message = dict(message)
-        if not results.visible(message["computed_scope"]):
+        if message["response"] is not None and not results.row_visible(message):
             # Worked out with access the reader no longer holds: the question stays, the
             # answer is hidden until it is asked again.
             message["response"] = None
@@ -182,7 +182,9 @@ def get_message(message_id: UUID):
     )
     if not row:
         raise ServiceError("not_found", "Message not found.", 404)
-    return results.drop_scope(results.require_visible(row))
+    if row["response"] is not None:
+        results.require_visible(row)
+    return results.drop_scope(row)
 
 
 class ClaimRecheck(StrictModel):

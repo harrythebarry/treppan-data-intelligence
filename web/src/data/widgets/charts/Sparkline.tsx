@@ -1,5 +1,8 @@
+import { known } from '../format';
+
 /** A trend line, drawn from tokens. Decorative: the widget states the figure in text. */
-export function Sparkline({ values, good }: { values: number[]; good: boolean }) {
+export function Sparkline({ values: all, good }: { values: (number | null)[]; good: boolean }) {
+  const values = all.filter(known);
   if (values.length < 2) return null;
   const mn = Math.min(...values);
   const mx = Math.max(...values);

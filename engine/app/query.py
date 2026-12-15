@@ -10,6 +10,7 @@ from app.config import settings
 from app.db import analytics_connection, engine, json_param, json_safe
 from app.domain import model_for
 from app.errors import ServiceError
+from app.platform import results
 from app.sql_semantics import inspect_sql
 
 ALLOWED_FUNCTIONS = {
@@ -85,14 +86,25 @@ def source_references(pub, views, columns):
 
 
 def execute_query(sql, parameters, pub, filters=None, job_id=None, user_id=None,
-                  metadata=None, route="exploratory", scope=None):
+                  metadata=None, route="exploratory", scope=None, domains=None):
     """Run one SELECT on the pinned load. `metadata` is supplied by the compiler for
-    certified and composed requests; exploratory SQL has its meaning inferred."""
+    certified and composed requests; exploratory SQL has its meaning inferred.
+
+    The current actor's levels are checked here (docs/ARCHITECTURE.md section 4): the compiler
+    passes the `domains` of its measures; any other SQL is read as the domains of the views it
+    names. The rows are the ones every domain is open on, and `scope` can only narrow them."""
     from app.identity import current_user
+    from app.modules.figures.domains import domains_of_views, reading_scope
+    from app.platform.actor import record_read
 
     model = model_for(pub["semantic_version"])
     filters = {k: v for k, v in (filters or {}).items() if v not in (None, "")}
     sql = validate_sql(sql, parameters, filters, model, trusted=metadata is not None)
+    parsed = sqlglot.parse_one(sql, read="postgres")
+    views = {t.name.lower() for t in parsed.find_all(exp.Table)} & set(model.views)
+    domains = tuple(domains or domains_of_views(sorted(views)))
+    scope = reading_scope(domains, scope)
+    record_read(domains, scope)
     cfg = settings()
     start = time.monotonic()
     try:
@@ -112,8 +124,6 @@ def execute_query(sql, parameters, pub, filters=None, job_id=None, user_id=None,
         ) from error
     truncated = len(rows) > cfg.max_query_rows
     column_metadata = metadata or inspect_sql(sql, parameters, filters, model)
-    parsed = sqlglot.parse_one(sql, read="postgres")
-    views = {t.name.lower() for t in parsed.find_all(exp.Table)} & set(model.views)
     sources = {s for m in column_metadata.values() for s in m.get("source_columns", [])}
     evidence = json_safe(
         {
@@ -142,8 +152,10 @@ def execute_query(sql, parameters, pub, filters=None, job_id=None, user_id=None,
     with engine().begin() as conn:
         query_id = conn.execute(
             text("""INSERT INTO ops.queries
-            (user_id,job_id,publication_id,sql_query,parameters,filters,result,duration_ms)
-            VALUES(:u,:j,:p,:sql,CAST(:params AS jsonb),CAST(:filters AS jsonb),CAST(:r AS jsonb),:ms)
+            (user_id,job_id,publication_id,sql_query,parameters,filters,result,duration_ms,
+             computed_reads)
+            VALUES(:u,:j,:p,:sql,CAST(:params AS jsonb),CAST(:filters AS jsonb),CAST(:r AS jsonb),:ms,
+                   CAST(:reads AS jsonb))
             RETURNING id"""),
             {
                 "u": user_id or current_user(),
@@ -154,6 +166,7 @@ def execute_query(sql, parameters, pub, filters=None, job_id=None, user_id=None,
                 "filters": json_param(filters),
                 "r": json_param(evidence),
                 "ms": duration,
+                "reads": results.stamp_reads({d: scope for d in domains}),
             },
         ).scalar_one()
     return dict(evidence, query_id=str(query_id), duration_ms=duration)

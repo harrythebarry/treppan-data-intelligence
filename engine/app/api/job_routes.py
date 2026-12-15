@@ -24,7 +24,7 @@ def retry_failed_job(job_id: UUID):
 
 @router.get("/jobs/{job_id}")
 def job_status(job_id: UUID):
-    row = get_job(job_id)
+    row = results.cut_job(get_job(job_id))
     return {
         k: row[k]
         for k in (
@@ -37,7 +37,9 @@ def job_status(job_id: UUID):
             "created_at",
             "updated_at",
             "publication_id",
+            "hidden",
         )
+        if k in row
     }
 
 
@@ -63,8 +65,15 @@ def job_events(
                 "SELECT * FROM ops.job_events WHERE job_id=:id AND id>:after ORDER BY id",
                 {"id": job_id, "after": cursor},
             )
+            # The steps of an answer are part of it: they go when the answer is closed.
+            closed = job["status"] in TERMINAL and not await asyncio.to_thread(
+                results.row_visible, job)
             for row in rows:
                 cursor = row["id"]
+                if closed:
+                    if row["stage"] == "answer_chunk":
+                        continue
+                    row = dict(row, detail={})
                 if (
                     row["stage"] == "answer_chunk"
                     and row["detail"].get("attempt") != job["attempts"]

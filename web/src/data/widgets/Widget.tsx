@@ -91,7 +91,11 @@ export function Widget({ widgetId, filters, extraItems, onCross, onRow, wide }: 
   if (alert) pills.push(<Tag key="alert" tone={alert.status === 'on' ? 'amber' : 'gray'}>{alert.status === 'on' ? 'Alert on' : 'Alert paused'}</Tag>);
   if (lens) pills.push(<Tag key="lens" tone="purple">Lens</Tag>);
   if (watch) pills.push(<Tag key="watch" tone="blue">{`Watching · ${watch.sources.length}`}</Tag>);
-  if (kpi?.cert === 'review') pills.push(<Tag key="review" tone="amber">Under review</Tag>);
+  /* The engine tells a figure flagged on this load from one whose definition only waits for finance. */
+  if (kpi?.cert === 'review') {
+    const waiting = kpi.signoffState !== undefined && kpi.signoffState !== 'under_review';
+    pills.push(<Tag key="review" tone={waiting ? 'gray' : 'amber'}>{waiting ? 'Awaiting sign-off' : 'Under review'}</Tag>);
+  }
   if (w.route === 'composed') pills.push(<Tag key="route" tone="gray">Composed</Tag>);
   if (w.route === 'exploratory') pills.push(<Tag key="route" tone="red">Exploratory</Tag>);
 

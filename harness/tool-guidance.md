@@ -39,3 +39,22 @@ cd web && PATH=/opt/homebrew/bin:$PATH npm run build
 
 ## Searching
 Use `grep -rn` / `find` with a path, not the whole home folder. Never search inside `node_modules` or `.venv`.
+
+## Looking at screens
+
+The Chrome extension is not available to agents. Use `harness/scripts/look.mjs`: it signs in through devbrain, opens
+pages in a headless Chrome, writes screenshots and prints console errors and failed requests. Then open the PNG with
+the Read tool and look at it. A screen nobody has looked at is "not seen in a browser".
+
+## Your own stack (wave 3 on)
+
+Six agents work at once, so nobody uses `tdi_dev` or ports 8020, 8031 and 5195 directly. `harness/scripts/lane.py`
+(run it with `engine/.venv/bin/python`) gives you a database copy, an engine, a devbrain and a web port of your own:
+`create`, then `devbrain`, `engine`, `worker` and `web` each in the background; `ports` prints the numbers. Screens:
+`BASE=http://localhost:<your web port> node harness/scripts/look.mjs <person> <folder> <paths>`.
+
+- Run `create` again whenever your migration changes. It takes seconds and throws away what your copy held.
+- Your lane has no model keys, on purpose. Screens that need a model must say it is unavailable.
+- `uv run pytest` builds its own database from every migration in the tree. If it fails in another agent's migration,
+  wait a few minutes and try again before reporting it. Keep your own migration valid at every save.
+- A running engine does not pick up new code: restart yours. Stop everything and `drop` your copy before you report.

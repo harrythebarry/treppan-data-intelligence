@@ -61,3 +61,28 @@ export function openDataApp(path: string = DATA_BASE, win: Pick<Window, 'open'> 
   const tab = win.open(target, DATA_TAB);
   tab?.focus?.();
 }
+
+/**
+ * What the top bar's crumb and the document title name for an address: the module for the four modules, and the
+ * finance screens' own names (they are not a module): Finance, Ask, Reports, Brief, and Admin for the sources pages.
+ */
+export function sectionOfPath(pathname: string): string {
+  const seg = pathname.slice(DATA_BASE.length).split('/').filter(Boolean);
+  switch (seg[0]) {
+    case 'finance':
+      return 'Finance';
+    case 'ask':
+      return 'Ask';
+    case 'reports':
+      return 'Reports';
+    case 'brief':
+      return 'Brief';
+    default: {
+      const mod = MODULE_NAMES[moduleOfPath(pathname)];
+      return mod === 'Home' ? 'Today' : mod;
+    }
+  }
+}
+
+/** The finance pages that sit under `/data/admin` (they are the Settings group's, not the Admin module's). */
+export const isFinanceAdminPath = (pathname: string): boolean => /^\/data\/admin\/(sources|integrations)(\/|$)/.test(pathname);

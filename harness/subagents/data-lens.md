@@ -57,3 +57,10 @@ local task table is retired from the route list.
 - A lens created in the app runs on the next load and reaches its audience.
 - A department-level role sees only its department's signals. No figure in any task, notification or outbox text.
 - Nobody receives more than five data items in a day.
+
+## Carried over from wave 2
+- `/me/alerts`, `/me/watches` and `/me/lens-subscriptions` answer 404 until you build them; Home and the bell ask for
+  them.
+- The `tracked` rule (a person sees the one figure of a task they own) differs slightly between `/api/v1` and
+  `/api/data/v1`. Make both use one function, the stricter reading, with a test that asks both.
+- Lens runs happen in the worker, which is its own process: anything you register must be reached by `load_modules()`.

@@ -9,6 +9,9 @@ owns:
   - web/package.json
   - web/package-lock.json
   - web/vite.config.ts
+  - web/vitest.workspace.ts
+  - web/vitest.config.ts
+  - web/src/data/DataApp.test.tsx
   - web/src/app/**
   - web/src/data/layout/**
   - web/src/data/DataApp.tsx

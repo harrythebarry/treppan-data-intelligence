@@ -49,3 +49,9 @@ certified boards that open the finance screens.
 - A board built from a template is exported; a board published to a department is seen only there.
 - Every write is audited; a stale version answers 409 with the current board; delete then Undo restores it.
 - The mock's own tests, pointed at the engine through a contract test, pass for every method of the repository.
+
+## Carried over from wave 2
+- A board export reuses `app/reports.py`. Keep its rules: closed figures read "Outside your export access", and the
+  file names the businesses it covers (`covers_text`). Downloads carry the person's token; they are never plain links.
+- Nobody has seen the studio's Edit tile form with live data. Look at it if you reuse it.
+- Board jobs run in the worker, which is its own process: anything you register must be reached by `load_modules()`.

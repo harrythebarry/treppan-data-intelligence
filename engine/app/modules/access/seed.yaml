@@ -1,0 +1,55 @@
+# What di.role_grants and di.mappings start with. Read by app/modules/access/service.py when the table is empty;
+# never fetched from Brain at start-up.
+#
+# Presets: the roles the app's Admin offers (web/src/features/data/mock/seed.ts ROLES), by Brain role id, plus the data
+# administrator. Levels are given one letter per domain in the order cash, receivables, payables, vat, close,
+# projects, sales, profit, work: E export, V view, T tracked, N none. `reach` is the widest place the role may be held:
+# a position wider than its role's reach grants nothing. (A team member may be held at a department: devbrain holds one there.)
+#
+# A part is open when a role the person holds grants it, or when the person holds the Brain permission that opens it
+# (publish, lensManage, rooms, playbooks, admin, certify, sources).
+presets:
+  - {id: cfo, name: CFO, reach: group, levels: EEVEEEEEV,
+     parts: [boards, publish, lens, lensManage, rooms, evidence, playbooks, admin, certify]}
+  - {id: ceo, name: CEO, reach: group, levels: VVVVVVVVV,
+     parts: [boards, publish, lens, rooms, evidence]}
+  - {id: fc, name: Finance controller, reach: group, levels: VVVVEVVVV,
+     parts: [boards, publish, lens, lensManage, rooms, evidence, playbooks, certify, sources]}
+  - {id: recv, name: Receivables, reach: company, levels: NENNNTVNV,
+     parts: [boards, lens, lensManage, rooms, evidence]}
+  - {id: hod, name: Head of department, reach: department, levels: NTNNNTNNV,
+     parts: [boards, publish, rooms, evidence, playbooks]}
+  - {id: lead, name: Project lead, reach: projects, levels: NTNNNTNNV,
+     parts: [boards, rooms, evidence]}
+  - {id: emp, name: Team member, reach: department, levels: NTNNNTNNV,
+     parts: [boards]}
+  - {id: data_admin, name: Data administrator, reach: group, levels: NNNNNNNNN,
+     parts: [admin, sources]}
+
+# devbrain's organisation (brain-side/devbrain/seed.yaml) to the sample ledger's businesses and project codes.
+# Seeded only where ACCESS_SEED_MAPPINGS is on (local and test by default); a real Brain's ids are mapped in Admin.
+# A department maps to the projects it delivers, or to its company's whole business when `projects` is left out.
+mappings:
+  companies:
+    co-development: Development
+    co-construction: Construction
+    co-property-management: Property Management
+    co-hospitality: Hospitality
+    co-facilities: Facilities Management
+    co-trading: Trading
+  departments:
+    dep-dev-delivery: {business: Development, projects: [LKC, MMG, TRT, HTR, TSR, TLP, LDN]}
+    dep-dev-sales: {business: Development}
+    dep-con-operations: {business: Construction}
+    dep-pm-operations: {business: Property Management}
+    dep-hos-operations: {business: Hospitality}
+    dep-fm-operations: {business: Facilities Management}
+    dep-tr-operations: {business: Trading}
+  projects:
+    prj-lkc: {business: Development, projects: [LKC]}
+    prj-mmg: {business: Development, projects: [MMG]}
+    prj-trt: {business: Development, projects: [TRT]}
+    prj-htr: {business: Development, projects: [HTR]}
+    prj-tsr: {business: Development, projects: [TSR]}
+    prj-tlp: {business: Development, projects: [TLP]}
+    prj-ldn: {business: Development, projects: [LDN]}

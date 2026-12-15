@@ -1,0 +1,1840 @@
+{
+ "waterfall": {
+  "id": "cash_bridge",
+  "title": "From opening to closing cash",
+  "kind": "waterfall",
+  "x": "cash_flow_category",
+  "y": [
+   "net_cash_movement"
+  ],
+  "series": null,
+  "line": [],
+  "unit": "AED",
+  "note": null,
+  "requires_unit_selector": false,
+  "data": {
+   "columns": [
+    "cash_flow_category",
+    "net_cash_movement",
+    "bridge_role"
+   ],
+   "rows": [
+    {
+     "cash_flow_category": "Opening cash, 2026-01-01",
+     "net_cash_movement": 348249330.33,
+     "bridge_role": "opening"
+    },
+    {
+     "net_cash_movement": "432565134.54",
+     "cash_flow_category": "Customer collections",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "44000000.00",
+     "cash_flow_category": "Shareholder funding",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "7469619.95",
+     "cash_flow_category": "VAT refund received",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "275861.02",
+     "cash_flow_category": "Unidentified receipts",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-149264.63",
+     "cash_flow_category": "Bank charges",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-2827253.67",
+     "cash_flow_category": "VAT paid",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-11743887.69",
+     "cash_flow_category": "Sales commission",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-49891532.41",
+     "cash_flow_category": "Payroll",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-148686452.00",
+     "cash_flow_category": "Contractor payments",
+     "bridge_role": "movement"
+    },
+    {
+     "net_cash_movement": "-149968242.31",
+     "cash_flow_category": "Supplier payments",
+     "bridge_role": "movement"
+    },
+    {
+     "cash_flow_category": "Closing cash, 2026-11-17",
+     "net_cash_movement": 469293313.13,
+     "bridge_role": "closing"
+    }
+   ],
+   "column_metadata": {
+    "cash_flow_category": {
+     "label": "Cash flow category",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "dimension": "cash_flow_category",
+     "source_columns": [
+      "v_cash_movements.cash_flow_category"
+     ],
+     "kind": null,
+     "metric_id": null
+    },
+    "net_cash_movement": {
+     "label": "Net cash movement",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "flow",
+     "metric_id": "NET_CASH_MOVEMENT",
+     "measure_id": "NET_CASH_MOVEMENT",
+     "good": "up",
+     "source_columns": [
+      "v_cash_movements.amount_aed"
+     ],
+     "signoff": {
+      "state": "reconciled",
+      "label": "Reconciled, awaiting finance sign-off",
+      "reasons": [],
+      "owner": "Treasury",
+      "reconciles_to": "Bank statements"
+     }
+    },
+    "bridge_role": {
+     "label": "Bridge role",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "source_columns": []
+    }
+   },
+   "query_id": "90cf3e9d-eb2c-4673-bb40-4cbda4e42b9d",
+   "query_ids": [
+    "90cf3e9d-eb2c-4673-bb40-4cbda4e42b9d"
+   ],
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "composed"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "route": "composed",
+   "row_count": 12,
+   "truncated": false,
+   "units": [
+    "AED"
+   ],
+   "unit_column": null,
+   "request": {
+    "measures": [
+     "NET_CASH_MOVEMENT"
+    ],
+    "group_by": [
+     "cash_flow_category"
+    ],
+    "filters": {},
+    "limit": 40
+   },
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17"
+  },
+  "measures": [
+   {
+    "id": "NET_CASH_MOVEMENT",
+    "label": "Net cash movement",
+    "unit": "AED",
+    "signoff": {
+     "state": "reconciled",
+     "label": "Reconciled, awaiting finance sign-off",
+     "reasons": [],
+     "owner": "Treasury",
+     "reconciles_to": "Bank statements"
+    }
+   }
+  ],
+  "request": {
+   "measures": [
+    "NET_CASH_MOVEMENT"
+   ],
+   "group_by": [
+    "cash_flow_category"
+   ],
+   "filters": {},
+   "period": null,
+   "sort": null,
+   "limit": null
+  },
+  "spec": {
+   "id": "cash_bridge",
+   "title": "From opening to closing cash",
+   "kind": "waterfall",
+   "measures": [
+    "NET_CASH_MOVEMENT"
+   ],
+   "group_by": [
+    "cash_flow_category"
+   ],
+   "line": [],
+   "filters": {},
+   "bridge": "cash"
+  }
+ },
+ "stacked": {
+  "id": "ageing_by_project",
+  "title": "Receivables by project and age",
+  "kind": "stacked_bar",
+  "x": "project",
+  "y": [
+   "ar_open"
+  ],
+  "series": "ageing_bucket",
+  "line": [],
+  "unit": "AED",
+  "note": null,
+  "requires_unit_selector": false,
+  "data": {
+   "columns": [
+    "project",
+    "ageing_bucket",
+    "ar_open"
+   ],
+   "rows": [
+    {
+     "ar_open": "23983142.36",
+     "project": null,
+     "ageing_bucket": "Not due"
+    },
+    {
+     "ar_open": "6854532.52",
+     "project": "Lake Central",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "6517364.26",
+     "project": "Maimoon Gardens",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "3388656.63",
+     "project": null,
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "2563748.45",
+     "project": null,
+     "ageing_bucket": "1-30 days"
+    },
+    {
+     "ar_open": "2060612.38",
+     "project": "Treppan Tower",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "1440333.41",
+     "project": "Treppan Tower",
+     "ageing_bucket": "31-60 days"
+    },
+    {
+     "ar_open": "1302471.49",
+     "project": "Hatimi Residences",
+     "ageing_bucket": "31-60 days"
+    },
+    {
+     "ar_open": "1027866.65",
+     "project": null,
+     "ageing_bucket": "31-60 days"
+    },
+    {
+     "ar_open": "821428.27",
+     "project": "Treppan Serenique Residences",
+     "ageing_bucket": "31-60 days"
+    },
+    {
+     "ar_open": "813128.81",
+     "project": "London Residences",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "724242.38",
+     "project": "Treppan Serenique Residences",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "708510.31",
+     "project": null,
+     "ageing_bucket": "61-90 days"
+    },
+    {
+     "ar_open": "666986.90",
+     "project": "Hatimi Residences",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "578875.94",
+     "project": "Treppan Tower",
+     "ageing_bucket": "1-30 days"
+    },
+    {
+     "ar_open": "404649.40",
+     "project": "London Residences",
+     "ageing_bucket": "61-90 days"
+    },
+    {
+     "ar_open": "387583.12",
+     "project": "Treppan Living Prive",
+     "ageing_bucket": "31-60 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Serenique Residences",
+     "ageing_bucket": "1-30 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Hatimi Residences",
+     "ageing_bucket": "61-90 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Living Prive",
+     "ageing_bucket": "1-30 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Living Prive",
+     "ageing_bucket": "61-90 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Living Prive",
+     "ageing_bucket": "Over 90 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Hatimi Residences",
+     "ageing_bucket": "1-30 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Serenique Residences",
+     "ageing_bucket": "61-90 days"
+    },
+    {
+     "ar_open": "0.00",
+     "project": "Treppan Tower",
+     "ageing_bucket": "61-90 days"
+    }
+   ],
+   "column_metadata": {
+    "project": {
+     "label": "Project",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "dimension": "project",
+     "source_columns": [
+      "v_receivables.project_name"
+     ],
+     "kind": null,
+     "metric_id": null
+    },
+    "ageing_bucket": {
+     "label": "Ageing",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "dimension": "ageing_bucket",
+     "source_columns": [
+      "v_receivables.ageing_bucket"
+     ],
+     "kind": null,
+     "metric_id": null
+    },
+    "ar_open": {
+     "label": "Receivables outstanding",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "balance",
+     "metric_id": "AR_OPEN",
+     "measure_id": "AR_OPEN",
+     "good": "down",
+     "source_columns": [
+      "v_receivables.open_aed"
+     ],
+     "signoff": {
+      "state": "under_review",
+      "label": "Under review",
+      "reasons": [
+       "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+      ],
+      "owner": "Receivables",
+      "reconciles_to": "Receivables control account and the ERP ageing report"
+     }
+    }
+   },
+   "query_id": "1cd589c2-59ad-4d2d-9078-b8ea69522a10",
+   "query_ids": [
+    "1cd589c2-59ad-4d2d-9078-b8ea69522a10"
+   ],
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "composed"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "route": "composed",
+   "row_count": 25,
+   "truncated": false,
+   "units": [
+    "AED"
+   ],
+   "unit_column": null,
+   "request": {
+    "measures": [
+     "AR_OPEN"
+    ],
+    "group_by": [
+     "project",
+     "ageing_bucket"
+    ],
+    "filters": {},
+    "limit": 40
+   },
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17"
+  },
+  "measures": [
+   {
+    "id": "AR_OPEN",
+    "label": "Receivables outstanding",
+    "unit": "AED",
+    "signoff": {
+     "state": "under_review",
+     "label": "Under review",
+     "reasons": [
+      "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+     ],
+     "owner": "Receivables",
+     "reconciles_to": "Receivables control account and the ERP ageing report"
+    }
+   }
+  ],
+  "request": {
+   "measures": [
+    "AR_OPEN"
+   ],
+   "group_by": [
+    "project",
+    "ageing_bucket"
+   ],
+   "filters": {},
+   "period": null,
+   "sort": null,
+   "limit": null
+  },
+  "spec": {
+   "id": "ageing_by_project",
+   "title": "Receivables by project and age",
+   "kind": "stacked_bar",
+   "measures": [
+    "AR_OPEN"
+   ],
+   "group_by": [
+    "project"
+   ],
+   "series": "ageing_bucket",
+   "line": [],
+   "filters": {}
+  }
+ },
+ "combo": {
+  "id": "collections_trend",
+  "title": "Collections against plan by month",
+  "kind": "combo",
+  "x": "month",
+  "y": [
+   "collections_plan",
+   "collections_actual",
+   "collections_vs_plan"
+  ],
+  "series": null,
+  "line": [
+   "collections_vs_plan"
+  ],
+  "unit": null,
+  "note": null,
+  "requires_unit_selector": false,
+  "data": {
+   "columns": [
+    "month",
+    "collections_plan",
+    "collections_actual",
+    "collections_vs_plan"
+   ],
+   "rows": [
+    {
+     "collections_plan": "18076658.87",
+     "collections_actual": "16641217.80",
+     "collections_vs_plan": "92.1",
+     "month": "2025-12-01"
+    },
+    {
+     "collections_plan": "28752418.20",
+     "collections_actual": "28026417.94",
+     "collections_vs_plan": "97.5",
+     "month": "2026-01-01"
+    },
+    {
+     "collections_plan": "9711384.11",
+     "collections_actual": "9613616.48",
+     "collections_vs_plan": "99.0",
+     "month": "2026-02-01"
+    },
+    {
+     "collections_plan": "18832503.97",
+     "collections_actual": "17803450.77",
+     "collections_vs_plan": "94.5",
+     "month": "2026-03-01"
+    },
+    {
+     "collections_plan": "34462207.59",
+     "collections_actual": "33730155.12",
+     "collections_vs_plan": "97.9",
+     "month": "2026-04-01"
+    },
+    {
+     "collections_plan": "18650551.32",
+     "collections_actual": "18459312.21",
+     "collections_vs_plan": "99.0",
+     "month": "2026-05-01"
+    },
+    {
+     "collections_plan": "23465496.44",
+     "collections_actual": "22553810.62",
+     "collections_vs_plan": "96.1",
+     "month": "2026-06-01"
+    },
+    {
+     "collections_plan": "41751073.67",
+     "collections_actual": "40948780.67",
+     "collections_vs_plan": "98.1",
+     "month": "2026-07-01"
+    },
+    {
+     "collections_plan": "13720975.46",
+     "collections_actual": "13316326.06",
+     "collections_vs_plan": "97.1",
+     "month": "2026-08-01"
+    },
+    {
+     "collections_plan": "12783296.73",
+     "collections_actual": "12783296.73",
+     "collections_vs_plan": "100.0",
+     "month": "2026-09-01"
+    },
+    {
+     "collections_plan": "59785106.93",
+     "collections_actual": "55833290.64",
+     "collections_vs_plan": "93.4",
+     "month": "2026-10-01"
+    },
+    {
+     "collections_plan": "7772296.72",
+     "collections_actual": "7193420.78",
+     "collections_vs_plan": "92.6",
+     "month": "2026-11-01"
+    }
+   ],
+   "column_metadata": {
+    "month": {
+     "label": "Month",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "date",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "dimension": "month",
+     "source_columns": [
+      "v_collections.month"
+     ],
+     "kind": null,
+     "metric_id": null
+    },
+    "collections_plan": {
+     "label": "Instalments due",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "flow",
+     "metric_id": "COLLECTIONS_PLAN",
+     "measure_id": "COLLECTIONS_PLAN",
+     "good": "none",
+     "source_columns": [
+      "v_collections.due_aed",
+      "v_collections.plan_state"
+     ],
+     "signoff": {
+      "state": "reconciled",
+      "label": "Reconciled, awaiting finance sign-off",
+      "reasons": [],
+      "owner": "Receivables",
+      "reconciles_to": "Sale contracts"
+     }
+    },
+    "collections_actual": {
+     "label": "Collected against plan",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "flow",
+     "metric_id": "COLLECTIONS_ACTUAL",
+     "measure_id": "COLLECTIONS_ACTUAL",
+     "good": "up",
+     "source_columns": [
+      "v_collections.collected_aed",
+      "v_collections.plan_state"
+     ],
+     "signoff": {
+      "state": "reconciled",
+      "label": "Reconciled, awaiting finance sign-off",
+      "reasons": [],
+      "owner": "Receivables",
+      "reconciles_to": "Receivables control account"
+     }
+    },
+    "collections_vs_plan": {
+     "label": "Collections against plan",
+     "unit": "%",
+     "numeric": true,
+     "quantity": true,
+     "format": "percent",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "flow",
+     "metric_id": "COLLECTIONS_VS_PLAN",
+     "measure_id": "COLLECTIONS_VS_PLAN",
+     "good": "up",
+     "source_columns": [
+      "v_collections.collected_aed",
+      "v_collections.due_aed",
+      "v_collections.plan_state"
+     ],
+     "signoff": {
+      "state": "reconciled",
+      "label": "Reconciled, awaiting finance sign-off",
+      "reasons": [],
+      "owner": "Receivables",
+      "reconciles_to": "Receivables control account"
+     }
+    }
+   },
+   "query_id": "4bff9668-53a2-4872-a22a-ec5e0766f94d",
+   "query_ids": [
+    "4bff9668-53a2-4872-a22a-ec5e0766f94d"
+   ],
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "composed"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "route": "composed",
+   "row_count": 12,
+   "truncated": false,
+   "units": [
+    "%",
+    "AED"
+   ],
+   "unit_column": null,
+   "request": {
+    "measures": [
+     "COLLECTIONS_PLAN",
+     "COLLECTIONS_ACTUAL",
+     "COLLECTIONS_VS_PLAN"
+    ],
+    "group_by": [
+     "month"
+    ],
+    "filters": {},
+    "period": "last_12_months",
+    "limit": 40
+   },
+   "period": {
+    "date_from": "2025-12-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17"
+  },
+  "measures": [
+   {
+    "id": "COLLECTIONS_PLAN",
+    "label": "Instalments due",
+    "unit": "AED",
+    "signoff": {
+     "state": "reconciled",
+     "label": "Reconciled, awaiting finance sign-off",
+     "reasons": [],
+     "owner": "Receivables",
+     "reconciles_to": "Sale contracts"
+    }
+   },
+   {
+    "id": "COLLECTIONS_ACTUAL",
+    "label": "Collected against plan",
+    "unit": "AED",
+    "signoff": {
+     "state": "reconciled",
+     "label": "Reconciled, awaiting finance sign-off",
+     "reasons": [],
+     "owner": "Receivables",
+     "reconciles_to": "Receivables control account"
+    }
+   },
+   {
+    "id": "COLLECTIONS_VS_PLAN",
+    "label": "Collections against plan",
+    "unit": "%",
+    "signoff": {
+     "state": "reconciled",
+     "label": "Reconciled, awaiting finance sign-off",
+     "reasons": [],
+     "owner": "Receivables",
+     "reconciles_to": "Receivables control account"
+    }
+   }
+  ],
+  "request": {
+   "measures": [
+    "COLLECTIONS_PLAN",
+    "COLLECTIONS_ACTUAL",
+    "COLLECTIONS_VS_PLAN"
+   ],
+   "group_by": [
+    "month"
+   ],
+   "filters": {},
+   "period": "last_12_months",
+   "sort": null,
+   "limit": null
+  },
+  "spec": {
+   "id": "collections_trend",
+   "title": "Collections against plan by month",
+   "kind": "combo",
+   "measures": [
+    "COLLECTIONS_PLAN",
+    "COLLECTIONS_ACTUAL",
+    "COLLECTIONS_VS_PLAN"
+   ],
+   "group_by": [
+    "month"
+   ],
+   "line": [
+    "COLLECTIONS_VS_PLAN"
+   ],
+   "filters": {},
+   "period": "last_12_months"
+  }
+ },
+ "tiles": [
+  {
+   "id": "AR_OPEN",
+   "label": "Receivables outstanding",
+   "definition": "Sales invoices less the receipts allocated to them, as of the load date.",
+   "formula": "Invoiced less received",
+   "expression": "SUM(open_aed)",
+   "kind": "balance",
+   "unit": "AED",
+   "format": "money",
+   "good": "down",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account and the ERP ageing report",
+   "view": "v_receivables",
+   "view_label": "Sales invoices with what is still open",
+   "grain": "one sales invoice",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_month",
+     "label": "Due month"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "revenue_type",
+     "label": "Revenue type"
+    },
+    {
+     "id": "ageing_bucket",
+     "label": "Ageing"
+    },
+    {
+     "id": "invoice_status",
+     "label": "Invoice status"
+    },
+    {
+     "id": "customer_segment",
+     "label": "Customer segment"
+    }
+   ],
+   "drill_path": [
+    "business",
+    "project",
+    "customer"
+   ],
+   "signoff": {
+    "state": "under_review",
+    "label": "Under review",
+    "reasons": [
+     "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+    ],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account and the ERP ageing report"
+   },
+   "value": "54244133.28",
+   "scope": "finance_ledger",
+   "query_id": "4213a823-c3b5-470d-ae80-73f065f8f9db",
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17",
+   "request": {
+    "measures": [
+     "AR_OPEN"
+    ],
+    "filters": {},
+    "period": null
+   },
+   "compare": {
+    "kind": "prior_load",
+    "label": "load of 10 Nov",
+    "value": "57521125.85",
+    "delta": -3276992.57,
+    "delta_pct": -5.7,
+    "favourable": true
+   }
+  },
+  {
+   "id": "AR_OVERDUE",
+   "label": "Receivables overdue",
+   "definition": "The part of receivables outstanding that is past its due date as of the load date.",
+   "formula": "Outstanding where the due date is before the load date",
+   "expression": "SUM(overdue_aed)",
+   "kind": "balance",
+   "unit": "AED",
+   "format": "money",
+   "good": "down",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account and the ERP ageing report",
+   "view": "v_receivables",
+   "view_label": "Sales invoices with what is still open",
+   "grain": "one sales invoice",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_month",
+     "label": "Due month"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "revenue_type",
+     "label": "Revenue type"
+    },
+    {
+     "id": "ageing_bucket",
+     "label": "Ageing"
+    },
+    {
+     "id": "invoice_status",
+     "label": "Invoice status"
+    },
+    {
+     "id": "customer_segment",
+     "label": "Customer segment"
+    }
+   ],
+   "drill_path": [
+    "business",
+    "project",
+    "customer"
+   ],
+   "signoff": {
+    "state": "under_review",
+    "label": "Under review",
+    "reasons": [
+     "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+    ],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account and the ERP ageing report"
+   },
+   "value": "30260990.92",
+   "scope": "finance_ledger",
+   "query_id": "17df6354-f881-4d40-a7a6-47cff4387dfe",
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17",
+   "request": {
+    "measures": [
+     "AR_OVERDUE"
+    ],
+    "filters": {},
+    "period": null
+   },
+   "compare": {
+    "kind": "prior_load",
+    "label": "load of 10 Nov",
+    "value": "31499790.42",
+    "delta": -1238799.5,
+    "delta_pct": -3.9,
+    "favourable": true
+   }
+  },
+  {
+   "id": "AR_OVERDUE_90",
+   "label": "Receivables over 90 days",
+   "definition": "Receivables more than 90 days past their due date.",
+   "formula": "Outstanding where days overdue exceed 90",
+   "expression": "SUM(CASE WHEN days_overdue > 90 THEN open_aed ELSE 0 END)",
+   "kind": "balance",
+   "unit": "AED",
+   "format": "money",
+   "good": "down",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account and the ERP ageing report",
+   "view": "v_receivables",
+   "view_label": "Sales invoices with what is still open",
+   "grain": "one sales invoice",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_month",
+     "label": "Due month"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "revenue_type",
+     "label": "Revenue type"
+    },
+    {
+     "id": "ageing_bucket",
+     "label": "Ageing"
+    },
+    {
+     "id": "invoice_status",
+     "label": "Invoice status"
+    },
+    {
+     "id": "customer_segment",
+     "label": "Customer segment"
+    }
+   ],
+   "drill_path": [
+    "business",
+    "project",
+    "customer"
+   ],
+   "signoff": {
+    "state": "under_review",
+    "label": "Under review",
+    "reasons": [
+     "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+    ],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account and the ERP ageing report"
+   },
+   "value": "21025523.88",
+   "scope": "finance_ledger",
+   "query_id": "cd904cde-1a17-4eda-88a3-d162b4937a94",
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17",
+   "request": {
+    "measures": [
+     "AR_OVERDUE_90"
+    ],
+    "filters": {},
+    "period": null
+   },
+   "compare": {
+    "kind": "prior_load",
+    "label": "load of 10 Nov",
+    "value": "21355488.86",
+    "delta": -329964.98,
+    "delta_pct": -1.5,
+    "favourable": true
+   }
+  },
+  {
+   "id": "COLLECTIONS_VS_PLAN",
+   "label": "Collections against plan",
+   "definition": "The share of instalments due in the period that has been collected by the load date.",
+   "formula": "Collected divided by instalments due",
+   "expression": "ROUND(100 * SUM(collected_aed) / NULLIF(SUM(due_aed), 0), 1)",
+   "kind": "flow",
+   "unit": "%",
+   "format": "percent",
+   "good": "up",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account",
+   "view": "v_collections",
+   "view_label": "Payment-plan instalments and what has been collected against them",
+   "grain": "one instalment",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_week",
+     "label": "Due week"
+    },
+    {
+     "id": "milestone",
+     "label": "Milestone"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "invoicing_state",
+     "label": "Invoicing"
+    }
+   ],
+   "drill_path": [
+    "project",
+    "milestone",
+    "invoicing_state"
+   ],
+   "signoff": {
+    "state": "reconciled",
+    "label": "Reconciled, awaiting finance sign-off",
+    "reasons": [],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account"
+   },
+   "value": "96.5",
+   "scope": "finance_ledger",
+   "query_id": "833ff7a1-5a8b-43b1-a9fa-00fc84459208",
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17",
+   "request": {
+    "measures": [
+     "COLLECTIONS_VS_PLAN"
+    ],
+    "filters": {},
+    "period": null
+   },
+   "compare": {
+    "kind": "prior_period",
+    "label": "previous 321 days",
+    "value": "95.9",
+    "delta": 0.6,
+    "delta_pct": null,
+    "favourable": true
+   }
+  },
+  {
+   "id": "DSO",
+   "label": "Days sales outstanding",
+   "definition": "How many days of recent billing are still unpaid.",
+   "formula": "Outstanding divided by invoicing in the last 90 days, times 90",
+   "expression": "ROUND(90 * SUM(open_aed) / NULLIF(SUM(invoiced_90d_aed), 0), 1)",
+   "kind": "balance",
+   "unit": "days",
+   "format": "number",
+   "good": "down",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account",
+   "view": "v_receivables",
+   "view_label": "Sales invoices with what is still open",
+   "grain": "one sales invoice",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_month",
+     "label": "Due month"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "revenue_type",
+     "label": "Revenue type"
+    },
+    {
+     "id": "ageing_bucket",
+     "label": "Ageing"
+    },
+    {
+     "id": "invoice_status",
+     "label": "Invoice status"
+    },
+    {
+     "id": "customer_segment",
+     "label": "Customer segment"
+    }
+   ],
+   "drill_path": [
+    "business",
+    "project"
+   ],
+   "signoff": {
+    "state": "reconciled",
+    "label": "Reconciled, awaiting finance sign-off",
+    "reasons": [],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account"
+   },
+   "value": "34.7",
+   "scope": "finance_ledger",
+   "query_id": "4a076545-9e76-40b9-abda-c05e223d1a5b",
+   "period": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-11-17"
+   },
+   "as_of": "2026-11-17",
+   "request": {
+    "measures": [
+     "DSO"
+    ],
+    "filters": {},
+    "period": null
+   },
+   "compare": {
+    "kind": "prior_load",
+    "label": "load of 10 Nov",
+    "value": "36.7",
+    "delta": -2.0,
+    "delta_pct": -5.4,
+    "favourable": true
+   }
+  }
+ ],
+ "drill": {
+  "measure": {
+   "id": "AR_OVERDUE",
+   "label": "Receivables overdue",
+   "definition": "The part of receivables outstanding that is past its due date as of the load date.",
+   "formula": "Outstanding where the due date is before the load date",
+   "expression": "SUM(overdue_aed)",
+   "kind": "balance",
+   "unit": "AED",
+   "format": "money",
+   "good": "down",
+   "owner": "Receivables",
+   "reconciles_to": "Receivables control account and the ERP ageing report",
+   "view": "v_receivables",
+   "view_label": "Sales invoices with what is still open",
+   "grain": "one sales invoice",
+   "source_system": "ERP and finance system extracts",
+   "dimensions": [
+    {
+     "id": "unit",
+     "label": "Unit"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "entity",
+     "label": "Legal entity"
+    },
+    {
+     "id": "project",
+     "label": "Project"
+    },
+    {
+     "id": "quarter",
+     "label": "Quarter"
+    },
+    {
+     "id": "business",
+     "label": "Business"
+    },
+    {
+     "id": "customer",
+     "label": "Customer"
+    },
+    {
+     "id": "due_month",
+     "label": "Due month"
+    },
+    {
+     "id": "unit_type",
+     "label": "Unit type"
+    },
+    {
+     "id": "revenue_type",
+     "label": "Revenue type"
+    },
+    {
+     "id": "ageing_bucket",
+     "label": "Ageing"
+    },
+    {
+     "id": "invoice_status",
+     "label": "Invoice status"
+    },
+    {
+     "id": "customer_segment",
+     "label": "Customer segment"
+    }
+   ],
+   "drill_path": [
+    "business",
+    "project",
+    "customer"
+   ],
+   "signoff": {
+    "state": "under_review",
+    "label": "Under review",
+    "reasons": [
+     "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+    ],
+    "owner": "Receivables",
+    "reconciles_to": "Receivables control account and the ERP ageing report"
+   }
+  },
+  "value": "30260990.92",
+  "total": {
+   "columns": [
+    "ar_overdue"
+   ],
+   "rows": [
+    {
+     "ar_overdue": "30260990.92"
+    }
+   ],
+   "column_metadata": {
+    "ar_overdue": {
+     "label": "Receivables overdue",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "balance",
+     "metric_id": "AR_OVERDUE",
+     "measure_id": "AR_OVERDUE",
+     "good": "down",
+     "source_columns": [
+      "v_receivables.overdue_aed"
+     ],
+     "signoff": {
+      "state": "under_review",
+      "label": "Under review",
+      "reasons": [
+       "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+      ],
+      "owner": "Receivables",
+      "reconciles_to": "Receivables control account and the ERP ageing report"
+     }
+    }
+   },
+   "query_id": "d7a896d0-93b5-4160-8e79-495adf4ab6f9",
+   "query_ids": [
+    "d7a896d0-93b5-4160-8e79-495adf4ab6f9"
+   ],
+   "executed_queries": [
+    {
+     "sql": "SELECT SUM(overdue_aed) AS ar_overdue FROM analytics.v_receivables",
+     "parameters": {}
+    }
+   ],
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "certified"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "route": "certified",
+   "row_count": 1,
+   "truncated": false,
+   "units": [
+    "AED"
+   ],
+   "unit_column": null,
+   "request": {
+    "measures": [
+     "AR_OVERDUE"
+    ],
+    "group_by": [],
+    "filters": {}
+   },
+   "period": {
+    "date_from": null,
+    "date_to": null
+   },
+   "as_of": "2026-11-17"
+  },
+  "breakdown": {
+   "columns": [
+    "business",
+    "ar_overdue"
+   ],
+   "rows": [
+    {
+     "ar_overdue": "22572208.88",
+     "business": "Development"
+    },
+    {
+     "ar_overdue": "4873498.42",
+     "business": "Trading"
+    },
+    {
+     "ar_overdue": "1611094.55",
+     "business": "Facilities Management"
+    },
+    {
+     "ar_overdue": "976330.25",
+     "business": "Property Management"
+    },
+    {
+     "ar_overdue": "227858.82",
+     "business": "Hospitality"
+    },
+    {
+     "ar_overdue": "0.00",
+     "business": "Construction"
+    }
+   ],
+   "column_metadata": {
+    "business": {
+     "label": "Business",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "aggregate",
+     "semantic_role": "dimension",
+     "dimension": "business",
+     "source_columns": [
+      "v_receivables.business"
+     ],
+     "kind": null,
+     "metric_id": null
+    },
+    "ar_overdue": {
+     "label": "Receivables overdue",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "aggregate",
+     "semantic_role": "measure",
+     "kind": "balance",
+     "metric_id": "AR_OVERDUE",
+     "measure_id": "AR_OVERDUE",
+     "good": "down",
+     "source_columns": [
+      "v_receivables.overdue_aed"
+     ],
+     "signoff": {
+      "state": "under_review",
+      "label": "Under review",
+      "reasons": [
+       "Watch: New value \"Disputed\" in ar_invoices.status on 3 records. No rule says how to treat it."
+      ],
+      "owner": "Receivables",
+      "reconciles_to": "Receivables control account and the ERP ageing report"
+     }
+    }
+   },
+   "query_id": "0dd376fc-117e-4187-a755-6ceb8912445d",
+   "query_ids": [
+    "0dd376fc-117e-4187-a755-6ceb8912445d"
+   ],
+   "executed_queries": [
+    {
+     "sql": "SELECT business, SUM(overdue_aed) AS ar_overdue FROM analytics.v_receivables GROUP BY business ORDER BY ar_overdue DESC NULLS LAST LIMIT 201",
+     "parameters": {}
+    }
+   ],
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "composed"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "route": "composed",
+   "row_count": 6,
+   "truncated": false,
+   "units": [
+    "AED"
+   ],
+   "unit_column": null,
+   "request": {
+    "measures": [
+     "AR_OVERDUE"
+    ],
+    "group_by": [
+     "business"
+    ],
+    "filters": {},
+    "limit": 200
+   },
+   "period": {
+    "date_from": null,
+    "date_to": null
+   },
+   "as_of": "2026-11-17"
+  },
+  "breakdown_dimension": "business",
+  "rows": {
+   "columns": [
+    "invoice_no",
+    "customer",
+    "project_name",
+    "unit",
+    "due_date",
+    "days_overdue",
+    "ageing_bucket",
+    "overdue_aed"
+   ],
+   "column_metadata": {
+    "invoice_no": {
+     "label": "Invoice",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "row",
+     "semantic_role": "key",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.invoice_no"
+     ]
+    },
+    "customer": {
+     "label": "Customer",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "row",
+     "semantic_role": "dim",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.customer"
+     ]
+    },
+    "project_name": {
+     "label": "Project",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "row",
+     "semantic_role": "dim",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.project_name"
+     ]
+    },
+    "unit": {
+     "label": "Unit",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "row",
+     "semantic_role": "dim",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.unit"
+     ]
+    },
+    "due_date": {
+     "label": "Due date",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "date",
+     "grain": "row",
+     "semantic_role": "date",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.due_date"
+     ]
+    },
+    "days_overdue": {
+     "label": "Days overdue",
+     "unit": "days",
+     "numeric": true,
+     "quantity": false,
+     "format": "number",
+     "grain": "row",
+     "semantic_role": "days",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.days_overdue"
+     ]
+    },
+    "ageing_bucket": {
+     "label": "Ageing",
+     "unit": null,
+     "numeric": false,
+     "quantity": false,
+     "format": "text",
+     "grain": "row",
+     "semantic_role": "dim",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.ageing_bucket"
+     ]
+    },
+    "overdue_aed": {
+     "label": "Overdue",
+     "unit": "AED",
+     "numeric": true,
+     "quantity": true,
+     "format": "money",
+     "grain": "row",
+     "semantic_role": "balance",
+     "kind": null,
+     "metric_id": null,
+     "source_columns": [
+      "v_receivables.overdue_aed"
+     ]
+    }
+   },
+   "calculation_basis": {
+    "currency": "AED",
+    "as_of": "2026-11-17",
+    "balances": "as of the load date",
+    "route": "certified"
+   },
+   "semantic_version": "ea919949b7e258a8bc9e",
+   "filters": {},
+   "executed_query": {
+    "sql": "SELECT invoice_no, customer, project_name, unit, due_date, days_overdue, ageing_bucket, overdue_aed FROM analytics.v_receivables WHERE (overdue_aed > 0) ORDER BY overdue_aed DESC NULLS LAST, invoice_no, customer, project_name, unit, due_date, days_overdue, ageing_bucket, overdue_aed LIMIT 3 OFFSET 0",
+    "parameters": {}
+   },
+   "rows": [
+    {
+     "invoice_no": "SI-001120",
+     "customer": "Unit buyer MMG-0115",
+     "project_name": "Maimoon Gardens",
+     "unit": "MMG-0115",
+     "due_date": "2025-09-30",
+     "days_overdue": 413,
+     "ageing_bucket": "Over 90 days",
+     "overdue_aed": "884952.18"
+    },
+    {
+     "invoice_no": "SI-001408",
+     "customer": "Unit buyer MMG-0071",
+     "project_name": "Maimoon Gardens",
+     "unit": "MMG-0071",
+     "due_date": "2025-09-30",
+     "days_overdue": 413,
+     "ageing_bucket": "Over 90 days",
+     "overdue_aed": "856356.52"
+    },
+    {
+     "invoice_no": "SI-001619",
+     "customer": "Unit buyer MMG-0070",
+     "project_name": "Maimoon Gardens",
+     "unit": "MMG-0070",
+     "due_date": "2025-09-30",
+     "days_overdue": 413,
+     "ageing_bucket": "Over 90 days",
+     "overdue_aed": "569887.09"
+    }
+   ],
+   "data_scope": "finance_ledger",
+   "route": "certified",
+   "row_count": 3,
+   "truncated": false,
+   "units": [
+    "AED",
+    "days"
+   ],
+   "unit_column": null,
+   "query_id": "24edb5bc-519b-4e26-8a37-4fbc70573494",
+   "duration_ms": 20
+  },
+  "row_total": 341,
+  "limit": 3,
+  "offset": 0,
+  "filters": {},
+  "dimensions": [
+   {
+    "id": "unit",
+    "label": "Unit"
+   },
+   {
+    "id": "month",
+    "label": "Month"
+   },
+   {
+    "id": "entity",
+    "label": "Legal entity"
+   },
+   {
+    "id": "project",
+    "label": "Project"
+   },
+   {
+    "id": "quarter",
+    "label": "Quarter"
+   },
+   {
+    "id": "business",
+    "label": "Business"
+   },
+   {
+    "id": "customer",
+    "label": "Customer"
+   },
+   {
+    "id": "due_month",
+    "label": "Due month"
+   },
+   {
+    "id": "unit_type",
+    "label": "Unit type"
+   },
+   {
+    "id": "revenue_type",
+    "label": "Revenue type"
+   },
+   {
+    "id": "ageing_bucket",
+    "label": "Ageing"
+   },
+   {
+    "id": "invoice_status",
+    "label": "Invoice status"
+   },
+   {
+    "id": "customer_segment",
+    "label": "Customer segment"
+   }
+  ],
+  "drill_path": [
+   "business",
+   "project",
+   "customer"
+  ],
+  "period": {
+   "date_from": null,
+   "date_to": null
+  },
+  "as_of": "2026-11-17"
+ }
+}

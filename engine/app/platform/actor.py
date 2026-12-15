@@ -95,6 +95,24 @@ def _frozen_levels(levels: Mapping[str, str] | None) -> Mapping[str, str]:
     return MappingProxyType(values)
 
 
+def _frozen_opens(opens, levels: Mapping[str, str], scope: Scope) -> Mapping:
+    """Scopes per domain and level, each level including the rows of the levels above it."""
+    result = {}
+    if unknown := set(opens or {}) - set(DOMAINS):
+        raise ValueError(f"unknown domains {sorted(unknown)}")
+    for domain in DOMAINS:
+        given = {levels[domain]: scope} if opens is None else dict(opens.get(domain) or {})
+        if unknown := set(given) - set(LEVELS):
+            raise ValueError(f"unknown levels {sorted(unknown)}")
+        rows: Scope = ()
+        by_level = {}
+        for level in reversed(LEVELS[1:]):
+            rows = union(rows, given.get(level, ()))
+            by_level[level] = rows
+        result[domain] = MappingProxyType(by_level)
+    return MappingProxyType(result)
+
+
 @dataclass(frozen=True)
 class Actor:
     id: str
@@ -107,6 +125,9 @@ class Actor:
     parts: frozenset[str] = frozenset()
     previewing: str | None = None
     perms: frozenset[str] = frozenset()
+    # domain -> level -> the rows open at that level (docs/ARCHITECTURE.md section 4, "Levels and
+    # rows go together"). Left out, every level held applies to the whole scope.
+    opens: Mapping[str, Mapping[str, Scope]] | None = None
 
     def __post_init__(self):
         if self.kind not in ("person", "system", "service"):
@@ -122,6 +143,7 @@ class Actor:
         object.__setattr__(self, "parts", frozenset(self.parts))
         object.__setattr__(self, "perms", frozenset(self.perms))
         object.__setattr__(self, "levels", _frozen_levels(self.levels))
+        object.__setattr__(self, "opens", _frozen_opens(self.opens, self.levels, self.scope))
 
     # -- questions every check asks -----------------------------------------------------
     @property
@@ -129,12 +151,22 @@ class Actor:
         return self.kind == "person"
 
     def level(self, domain: str) -> str:
+        """The highest level held anywhere: a summary for the app, never a check."""
         if domain not in DOMAINS:
             raise ValueError(f"unknown domain {domain!r}")
         return self.levels[domain]
 
+    def scope_for(self, domain: str, minimum: str = "view") -> Scope:
+        """The rows of a domain open to the actor at `minimum` or above."""
+        if domain not in DOMAINS:
+            raise ValueError(f"unknown domain {domain!r}")
+        if minimum not in LEVELS:
+            raise ValueError(f"unknown level {minimum!r}")
+        return self.scope if minimum == "none" else self.opens[domain][minimum]
+
     def at_least(self, domain: str, minimum: str) -> bool:
-        return LEVELS.index(self.level(domain)) >= LEVELS.index(minimum)
+        """Whether the domain is open at `minimum` on any row at all."""
+        return minimum == "none" or self.scope_for(domain, minimum) != ()
 
     def has(self, part: str) -> bool:
         if part not in PARTS:
@@ -154,7 +186,10 @@ class Actor:
         return scope_hash(self.scope)
 
     def with_scope(self, scope: Scope) -> Actor:
-        return replace(self, scope=scope)
+        """The actor cut to `scope`: every domain is narrowed with it, and nothing widens."""
+        return replace(self, scope=intersect(self.scope, scope), opens={
+            d: {level: intersect(rows, scope) for level, rows in by_level.items()}
+            for d, by_level in self.opens.items()})
 
 
 def normalise_grants(grants: Iterable) -> tuple[ScopeGrant, ...]:
@@ -173,6 +208,32 @@ def normalise_grants(grants: Iterable) -> tuple[ScopeGrant, ...]:
             merged.setdefault(grant.business, set()).update(grant.projects)
     return tuple(ScopeGrant(b, None if p is None else tuple(p))
                  for b, p in sorted(merged.items()))
+
+
+def union(a: Scope, b: Scope) -> Scope:
+    """The rows either scope covers."""
+    return "*" if "*" in (a, b) else normalise_grants([*a, *b])
+
+
+def intersect(a: Scope, b: Scope) -> Scope:
+    """The rows both scopes cover."""
+    if a == "*":
+        return b if b == "*" else normalise_grants(b)
+    if b == "*":
+        return normalise_grants(a)
+    other = {g.business: g.projects for g in normalise_grants(b)}
+    both = []
+    for grant in normalise_grants(a):
+        if grant.business not in other:
+            continue
+        theirs = other[grant.business]
+        if grant.projects is None or theirs is None:
+            projects = theirs if grant.projects is None else grant.projects
+        else:
+            projects = tuple(set(grant.projects) & set(theirs))
+        if projects is None or projects:
+            both.append(ScopeGrant(grant.business, projects))
+    return normalise_grants(both)
 
 
 def grants_setting(scope: Scope) -> str:
@@ -252,6 +313,25 @@ def no_access(person_id: str, name: str = "Unknown person") -> Actor:
 _actor: ContextVar[Actor | None] = ContextVar("data_actor", default=None)
 
 
+# The domains read since the actor was set, each with the rows read: what a stored result
+# records beside its scope (app/platform/results.py). One dict per request or job, shared with
+# the threads that work for it.
+_reads: ContextVar[dict[str, Scope] | None] = ContextVar("data_reads", default=None)
+
+
+def record_read(domains: Iterable[str], scope: Scope) -> None:
+    """Called at the SQL boundary: these domains were read with this scope."""
+    reads = _reads.get()
+    if reads is None:
+        _reads.set(reads := {})
+    for domain in domains:
+        reads[domain] = union(reads.get(domain, ()), scope)
+
+
+def current_reads() -> dict[str, Scope]:
+    return dict(_reads.get() or {})
+
+
 def current_actor() -> Actor:
     """The actor of this request or job. Raises `unauthenticated` when there is none."""
     actor = _actor.get()
@@ -267,6 +347,8 @@ def optional_actor() -> Actor | None:
 
 
 def set_actor(actor: Actor | None):
+    """Begin acting as somebody: a request or a job. What was read before is not theirs."""
+    _reads.set({})
     return _actor.set(actor)
 
 

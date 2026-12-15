@@ -9,5 +9,6 @@ export const VIZ: Record<VizTone, string> = {
   muted: 'var(--ord-2)',
 };
 
-/** A bar against its target: on target in the first series colour, close in amber, short in rose. */
-export const barColour = (v: number, target?: number): string => (target === undefined || v >= target ? VIZ.viz1 : v >= target - 5 ? VIZ.viz2 : VIZ.viz3);
+/** A bar against its target: on target in the first series colour, close in amber, short in rose. Without a target, a
+ *  loss is rose too. */
+export const barColour = (v: number, target?: number): string => (target === undefined ? (v < 0 ? VIZ.viz3 : VIZ.viz1) : v >= target ? VIZ.viz1 : v >= target - 5 ? VIZ.viz2 : VIZ.viz3);

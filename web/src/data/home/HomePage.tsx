@@ -58,7 +58,7 @@ export default function HomePage() {
               {needs.data ? `${n} ${n === 1 ? 'thing needs' : 'things need'} you.` : ''}
             </p>
           </div>
-          {s ? <Stale load={s.load}>{`${s.certified} KPIs certified, ${s.underReview} under review`}</Stale> : null}
+          {s ? <Stale load={s.load}>{`${s.certified} KPIs certified, ${s.underReview} under review${s.awaiting ? `, ${s.awaiting} awaiting sign-off` : ''}`}</Stale> : null}
         </div>
 
         <div className="di-grid di-g-cards">

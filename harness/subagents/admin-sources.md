@@ -11,6 +11,9 @@ owns:
   - engine/tests/admin/**
   - engine/tests/connectors/**
   - web/src/data/admin/**
+  - web/src/features/data/access.repository.ts
+  - web/src/features/data/http/access.ts
+  - web/src/features/data/mock/access.ts
   - web/src/data/styles/admin.css
   - docs/CONFIGURING_A_SOURCE.md
 budget:
@@ -56,3 +59,9 @@ The Data admin pages on the real API, and a connector portal safe to switch on. 
   (`app/config.py`, `start_refusals`). Build the portal's checks on those settings rather than new ones.
 - The baseline failure `test_integrations.py::test_secrets_are_encrypted_and_never_returned` is in your tests: make it
   independent of whether the local PostgreSQL asks for a password.
+
+## Carried over from wave 2
+- `AccessRepository` has no methods for presets, adding a role, or mappings; the API has the routes. You may add them to
+  `web/src/features/data/access.repository.ts` and its mock and http files.
+- Publishing a load writes no audit entry yet. Activating one must.
+- Nobody has seen the connector form with live data, in either theme or at 390 px. Look at it.

@@ -12,6 +12,7 @@ from app.dashboards import (
     drill_spec,
     follows_page,
     has_time,
+    outside_access,
     page_filters,
     provenance,
     render,
@@ -88,6 +89,9 @@ def filter_options(pub):
 def dimension_values(pub, dimensions, filters=None):
     """The values a dimension filter offers, from every view that carries the dimension,
     within this person's access and the page's business, entity and project."""
+    from app.modules.figures.domains import domains_of_views, rows_open
+    from app.platform.actor import current_actor
+
     model = model_for(pub["semantic_version"])
     result = {}
     for dimension in dict.fromkeys(dimensions):
@@ -97,9 +101,11 @@ def dimension_values(pub, dimensions, filters=None):
         values = set()
         for name in model.views:
             column = model.dimension_column(name, dimension)
-            if not column:
+            # Names of customers and vendors come only from views the person's role opens.
+            rows = rows_open(current_actor(), domains_of_views([name])) if column else ()
+            if rows == ():
                 continue
-            with analytics_connection(pub, view_scope(model, name, filters)) as conn:
+            with analytics_connection(pub, view_scope(model, name, filters), rows) as conn:
                 # Identifiers come from the published model, never from the request.
                 values |= {str(v) for v in conn.execute(text(
                     f"SELECT DISTINCT {column} FROM analytics.{name} "
@@ -192,15 +198,22 @@ def metric_definitions(pub):
 
 
 def kpis(pub, filters=None, job_id=None, measures=None):
-    """Headline figures: the overview tiles, or the measures asked for."""
+    """Headline figures: the overview tiles, or the measures asked for, less the ones outside
+    the person's access."""
     model = model_for(pub["semantic_version"])
     overview = template(model, "overview")
     page = page_filters(overview, filters)
     states = measure_states(pub)
     tiles = ([TileSpec(measure=m) for m in measures] if measures
              else [t for s in overview.sections for t in s.tiles])
-    return {"cards": [render_tile(model, pub, t, page, states, job_id) for t in tiles],
-            "provenance": provenance(pub, page)}
+    cards = []
+    for tile in tiles:
+        try:
+            cards.append(render_tile(model, pub, tile, page, states, job_id))
+        except ServiceError as error:
+            if not outside_access(error):
+                raise
+    return {"cards": cards, "provenance": provenance(pub, page)}
 
 
 def dashboard(pub, filters=None, job_id=None, as_of=None, template_id="overview"):

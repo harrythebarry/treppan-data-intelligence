@@ -1277,9 +1277,41 @@ def project_names(pub):
     return _project_names(str(pub["batch_id"]), str(pub["as_of"]))
 
 
+def reader_rows(finding):
+    """The rows the current actor may read every figure of this finding on: none when one of its
+    domains is closed to them, since its headline and evidence name its figures."""
+    from app.modules.figures.domains import domains_of_measures, rows_open
+    from app.platform.actor import DOMAINS, current_actor
+
+    return rows_open(current_actor(), domains_of_measures(finding["measures"] or []) or DOMAINS)
+
+
+def readable(findings, names=None):
+    """The findings the current actor may see. Each one answered counts as read, so a brief or
+    an answer that quotes it is stored with its domains."""
+    from app.modules.figures.domains import domains_of_measures
+    from app.platform.actor import record_read
+
+    shown = []
+    for finding in findings:
+        rows = reader_rows(finding)
+        if rows != () and visible(finding, rows, names):
+            record_read(domains_of_measures(finding["measures"] or []), rows)
+            shown.append(finding)
+    return shown
+
+
 def visible(finding, person, names=None):
     """Whether a person may see a finding. A slice must sit inside the person's businesses
-    and projects; a group or entity-only finding needs access to everything it totals."""
+    and projects; a group or entity-only finding needs access to everything it totals. `person`
+    is the rows open to them (`reader_rows`), or a persona's businesses and projects."""
+    if not isinstance(person, dict):
+        place = finding["slice"] or {}
+        return person == "*" or any(
+            grant.business == place.get("business") and (
+                grant.projects is None or place.get("project") in
+                {*grant.projects, *((names or {}).get(code) for code in grant.projects)} - {None})
+            for grant in person)
     businesses, projects = person.get("businesses"), person.get("projects")
     if businesses is None and projects is None:
         return True
@@ -1293,12 +1325,27 @@ def visible(finding, person, names=None):
     return True
 
 
+def rows_readable(finding, rows, names=None):
+    """Whether the current actor opens the view a finding's drill rows were read from."""
+    from app.modules.figures.domains import domains_of_views, rows_open
+    from app.platform.actor import current_actor
+
+    views = {source.split(".")[0] for column in (rows.get("column_metadata") or {}).values()
+             for source in column.get("source_columns") or []}
+    return bool(views) and visible(
+        finding, rows_open(current_actor(), domains_of_views(sorted(views))), names)
+
+
 def redact(finding, person, names=None):
     """A finding as one person may read it. Figures are computed with full access, and
     the place a finding was located from (its parent, or the parts its impact spreads
     across) can lie outside the person's access: those are dropped. Breakdowns,
-    decompositions and drill rows are already filtered to the finding's own slice."""
+    decompositions and drill rows are already filtered to the finding's own slice. The drill
+    rows also need the domains of the view they came from."""
     evidence = dict(finding.get("evidence") or {})
+    if evidence.get("rows") and not isinstance(person, dict) and not rows_readable(
+            finding, evidence["rows"], names):
+        evidence["rows"] = dict(evidence["rows"], rows=[], row_total=0, closed=True)
     context = dict(evidence.get("context") or {})
     parent = context.get("parent")
     if parent and not visible({"slice": parent.get("slice") or {}}, person, names):

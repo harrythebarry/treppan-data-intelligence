@@ -73,17 +73,20 @@ def engine(kind="app"):
 
 
 def _stamp_actor(conn):
-    """Every state transaction carries who is acting and their scope, so stored results record
-    the scope they were computed under (the triggers of migration 014 read it)."""
+    """Every state transaction carries who is acting, their scope and the domains read so far, so
+    stored results record what they were computed from (the triggers of migrations 014 and 015
+    read it)."""
     from app.platform.actor import optional_actor
+    from app.platform.results import stamp_reads
 
     actor = optional_actor()
     if actor is None:
         return
     conn.exec_driver_sql(
         "SELECT set_config('syncra.actor', %(a)s, true), "
-        "set_config('syncra.actor_scope', %(s)s, true)",
-        {"a": actor.id, "s": actor.grants_setting})
+        "set_config('syncra.actor_scope', %(s)s, true), "
+        "set_config('syncra.actor_reads', %(r)s, true)",
+        {"a": actor.id, "s": actor.grants_setting, "r": stamp_reads()})
 
 
 def all_rows(sql, params=None, connection=None):

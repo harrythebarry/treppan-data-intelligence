@@ -20,7 +20,7 @@ describe('the Data Intelligence app', () => {
 
   it('draws the sidebar of Brain: Home, the modules with counts, Yours, Admin for the CFO, and Brain ↗', async () => {
     const { app } = await mountDataApp('/data');
-    expect(sidebarLabels(app)).toEqual(['Home', 'Databoards', 'Data Lens', 'Datarooms', 'Evidence', 'My alerts', 'My watches', 'Admin', 'Brain ↗']);
+    expect(sidebarLabels(app)).toEqual(['Home', 'Databoards', 'Data Lens', 'Datarooms', 'Evidence', 'My alerts', 'My watches', 'Finance views', 'Ask', 'Reports', 'Brief', 'Data and meaning', 'Integrations', 'Admin', 'Brain ↗']);
     const lens = byText(app, '.di-sb .di-nv', /Data Lens/);
     expect(lens?.getAttribute('aria-label')).toMatch(/^Data Lens, \d+ open signals$/);
     expect(app.querySelector('.di-sb a[href="/"]')).toBeTruthy();
@@ -69,7 +69,7 @@ describe('the Data Intelligence app', () => {
     await click(app.querySelector('.di-top .di-avatar'));
     await click(byText(document.body, '[role="menuitemradio"]', /Yousef Saleh/));
     await settle();
-    expect(sidebarLabels(app)).toEqual(['Home', 'Databoards', 'My alerts', 'My watches', 'Brain ↗']);
+    expect(sidebarLabels(app)).toEqual(['Home', 'Databoards', 'My alerts', 'My watches', 'Finance views', 'Ask', 'Reports', 'Brief', 'Brain ↗']);
     expect(app.querySelector('h1')?.textContent).toMatch(/Yousef$/);
     const titles = [...app.querySelectorAll('.di-wgrid .di-w h2')].map((h) => h.textContent);
     expect(titles).toContain('Budget used, Tréppan Serenique');

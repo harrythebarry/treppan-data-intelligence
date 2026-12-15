@@ -87,12 +87,17 @@ def report(report_id: UUID):
     )
     turns = all_rows(
         """SELECT id AS job_id,payload->>'question' AS question,status,
-        result,error,created_at FROM ops.jobs
+        result,error,created_at,computed_scope,computed_reads FROM ops.jobs
         WHERE kind IN ('report','report_revision') AND payload->>'report_id'=:id AND user_id=:u
         ORDER BY created_at,id""",
         {"id": str(report_id), "u": current_user()},
     )
-    return dict(row, latest_revision=revision, latest_job=job, turns=turns)
+    if revision:
+        if not results.row_visible(revision):
+            revision.update(spec=None, hidden="out_of_scope")
+        revision = results.drop_scope(revision)
+    return dict(row, latest_revision=revision, latest_job=job,
+                turns=[results.cut_job(t) for t in turns])
 
 
 @router.post("/reports/{report_id}/revisions", status_code=202)
@@ -215,7 +220,7 @@ def report_revision(report_id: UUID, revision_id: UUID):
     )
     if not row:
         raise ServiceError("not_found", "Report revision not found.", 404)
-    return row
+    return results.drop_scope(results.require_visible(row))
 
 
 @router.post("/reports/{report_id}/exports", status_code=202)
@@ -228,11 +233,16 @@ def export_report(report_id: UUID, body: ReportExportCreate, idempotency_key: Id
     )
     if not revision:
         raise ServiceError("report_not_ready", "Only a completed report can be exported.", 409)
+    results.require_visible(one("SELECT computed_scope,computed_reads FROM app.report_revisions "
+                                "WHERE id=:id", {"id": revision["id"]}), minimum="export")
 
     def initialize(conn):
         identifier = uuid4()
         conn.execute(
-            text("INSERT INTO app.exports(id,user_id,report_revision_id) VALUES(:id,:u,:r)"),
+            text("""INSERT INTO app.exports(id,user_id,report_revision_id,computed_scope,
+                                            computed_reads)
+                    SELECT :id,:u,id,computed_scope,computed_reads FROM app.report_revisions
+                    WHERE id=:r"""),
             {"id": identifier, "u": current_user(), "r": revision["id"]},
         )
         return {"export_id": str(identifier)}
@@ -255,7 +265,7 @@ def download_export(export_id: UUID):
     row = one("SELECT * FROM app.exports WHERE id=:id AND user_id=:u", {"id": export_id, "u": current_user()})
     if not row:
         raise ServiceError("not_found", "Export not found.", 404)
-    results.require_visible(row)
+    results.require_visible(row, minimum="export")
     if not row["relative_path"]:
         raise ServiceError(
             "export_not_ready", "Export is still pending or failed; inspect its job.", 409

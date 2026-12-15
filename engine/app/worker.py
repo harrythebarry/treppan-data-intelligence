@@ -15,13 +15,14 @@ from app.config import settings
 from app.db import all_rows, engine, json_param, one
 from app.errors import ServiceError
 from app.jobs import claim, event, finish, heartbeat, job_publication
+from app.platform import results
 from app.workflows import (
     conversation_history,
+    past_turns,
     run_analysis,
     run_brief,
     run_dashboard,
     run_insight,
-    turn,
 )
 
 logger = logging.getLogger("syncra.worker")
@@ -224,7 +225,8 @@ def handle(job, model=None):
             )
         elif kind in ("report", "report_revision"):
             turns = all_rows(
-                """SELECT payload->>'question' AS question,result FROM ops.jobs
+                """SELECT payload->>'question' AS question,result,computed_scope,computed_reads
+                FROM ops.jobs
                 WHERE kind IN ('report','report_revision') AND payload->>'report_id'=:r AND user_id=:u AND id<>:j
                 AND status IN ('succeeded','needs_clarification')
                 AND (created_at,id)<(:created,:j)
@@ -236,7 +238,7 @@ def handle(job, model=None):
                     "created": job["created_at"],
                 },
             )
-            history = [turn(t["question"], t["result"]) for t in reversed(turns)]
+            history = past_turns(reversed(turns), "result")
             result = run_analysis(
                 payload["question"],
                 "reports",
@@ -267,7 +269,8 @@ def handle(job, model=None):
         elif kind == "insight":
             result = run_insight(payload, pub, job["id"], model, emit)
         elif kind == "export":
-            from app.reports import render_export
+            from app.platform.actor import current_actor
+            from app.reports import covers_text, render_export
 
             record = one(
                 "SELECT * FROM app.exports WHERE id=:id AND user_id=:u",
@@ -275,6 +278,7 @@ def handle(job, model=None):
             )
             if not record:
                 raise ServiceError("not_found", "Export evidence was not found.", 404)
+            results.require_visible(record, minimum="export")  # their access as it is now
             if record["brief_id"]:
                 brief = one("SELECT * FROM app.briefs WHERE id=:id", {"id": record["brief_id"]})
                 spec = dict(brief["content"], title=f"Finance brief, {brief['day']:%-d %b %Y}")
@@ -287,6 +291,8 @@ def handle(job, model=None):
                 )
                 spec = revision["spec"]
             fmt = payload.get("format", "pdf")
+            if covers := covers_text(current_actor()):
+                spec = dict(spec, provenance=dict(spec.get("provenance") or {}, covers=covers))
             emit("rendering_" + fmt)
             result = render_export(spec, payload["export_id"], job["lease_token"], fmt)
         elif kind == "connection_sync":
@@ -333,11 +339,18 @@ def handle(job, model=None):
         renewal.join(timeout=1)
 
 
+def prepare():
+    """What the API does when it starts, for this process: load the modules and reach Brain for people."""
+    from app.brain.wiring import register_people_source
+    from app.modules import load_modules
+
+    load_modules()
+    register_people_source()
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    from app.brain.wiring import register_people_source
-
-    register_people_source()
+    prepare()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: STOP.set())
     with ThreadPoolExecutor(max_workers=settings().max_concurrent_jobs) as executor:

@@ -8,7 +8,7 @@ No agent breaks these. If a task seems to need it, stop and report.
 - The sample ledger is generated data and is labelled "Sample data" wherever it is shown. Keep the label.
 
 ## Environments
-- Local Postgres only, and only databases named `tdi_dev` or `tdi_test_*`. Never `treppan_finance`, never anything
+- Local Postgres only, and only databases named `tdi_dev`, `tdi_dev_<your agent id>` or `tdi_test_*`. Never `treppan_finance`, never anything
   named `brain*`. Never a remote host.
 - Do not start, stop or change the processes on ports 8010, 5180 and 5191 (the two source applications).
 - Do not change anything under `/Users/palivelasrihari/FakhruddinAI` outside `treppan-data-intelligence/`. The Brain

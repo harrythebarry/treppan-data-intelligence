@@ -2,7 +2,7 @@ import type { FiguresRepository } from '../figures.repository';
 import type { Dimensions, ExportFile, Figure, FigureEvidence, Filters, Kpi, Widget, WidgetData } from '../types';
 import { DATA_BASE, seg, type DataHttp } from './request';
 
-const filterQuery = (f: Filters = {}) => ({ period: f.period, company: f.company, project: f.project, cross: f.cross });
+const filterQuery = (f: Filters = {}) => ({ period: f.period, company: f.company, project: f.project, cross: f.cross, compare: f.compare });
 
 /** Figures, widgets and figure evidence on the data engine (architecture 5.2, "Shared"). */
 export function createHttpFiguresRepository(http: DataHttp): FiguresRepository {

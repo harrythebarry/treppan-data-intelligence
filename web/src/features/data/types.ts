@@ -110,6 +110,12 @@ export interface MyAccess {
   role: Role;
   /** Tasks this person owns, raised or watches that are tracked to a figure (the tracked-figure exception). */
   tracked: TrackedTaskRef[];
+  /** The role the person holds themselves, also while they preview another (the data engine). */
+  ownRole?: Id | null;
+  /** The role being previewed; null or absent when the access is the person's own. */
+  previewing?: Id | null;
+  /** The rows the access covers: the whole group, or businesses with their projects (null: all of them). */
+  scope?: '*' | { business: string; projects: string[] | null }[];
 }
 
 /** The part of a tracked task the access rules read. */
@@ -129,6 +135,10 @@ export interface EffectiveAccess {
   scope: RoleScope;
   levels: Record<Domain, Level>;
   parts: PartRights;
+  /** What opened each part: a role, a Brain permission, or both. A role's switch does not take away what Brain opened. */
+  openedBy?: Partial<Record<string, ('role' | 'brain')[]>>;
+  /** Where each domain is open at View: the whole group, or companies and projects. A level applies only where its role is held. */
+  opens?: Partial<Record<Domain, '*' | { business: string; projects: string[] | null }[]>>;
 }
 
 /** Who can see a domain, for Admin "Who can see this?". */
@@ -234,6 +244,12 @@ export interface Kpi {
   up: boolean;
   /** The target, when the KPI has one. */
   target?: number;
+  /** Where its definition stands with finance (the data engine): only `under_review` was flagged on this load. */
+  signoffState?: 'certified' | 'reconciled' | 'draft' | 'projection' | 'under_review';
+  /** The same in words ("Reconciled, awaiting finance sign-off"). */
+  signoff?: string;
+  /** Whether the caller sees its figure anywhere. */
+  visible?: boolean;
 }
 
 /** A KPI's value on the active load, for one slice. Returned only when the caller's access covers it. */
@@ -246,6 +262,18 @@ export interface Figure {
   /** Month ends, oldest first. */
   trend: number[];
   load: Load;
+  /** From here on the data engine's own words; the mocks leave them out. A figure the records do not give
+   *  arrives as null in `value` or `prev`: `known` (data/widgets/format.ts) tells them apart. */
+  unit?: Unit;
+  /** The change on the last load, worked out by the engine: never subtract in the browser when it is here. */
+  change?: number | null;
+  /** What `change` compares with ("load of 10 Nov"). */
+  compareLabel?: string | null;
+  /** The businesses or projects the figure is cut to, when the caller sees only part of the group. */
+  within?: string[] | null;
+  period?: string | null;
+  /** The date the figure is read at (YYYY-MM-DD). */
+  asOf?: Iso;
 }
 
 /** A load of the source data. */
@@ -922,6 +950,8 @@ export interface HomeSummary {
   load: Load;
   certified: number;
   underReview: number;
+  /** Neither signed off nor flagged: definitions that wait for finance (the data engine). */
+  awaiting?: number;
   /** What waits in each module, for the module cards and the sidebar counts. */
   modules: Record<Exclude<ModuleId, 'admin'>, { count: number; label: string; headline: string }>;
   alerts: number;

@@ -16,7 +16,7 @@ LEDGER = HARNESS / "runs" / "ledger.json"
 
 # Paths any agent may write besides its own.
 # The orchestrator keeps the harness itself; agents add memory and skills to it.
-SHARED = ["harness/**"]
+SHARED = ["harness/**", "docs/ARCHITECTURE.md", "docs/PLAN.md"]
 
 
 def agents() -> list[dict]:

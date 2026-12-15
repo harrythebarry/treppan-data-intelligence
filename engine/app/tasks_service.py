@@ -8,6 +8,17 @@ from sqlalchemy import text
 from app.db import all_rows, analytics_connection, engine, json_param, one
 from app.domain import model_for
 from app.identity import personas
+from app.modules.figures.domains import domains_of_measures, reading_scope, rows_open
+from app.platform.actor import (
+    acting_as,
+    current_actor,
+    grants_from_legacy,
+    legacy_view,
+    record_read,
+    system_actor,
+)
+from app.platform.actor import covers as scope_covers
+from app.platform.errors import DataError
 from app.semantic_model import measure_value, resolve_period
 
 # Verification reads the figure as the organisation records it, not as one viewer may see it.
@@ -33,8 +44,9 @@ def state_of(task):
 
 
 def freeze_request(pub, measure_id, filters, page_filters, period, scope=None):
-    """Fix the period to dates, so 'October' stays October on later loads, and the access of
-    the person who raised it, so the figure does not depend on who looks at it later."""
+    """Fix the period to dates, so 'October' stays October on later loads, and the rows of the
+    figure's domain open to the person who raised it, so the figure does not depend on who looks
+    at it later and never totals more than they could see."""
     page = dict(page_filters or {})
     start, end = resolve_period(period or page.pop("period", None), pub["as_of"])
     if not start and not end:
@@ -46,7 +58,7 @@ def freeze_request(pub, measure_id, filters, page_filters, period, scope=None):
                          if k in ("business", "entity", "project") or k.startswith("where.")},
         "date_from": start.isoformat() if start else None,
         "date_to": end.isoformat() if end else None,
-        "scope": dict(scope or SYSTEM),
+        "scope": legacy_view(reading_scope(domains_of_measures([measure_id]), scope)),
     }
 
 
@@ -57,6 +69,45 @@ def read_value(pub, request):
         date_from=parse(request.get("date_from")), date_to=parse(request.get("date_to")),
         scope=request.get("scope") or SYSTEM)
     return value, dataset
+
+
+def place_of(pub, request):
+    """The rows a task's figure is read on, as a scope: its business or project, or everything
+    the person who raised it could see."""
+    from app.modules.figures.service import locate
+
+    page, filters = request.get("page_filters") or {}, request.get("filters") or {}
+    for key in ("project", "entity", "business"):
+        for named in (page.get(key), filters.get(key)):
+            names = named if isinstance(named, list) else [named] if named else []
+            if not names:
+                continue
+            grants = []
+            for name in names:
+                try:
+                    grants.append(locate(pub, name)[2])
+                except DataError:
+                    return "*"          # a name the load no longer has: nothing narrows it
+            return tuple(grants)
+    return grants_from_legacy(request.get("scope") or SYSTEM)
+
+
+def figure_level(task, pub):
+    """How the current actor may see a task's figure: `view` on its domain over its rows;
+    `tracked` (its value when raised, now, and the target) when they own, raised or watch the
+    task and the domain is open to them at Tracked; or None. The task is what ties them to a
+    tracked figure, so it may lie outside the rows they hold."""
+    actor = current_actor()
+    domains, rows = domains_of_measures([task["measure_id"]]), place_of(pub, task["request"])
+    if scope_covers(rows_open(actor, domains), rows):
+        level = "view"
+    elif actor.id in (task["created_by"], task["owner_id"], *task["watchers"]) and \
+            rows_open(actor, domains, "tracked") != ():
+        level = "tracked"
+    else:
+        return None
+    record_read(domains, rows)
+    return level
 
 
 def met(task, value):
@@ -79,7 +130,8 @@ def refresh_tasks(pub):
            AND (current_as_of IS DISTINCT FROM :a OR current_value IS NULL)
            AND baseline_as_of<=:a""", {"a": pub["as_of"]})
     for task in rows:
-        value, _ = read_value(pub, task["request"])
+        with acting_as(system_actor("system:verify")):
+            value, _ = read_value(pub, task["request"])
         reached = met(task, value)
         with engine().begin() as conn:
             conn.execute(

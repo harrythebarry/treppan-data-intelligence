@@ -17,6 +17,7 @@ from app.semantic_model import (
     SCOPE_DIMENSIONS,
     WHERE,
     MetricRequest,
+    closed_dataset,
     comparison,
     compile_request,
     describe_measure,
@@ -278,10 +279,12 @@ FILTERED_BRIDGE_NOTE = ("Movements only. Opening and closing cash are held by ba
 
 
 def project_scoped(filters, chart):
-    from app.identity import access
+    from app.modules.figures.domains import domains_of_measures, minimum_level, rows_open
+    from app.platform.actor import current_actor
 
+    rows = rows_open(current_actor(), domains_of_measures(chart.measures), minimum_level())
     return bool((filters or {}).get("project") or "project" in chart.filters
-                or access()["allowed_projects"] != "*")
+                or (rows != "*" and any(g.projects is not None for g in rows)))
 
 
 def bridge_partial(model, filters, chart):
@@ -343,6 +346,12 @@ def bridge_columns(dataset):
     return dataset
 
 
+def chart_title(model, chart):
+    labels = [model.measures[m]["label"] for m in chart.measures]
+    return chart.title or (" and ".join(labels) + (
+        " by " + model.dimensions[chart.group_by[0]]["label"].lower() if chart.group_by else ""))
+
+
 def render_chart(model, pub, chart, filters, states, index=0, job_id=None):
     group = chart.group_by + ([chart.series] if chart.series else [])
     # A bridge needs every movement, or opening cash would absorb what was cut off.
@@ -355,11 +364,9 @@ def render_chart(model, pub, chart, filters, states, index=0, job_id=None):
         dataset, bridge_note = cash_bridge(pub, dataset, chart, filters, job_id)
         note = bridge_note or note
     units = {model.measure_unit(m) for m in chart.measures}
-    labels = [model.measures[m]["label"] for m in chart.measures]
-    title = chart.title or (" and ".join(labels) + (
-        " by " + model.dimensions[chart.group_by[0]]["label"].lower() if chart.group_by else ""))
     return {
-        "id": chart.id or f"chart_{index}", "title": title, "kind": chart.kind,
+        "id": chart.id or f"chart_{index}", "title": chart_title(model, chart),
+        "kind": chart.kind,
         "x": chart.group_by[0] if chart.group_by else None,
         "y": [m.lower() for m in chart.measures], "series": chart.series,
         "line": [m.lower() for m in chart.line],
@@ -376,8 +383,66 @@ def render_chart(model, pub, chart, filters, states, index=0, job_id=None):
     }
 
 
+CLOSED = {"reason": "out_of_scope", "label": "Outside your data access"}
+
+
+def outside_access(error):
+    """The compiler refused a figure because the person's role does not open it."""
+    return error.code == "out_of_scope"
+
+
+def closed_tile(model, tile, states):
+    """A tile the person may not see: its name, marked closed, with no figure of any kind."""
+    card = describe_measure(model, tile.measure, states[tile.measure])
+    card.update({
+        "label": tile.label or card["label"], "value": None, "scope": "finance_ledger",
+        "closed": CLOSED, "query_id": None, "period": None, "as_of": None, "as_at": None,
+        "not_filtered_by": [], "compare": None, "trend": None,
+        "request": {"measures": [tile.measure], "filters": tile.filters, "period": tile.period},
+        "spec": tile.model_dump(mode="json", exclude_none=True)})
+    return card
+
+
+def closed_chart(model, pub, chart, states, index):
+    """The same for a chart: its title and shape, and no rows."""
+    group = chart.group_by + ([chart.series] if chart.series else [])
+    names = [m.lower() for m in chart.measures]
+    metadata = {d: {"label": model.dimensions[d]["label"], "unit": None, "numeric": False,
+                    "quantity": False, "format": "text", "grain": "aggregate",
+                    "semantic_role": "dimension", "source_columns": []} for d in group}
+    metadata.update({m.lower(): {
+        "label": model.measures[m]["label"], "unit": model.measure_unit(m), "numeric": True,
+        "quantity": True, "format": "number", "grain": "aggregate", "semantic_role": "measure",
+        "source_columns": []} for m in chart.measures})
+    data = closed_dataset(pub, model, group + names, metadata)
+    data.update(period={"preset": None, "label": None, "date_from": None, "date_to": None},
+                not_filtered_by=[], request=None)
+    units = {model.measure_unit(m) for m in chart.measures}
+    return {
+        "id": chart.id or f"chart_{index}", "title": chart_title(model, chart),
+        "kind": chart.kind, "x": chart.group_by[0] if chart.group_by else None, "y": names,
+        "series": chart.series, "line": [m.lower() for m in chart.line],
+        "unit": units.pop() if len(units) == 1 else None, "note": CLOSED["label"] + ".",
+        "closed": CLOSED, "requires_unit_selector": False, "data": data,
+        "period": data["period"], "not_filtered_by": [],
+        "measures": [dict(id=m, label=model.measures[m]["label"], unit=model.measure_unit(m),
+                          signoff=states[m]) for m in chart.measures],
+        "request": {"measures": chart.measures, "group_by": group, "filters": chart.filters,
+                    "period": chart.period, "sort": chart.sort, "limit": chart.limit},
+        "drill": None, "time_grains": [],
+        "spec": chart.model_dump(mode="json", exclude_none=True),
+    }
+
+
+def anything_open(dashboard):
+    """Whether a rendered dashboard shows this person any figure at all."""
+    return any(not e.get("closed") for s in dashboard["sections"]
+               for e in [*s["tiles"], *s["charts"]])
+
+
 def render(pub, spec, filters=None, job_id=None, compare=True):
-    """Run a specification on a load and return what the page draws.
+    """Run a specification on a load and return what the page draws. A figure outside the
+    person's access is drawn closed, by name and with no value, and the rest is answered.
 
     A period the page chose applies to every figure; a figure's own period applies only while
     the page shows the dashboard's default, and a forward-looking period always applies.
@@ -400,14 +465,24 @@ def render(pub, spec, filters=None, job_id=None, compare=True):
     states = measure_states(pub)
     sections, index = [], 0
     for section in spec.sections:
-        tiles = [render_tile(model, pub, t.model_copy(update={
-                     "period": follows_page(t.period, explicit)}),
-                             filters, states, job_id, compare)
-                 for t in section.tiles]
+        tiles = []
+        for tile in section.tiles:
+            tile = tile.model_copy(update={"period": follows_page(tile.period, explicit)})
+            try:
+                tiles.append(render_tile(model, pub, tile, filters, states, job_id, compare))
+            except ServiceError as error:
+                if not outside_access(error):
+                    raise
+                tiles.append(closed_tile(model, tile, states))
         charts = []
         for chart in section.charts:
             chart = chart.model_copy(update={"period": follows_page(chart.period, explicit)})
-            charts.append(render_chart(model, pub, chart, filters, states, index, job_id))
+            try:
+                charts.append(render_chart(model, pub, chart, filters, states, index, job_id))
+            except ServiceError as error:
+                if not outside_access(error):
+                    raise
+                charts.append(closed_chart(model, pub, chart, states, index))
             index += 1
         sections.append({"title": section.title, "description": section.description,
                          "tiles": tiles, "charts": charts})

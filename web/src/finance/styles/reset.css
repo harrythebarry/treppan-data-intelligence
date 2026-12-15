@@ -1,0 +1,74 @@
+/* A small preflight for the finance screens, standing in for Tailwind's (which would reset the Data app too).
+   Every selector is `.fin :where(...)`, so it is as specific as the Data app's own base rules (`.di-app :where(a)`) and
+   wins by coming later, and it loses to finance.css and to the Tailwind utilities. Load it before both. */
+.fin :where(*, ::before, ::after) {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--border);
+}
+.fin :where(a) {
+  color: inherit;
+  text-decoration: inherit;
+}
+.fin :where(a:hover) {
+  text-decoration: inherit;
+}
+.fin :where(button, input, select, textarea) {
+  font: inherit;
+  font-feature-settings: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background-color: transparent;
+  background-image: none;
+  border-radius: 0;
+  opacity: 1;
+}
+.fin :where(button, [type="button"], [type="submit"], [type="reset"]) {
+  appearance: button;
+}
+.fin :where(input, select, textarea) {
+  appearance: none;
+  outline: 0;
+}
+.fin :where(select) {
+  appearance: auto;
+}
+.fin :where(input)::placeholder,
+.fin :where(textarea)::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+.fin :where(img, svg, video, canvas) {
+  display: block;
+  vertical-align: middle;
+}
+.fin :where(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+.fin :where(table) {
+  border-collapse: collapse;
+  text-indent: 0;
+  border-color: inherit;
+}
+.fin :where(ol, ul, menu) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fin :where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.fin :where(hr) {
+  height: 0;
+  border-top-width: 1px;
+  color: inherit;
+}
+.fin :where(summary) {
+  display: list-item;
+}
+.fin :where([hidden]:not([hidden="until-found"])) {
+  display: none;
+}

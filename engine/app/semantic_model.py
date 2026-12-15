@@ -408,14 +408,21 @@ def route_of(model, request):
 
 
 def run_request(pub, request, page_filters=None, job_id=None, model=None, scope=None):
-    """Run a KPI request and return one dataset, merging views on the dimension values."""
+    """Run a KPI request and return one dataset, merging views on the dimension values. It is
+    read with the rows every domain of its measures is open on for the current actor; `scope`
+    can only narrow them."""
+    from app.modules.figures.domains import domains_of_measures, reading_scope
+
     model = model or model_for(pub["semantic_version"])
     if isinstance(request, dict):
         request = MetricRequest.model_validate(request)
     compiled, (date_from, date_to) = compile_request(model, request, page_filters, pub["as_of"])
+    # After compiling: an unknown measure is an invalid request, not a closed one.
+    domains = domains_of_measures(request.measures)
+    scope = reading_scope(domains, scope)
     route = route_of(model, request)
     parts = [execute_query(c["sql"], c["params"], pub, view_scope(model, c["view"], page_filters),
-                           job_id, metadata=c["meta"], route=route, scope=scope)
+                           job_id, metadata=c["meta"], route=route, scope=scope, domains=domains)
              for c in compiled]
     for part, query in zip(parts, compiled, strict=True):
         if query["limit"] is not None and len(part["rows"]) > query["limit"]:
@@ -587,7 +594,17 @@ def comparison(pub, measure_id, value, dataset, filters, page_filters, job_id=No
 
 def drill(pub, measure_id, filters=None, page_filters=None, period=None, date_from=None,
           date_to=None, breakdown=None, limit=50, offset=0, job_id=None, scope=None):
-    """The figure, an optional breakdown by one dimension, and the rows behind it."""
+    """The figure, an optional breakdown by one dimension, and the rows behind it. The rows need
+    every domain of the view they come from, as well as the figure's own: scheduled receipts is
+    a cash figure whose rows are customers' instalments. Where only the rows are closed, the
+    figure is answered with `rows_closed` and none of them; a download is refused."""
+    from app.modules.figures.domains import (
+        domains_of_measures,
+        domains_of_views,
+        minimum_level,
+        reading_scope,
+    )
+
     model = model_for(pub["semantic_version"])
     if measure_id not in model.measures:
         invalid(f"{measure_id} is not in the KPI catalogue.")
@@ -617,23 +634,36 @@ def drill(pub, measure_id, filters=None, page_filters=None, period=None, date_fr
                 "metric_id": None, "source_columns": [f"{view}.{c}"]} for c in columns}
     scope_filters = view_scope(model, view, page_filters)
     params = dict(compiled[0]["params"])
-    count = execute_query(
-        f"SELECT COUNT(*) AS row_total FROM analytics.{view}{where}", params, pub, scope_filters,
-        job_id, metadata={"row_total": {"label": "Rows", "unit": None, "numeric": True,
-                                        "quantity": False, "format": "number", "grain": "aggregate",
-                                        "semantic_role": "measure", "source_columns": []}},
-        route="certified", scope=scope)
-    rows = execute_query(
-        f"SELECT {', '.join(columns)} FROM analytics.{view}{where} "
-        f"ORDER BY {measure['drill_order']} DESC NULLS LAST, {', '.join(columns)} "
-        f"LIMIT {int(limit)} OFFSET {int(offset)}",
-        params, pub, scope_filters, job_id, metadata=meta, route="certified", scope=scope)
+    row_domains = tuple(dict.fromkeys(domains_of_measures([measure_id]) + domains_of_views([view])))
+    closed = False
+    try:
+        reading_scope(row_domains, scope)
+    except ServiceError:
+        if minimum_level() == "export":
+            raise
+        closed = True
+    if closed:
+        rows, row_total = closed_dataset(pub, model, columns, meta), 0
+    else:
+        row_total = execute_query(
+            f"SELECT COUNT(*) AS row_total FROM analytics.{view}{where}", params, pub,
+            scope_filters, job_id, metadata={"row_total": {
+                "label": "Rows", "unit": None, "numeric": True, "quantity": False,
+                "format": "number", "grain": "aggregate", "semantic_role": "measure",
+                "source_columns": []}},
+            route="certified", scope=scope, domains=row_domains)["rows"][0]["row_total"]
+        rows = execute_query(
+            f"SELECT {', '.join(columns)} FROM analytics.{view}{where} "
+            f"ORDER BY {measure['drill_order']} DESC NULLS LAST, {', '.join(columns)} "
+            f"LIMIT {int(limit)} OFFSET {int(offset)}",
+            params, pub, scope_filters, job_id, metadata=meta, route="certified", scope=scope,
+            domains=row_domains)
     used = set(filters) | set(page_where(model, page_filters))
     return {
         "measure": describe_measure(model, measure_id, measure_states(pub)[measure_id]),
         "value": scalar(total, measure_id), "total": total, "breakdown": parts,
         "breakdown_dimension": breakdown,
-        "rows": rows, "row_total": count["rows"][0]["row_total"], "limit": limit,
+        "rows": rows, "row_total": row_total, "rows_closed": closed, "limit": limit,
         "offset": offset, "filters": filters,
         "dimensions": [{"id": d, "label": model.dimensions[d]["label"]}
                        for d in model.measure_dimensions(measure["id"]) if d not in used
@@ -642,6 +672,16 @@ def drill(pub, measure_id, filters=None, page_filters=None, period=None, date_fr
                        if d not in used and model.dimension_column(view, d)],
         "period": total["period"], "as_of": total["as_of"], "as_at": total["as_at"],
     }
+
+
+def closed_dataset(pub, model, columns, metadata):
+    """The shape of a dataset the actor may not read: its columns, and no rows."""
+    return {"columns": list(columns), "rows": [], "column_metadata": metadata,
+            "query_id": None, "query_ids": [], "executed_queries": [], "source_references": None,
+            "calculation_basis": None, "semantic_version": pub["semantic_version"],
+            "route": "certified", "row_count": 0, "truncated": False,
+            "units": [], "unit_column": None, "closed": True,
+            "as_of": str(pub["as_of"]), "as_at": None}
 
 
 def describe_measure(model, measure_id, state=None):

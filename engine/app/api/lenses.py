@@ -1,5 +1,6 @@
 """Data lenses and their findings. Access is applied here, when findings are read: a person
-sees a finding only when its slice sits inside their businesses and projects."""
+sees a finding only when every figure in it belongs to a domain their role opens, on the
+business or project it is about."""
 
 from datetime import date
 from typing import Literal
@@ -14,20 +15,24 @@ from app.contracts import StrictModel
 from app.db import all_rows, engine, json_safe, one
 from app.domain import model_for
 from app.errors import ServiceError
-from app.identity import current_user, person
+from app.identity import current_user
 from app.jobs import require_publication, submit
 from app.lenses import (
     DISMISS_REASONS,
     JOB_KIND,
     add_event,
+    check_measures,
     lenses_of,
     ordered_slice,
     project_names,
+    readable,
+    reader_rows,
     redact,
     task_target,
-    visible,
 )
+from app.modules.figures.domains import opens_whole
 from app.platform.access import part as needs_part
+from app.platform.actor import current_actor
 from app.platform.routes import declare
 
 router = APIRouter(tags=["lenses"])
@@ -51,10 +56,6 @@ class FindingTask(StrictModel):
     due_date: date | None = None
 
 
-def full_access(me):
-    return me["businesses"] is None and me["projects"] is None
-
-
 def present(row, model):
     finding = json_safe(dict(row))
     finding["slice"] = ordered_slice(finding["slice"])
@@ -71,13 +72,25 @@ def present(row, model):
 
 
 def visible_rows(rows):
-    me, names = person(), project_names(require_publication())
-    return [r for r in rows if visible(r, me, names)]
+    return readable(rows, project_names(require_publication()))
+
+
+def lens_open(model, lens):
+    """Whether this person may see the organisation's totals for every figure of a lens: what
+    it needs to run one, and to see how many signals a run found."""
+    return opens_whole(current_actor(), dict.fromkeys(
+        m for check in lens["checks"] for m in check_measures(model, lens, check)))
+
+
+def present_run(run, whole):
+    """A run as this person may see it: its counts cover findings they may not know of."""
+    return run if run is None or whole else {k: v for k, v in run.items()
+                                             if k not in ("stats", "trust")}
 
 
 def finding_for(finding_id, columns=FINDING_COLUMNS + ", f.evidence"):
     row = one(f"SELECT {columns} FROM app.findings f WHERE f.id=:id", {"id": finding_id})
-    if not row or not visible(row, person(), project_names(require_publication())):
+    if not row or not visible_rows([row]):
         raise ServiceError("not_found", "Finding not found.", 404)
     return dict(row)
 
@@ -95,7 +108,7 @@ def list_lenses():
            AND publication_id=:p AND status IN ('queued','running','retrying')""",
         {"k": JOB_KIND, "p": pub["id"]})}
     findings = visible_rows(all_rows(
-        """SELECT lens_id, severity, status, slice FROM app.findings
+        """SELECT lens_id, severity, status, slice, measures FROM app.findings
            WHERE status IN ('open','acknowledged')"""))
     result = []
     for lens_id, lens in lenses_of(model).items():
@@ -107,7 +120,8 @@ def list_lenses():
             "layers": lens.get("layers", []),
             "checks": [{"id": c["id"], "title": c.get("title", c["id"]),
                         "detector": c["detector"]} for c in lens["checks"]],
-            "run": json_safe(runs.get(lens_id)), "pending": lens_id in pending,
+            "run": json_safe(present_run(runs.get(lens_id), lens_open(model, lens))),
+            "pending": lens_id in pending,
             "open": {s: sum(1 for f in mine if f["severity"] == s and f["status"] == "open")
                      for s in ("high", "watch", "info")},
             "acknowledged": sum(1 for f in mine if f["status"] == "acknowledged"),
@@ -118,13 +132,15 @@ def list_lenses():
 @router.get("/lenses/{lens_id}")
 def get_lens(lens_id: str):
     pub = require_publication()
-    lens = lenses_of(model_for(pub["semantic_version"])).get(lens_id)
+    model = model_for(pub["semantic_version"])
+    lens = lenses_of(model).get(lens_id)
     if not lens:
         raise ServiceError("not_found", "Lens not found.", 404)
     runs = all_rows("""SELECT id, publication_id, as_of, status, historical, trust, stats,
                        lens_version, finished_at FROM ops.lens_runs WHERE lens_id=:l
                        ORDER BY as_of DESC, finished_at DESC LIMIT 10""", {"l": lens_id})
-    return {"lens": lens, "runs": json_safe([dict(r) for r in runs])}
+    whole = lens_open(model, lens)
+    return {"lens": lens, "runs": json_safe([present_run(dict(r), whole) for r in runs])}
 
 
 @router.post("/lenses/{lens_id}/run", status_code=202)
@@ -132,9 +148,10 @@ def run_lens(lens_id: str, idempotency_key: Idempotency = None):
     """Run a lens on the current load again. Lenses total the whole organisation, so only a
     person who sees all of it may start one."""
     pub = require_publication()
-    if lens_id not in lenses_of(model_for(pub["semantic_version"])):
+    model = model_for(pub["semantic_version"])
+    if lens_id not in lenses_of(model):
         raise ServiceError("not_found", "Lens not found.", 404)
-    if not full_access(person()):
+    if not lens_open(model, lenses_of(model)[lens_id]):
         raise ServiceError("forbidden", "Only a person who sees every business can run a "
                                         "lens.", 403)
     return submit(JOB_KIND, {"lens_id": lens_id}, idempotency_key, pinned_pub=pub)
@@ -186,7 +203,8 @@ def list_findings(
 @router.get("/findings/{finding_id}")
 def get_finding(finding_id: UUID):
     pub = require_publication()
-    row = redact(finding_for(finding_id), person(), project_names(pub))
+    row = finding_for(finding_id)
+    row = redact(row, reader_rows(row), project_names(pub))
     finding = present(row, model_for(pub["semantic_version"]))
     finding["events"] = json_safe([dict(r) for r in all_rows(
         """SELECT e.id, e.kind, e.actor, e.detail, e.created_at, b.as_of

@@ -42,6 +42,7 @@ from app.dashboards import (
     DashboardSpec,
     TileSpec,
     check_chart,
+    outside_access,
     page_filters,
     render,
     render_chart,
@@ -53,6 +54,9 @@ from app.db import all_rows, one, publication
 from app.domain import model_for
 from app.errors import ServiceError
 from app.formatting import format_value
+from app.modules.figures.domains import domains_of_measures, opens_whole
+from app.platform import results
+from app.platform.actor import current_actor, record_read
 from app.query import execute_query
 from app.semantic_model import (
     PERIODS,
@@ -242,12 +246,19 @@ def closest(context, limit=8):
 
 def conversation_history(conversation_id, current_message_id):
     rows = all_rows(
-        """SELECT question,response FROM app.messages WHERE conversation_id=:c
+        """SELECT question,response,computed_scope,computed_reads FROM app.messages
+        WHERE conversation_id=:c
         AND (created_at,id)<(SELECT created_at,id FROM app.messages WHERE id=:m)
         AND response IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 8""",
         {"c": conversation_id, "m": current_message_id},
     )
-    return [turn(r["question"], r["response"]) for r in reversed(rows)]
+    return past_turns(reversed(rows), "response")
+
+
+def past_turns(rows, answer):
+    """Earlier turns for the model. An answer worked out with access the person no longer holds
+    is left out, so that a new answer cannot repeat it."""
+    return [turn(r["question"], r[answer] if results.row_visible(r) else {}) for r in rows]
 
 
 def turn(question, response):
@@ -815,14 +826,13 @@ BRIEF_QUESTION = ("Write today's finance brief for this person: the cash positio
 def lens_findings(pub):
     """Findings the lenses put forward on this load that this person may see, and the
     lenses whose run on it has not finished. The brief does not wait for them."""
-    from app.identity import person
-    from app.lenses import JOB_KIND, project_names, visible
+    from app.lenses import JOB_KIND, project_names, readable
 
-    me, names = person(), project_names(pub)
-    rows = [dict(r) for r in all_rows(
-        """SELECT id, lens_id, polarity, severity, headline, impact_aed, trust, slice
+    rows = [dict(r) for r in readable(all_rows(
+        """SELECT id, lens_id, polarity, severity, headline, impact_aed, trust, slice,
+                  measures
            FROM app.findings WHERE surfaced_publication_id=:p AND status='open'
-           ORDER BY score DESC""", {"p": pub["id"]}) if visible(r, me, names)]
+           ORDER BY score DESC""", {"p": pub["id"]}), project_names(pub))]
     pending = sorted({r["lens_id"] for r in all_rows(
         """SELECT payload->>'lens_id' AS lens_id FROM ops.jobs WHERE kind=:k
            AND publication_id=:p AND status IN ('queued','running','retrying')""",
@@ -837,14 +847,23 @@ def run_brief(pub, job_id, model, emit, day=None):
     emit("collecting_figures")
     dm = model_for(pub["semantic_version"])
     figures = kpis(pub, None, job_id)
-    charts = [standard_chart(chart_id, pub, None, job_id) for chart_id in BRIEF_CHARTS]
+    charts = []
+    for chart_id in BRIEF_CHARTS:
+        try:
+            charts.append(standard_chart(chart_id, pub, None, job_id))
+        except ServiceError as error:
+            if not outside_access(error):  # a brief covers what its reader may see
+                raise
     failed = [dict(r) for r in all_rows(
         """SELECT control_id,label,source_report,expected_aed,actual_aed,difference_aed,measures
            FROM ops.control_results WHERE batch_id=:b AND status='fail' ORDER BY control_id""",
-        {"b": pub["batch_id"]})]
+        {"b": pub["batch_id"]}) if opens_whole(current_actor(), r["measures"])]
     watch = [dict(r) for r in all_rows(
         """SELECT id,kind,subject,detail,measures FROM ops.watch_items
-           WHERE batch_id=:b AND status='open' ORDER BY id""", {"b": pub["batch_id"]})]
+           WHERE batch_id=:b AND status='open' ORDER BY id""", {"b": pub["batch_id"]})
+        if opens_whole(current_actor(), r["measures"])]
+    for item in [*failed, *watch]:
+        record_read(domains_of_measures(item["measures"]), "*")
     active = publication()
     waiting = attention(pub, refresh=bool(active) and active["id"] == pub["id"])
     findings, lenses_pending = lens_findings(pub)

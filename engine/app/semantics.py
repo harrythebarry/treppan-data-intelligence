@@ -128,12 +128,15 @@ def publish_context(batch_id, activate=None):
     # The publication exists but is not active until every KPI and template runs on it.
     model_for.cache_clear()
     pub = publication(pub_id)
+    from app.platform.actor import acting_as, system_actor
     from app.semantic_model import run_request
 
     for measure_id, measure in model.measures.items():
         request = MetricRequest(measures=[measure_id],
                                 group_by=["month"] if measure["kind"] == "series" else [])
-        dataset = run_request(pub, request, {})
+        # The check reads every KPI for the whole organisation, whoever publishes the load.
+        with acting_as(system_actor("system:verify")):
+            dataset = run_request(pub, request, {})
         if measure["kind"] != "series" and len(dataset["rows"]) != 1:
             raise ValueError(f"{measure_id} must return one value.")
     for template_id, raw in model.dashboards.items():
@@ -159,7 +162,7 @@ def publish_context(batch_id, activate=None):
     if activated:
         from app.lenses import schedule_runs
 
-        schedule_runs(publication(pub_id))  # every lens watches the load that became current
+        schedule_runs(publication(pub_id), "system:lens")  # every lens watches the load that became current
     return {
         "publication_id": str(pub_id), "semantic_version": version,
         "catalog_entries": len(entries), "measures": len(model.measures),

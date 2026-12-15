@@ -1,7 +1,7 @@
 import { Search, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MODULE_NAMES, moduleOfPath } from '../paths';
+import { sectionOfPath } from '../paths';
 import { useRepos } from '../context';
 import { usePersona } from '../persona/usePersona';
 import { useSheets } from '../sheets/useSheets';
@@ -17,7 +17,7 @@ export function TopBar({ page, theme, onTheme }: { page: string | null; theme: D
   const repos = useRepos();
   const { access, me } = usePersona();
   const [q, setQ] = useState('');
-  const mod = MODULE_NAMES[moduleOfPath(pathname)];
+  const section = sectionOfPath(pathname);
   const initials = me?.initials ?? '··';
   return (
     <header className="di-top">
@@ -27,7 +27,7 @@ export function TopBar({ page, theme, onTheme }: { page: string | null; theme: D
         </span>
         <span>Data Intelligence</span>
         <span aria-hidden="true">/</span>
-        <b>{mod === 'Home' ? 'Today' : mod}</b>
+        <b>{section}</b>
         {page ? (
           <>
             <span aria-hidden="true">/</span>

@@ -30,6 +30,7 @@ from app.domain import TEMPLATE_CATEGORIES, model_for
 from app.errors import ServiceError
 from app.identity import current_user, personas
 from app.jobs import require_publication, submit
+from app.platform import results
 from app.platform.access import owner, part
 from app.platform.routes import declare
 
@@ -319,9 +320,10 @@ def get_dashboard(dashboard_id: UUID):
     params = {"d": str(dashboard_id), "u": current_user()}
     turns = all_rows(
         f"""SELECT id AS job_id,payload->>'instruction' AS instruction,status,result,error,
-                   created_at FROM ops.jobs
+                   created_at,computed_scope,computed_reads FROM ops.jobs
             WHERE kind IN {KINDS} AND payload->>'dashboard_id'=:d AND user_id=:u
             ORDER BY created_at,id""", params)
+    turns = [results.cut_job(t) for t in turns]
     job = one(f"""SELECT id,kind,status,error FROM ops.jobs WHERE kind IN {KINDS}
                   AND payload->>'dashboard_id'=:d AND user_id=:u
                   ORDER BY created_at DESC,id DESC LIMIT 1""", params)

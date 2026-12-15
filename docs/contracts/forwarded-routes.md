@@ -75,7 +75,7 @@ All as `application/problem+json` with `code`, `title`, `detail`:
 
 ## 5. Limits and retries
 
-Per person, per Brain process: 120 calls a minute, 8 running at once (open streams count), 2 running jobs. A call
+Per person, per Brain process: 600 calls a minute (a page of tiles makes one call a tile), 24 running at once (open streams count), 2 running jobs. A call
 that never reached the engine (connect error or connect timeout) is retried once with a new token when it is a
 read or carries an `Idempotency-Key`. **A write without an `Idempotency-Key` is never retried.** A read timeout is
 not retried. Timeouts: connect 2 s, read 15 s, streams 120 s between chunks. All are settings

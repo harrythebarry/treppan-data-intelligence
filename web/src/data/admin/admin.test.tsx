@@ -91,6 +91,24 @@ describe('Admin: effective access, who can see, recently deleted, audit', () => 
     expect(byText(app, 'tr', /^Cash and treasury/)?.textContent).toContain('No role grants it');
   });
 
+  it('says where a domain is open and whether a role or a Brain permission opened a part', async () => {
+    const { app, repos } = await mountDataApp('/data/admin/people');
+    const effective = repos.access.effective;
+    repos.access.effective = async (person) => ({
+      ...(await effective(person)),
+      parts: { ...(await effective(person)).parts, boards: true, publish: true, lens: false },
+      opens: { receivables: [{ business: 'Development', projects: ['TRT'] }], cash: [] },
+      openedBy: { boards: ['role'], publish: ['role', 'brain'] },
+    });
+    await waitFor(() => !!app.querySelector('select'));
+    await choose(app.querySelector('select'), 'omar');
+    await waitFor(() => !!byText(app, '.di-chips li', /by their role and a Brain permission/));
+    expect(byText(app, 'tr', /^Receivables/)?.textContent).toContain('in Development (TRT)');
+    const chips = [...app.querySelectorAll('.di-chips li')].map((c) => c.textContent ?? '');
+    expect(chips.filter((c) => c.includes('by their role'))).toHaveLength(2);
+    expect(chips.filter((c) => c.startsWith('No')).some((c) => c.includes(' by '))).toBe(false);
+  });
+
   it('lists who can see a domain, and picks the domain from a KPI', async () => {
     const { app } = await mountDataApp('/data/admin/who');
     await waitFor(() => !!app.querySelector('tbody tr'));

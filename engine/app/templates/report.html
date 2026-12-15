@@ -22,6 +22,7 @@ footer{font-size:9px;color:#66727f;border-top:1px solid #dde2e8;padding-top:10px
 <div class="brand">TREPPAN FINANCE<small>on Syncra OS</small>{% if provenance.sample %}<span class="sample">Sample data</span>{% endif %}</div>
 <h1>{{ report.title or 'Finance report' }}</h1>
 <div class="meta">{% if as_of %}As of {{ as_of }}{% endif %}{% if provenance.load_label %} · Load {{ provenance.load_label }}{% endif %}{% if filters %} · {{ filters }}{% endif %}</div>
+{% if covers %}<div class="meta"><b>{{ covers }}</b></div>{% endif %}
 {% if report.route_label %}<div class="meta"><span class="route">{{ report.route_label }}</span>{% if signoff %} · {{ signoff }}{% endif %}</div>{% endif %}
 {% if report.description %}<p class="meta">{{ report.description }}</p>{% endif %}
 </header>
@@ -35,15 +36,15 @@ footer{font-size:9px;color:#66727f;border-top:1px solid #dde2e8;padding-top:10px
 </ul></section>{% endif %}
 {% for section in sections %}
 {% if section.title %}<div class="section-head"><h2>{{ section.title }}</h2>{% if section.description %}<p class="note">{{ section.description }}</p>{% endif %}</div>{% endif %}
-{% if section.tiles %}<div class="tiles">{% for tile in section.tiles %}<div class="tile"><small>{{ tile.label }}</small><b>{{ tile.value }}</b>
+{% if section.tiles %}<div class="tiles">{% for tile in section.tiles %}<div class="tile"><small>{{ tile.label }}</small>{% if tile.closed %}<div class="compare">{{ tile.value }}</div>{% else %}<b>{{ tile.value }}</b>{% endif %}
 {% if tile.compare %}<div class="compare">{{ tile.compare }}</div>{% endif %}{% if tile.signoff %}<div class="compare">{{ tile.signoff }}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
 {% for chart in section.charts %}<section class="panel chart"><div class="plot"><h3>{{ chart.title }}</h3>
 {% if chart.image %}<img src="{{ chart.image }}" alt="{{ chart.title }}">{% endif %}</div>
 {% if chart.view.rows %}<table><thead><tr>{% for h in chart.view.headers %}<th{% if chart.view.numeric[loop.index0] %} class="num"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in chart.view.rows %}<tr>{% for cell in row %}<td{% if chart.view.numeric[loop.index0] %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
 {% if chart.view.more %}<p class="note">{{ chart.view.more }} more rows are in the saved result and the Excel export.</p>{% endif %}
-{% else %}<p class="empty">No matching records for these filters.</p>{% endif %}
-{% if chart.note %}<p class="note">{{ chart.note }}</p>{% endif %}
+{% elif not chart.closed %}<p class="empty">No matching records for these filters.</p>{% endif %}
+{% if chart.closed %}<p class="empty">Outside your export access</p>{% elif chart.note %}<p class="note">{{ chart.note }}</p>{% endif %}
 {% if chart.data.truncated %}<p class="note">The query reached its row limit.</p>{% endif %}
 </section>{% endfor %}
 {% endfor %}

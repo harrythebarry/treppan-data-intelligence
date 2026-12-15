@@ -16,12 +16,14 @@ from app.domain import model_for
 from app.errors import ServiceError
 from app.identity import access, current_user, person, personas
 from app.jobs import require_publication
+from app.platform import results
 from app.platform.access import owner, part, signed_in
 from app.platform.routes import declare
 from app.semantic_model import measure_states
 from app.tasks_service import (
     STATES,
     close,
+    figure_level,
     freeze_request,
     log,
     met,
@@ -264,12 +266,29 @@ def visible_tasks(room_id=None):
     rows = all_rows(
         """SELECT * FROM app.tasks WHERE (CAST(:r AS uuid) IS NULL OR room_id=:r)
            ORDER BY created_at DESC""", {"r": room_id})
+    def mine(task):
+        return user in (task["created_by"], task["owner_id"], *task["watchers"])
+
     if not sees_everything() and room_id is None:
-        rows = [t for t in rows if user in (t["created_by"], t["owner_id"], *t["watchers"])]
+        rows = [t for t in rows if mine(t)]
     pub = publication()
     measures = model_for(pub["semantic_version"]).measures if pub else {}
     names = person_names()
-    return [present_task(t, names, measures) for t in rows]
+    shown = []
+    for task in rows:
+        level = figure_level(task, pub) if pub else None
+        if level is None and room_id is None and not mine(task):
+            continue  # somebody else's task on a figure this person may not see
+        shown.append(cut_task(present_task(task, names, measures), level))
+    return shown
+
+
+def cut_task(task, level):
+    """A task whose figure is outside the person's access keeps its words and loses its numbers."""
+    if level is None:
+        task.update(baseline_value=None, current_value=None, target_value=None, progress=None,
+                    closed=True)
+    return dict(task, figure_level=level)
 
 
 @router.post("/tasks/suggest", tags=["tasks"])
@@ -355,11 +374,15 @@ def get_task(task_id: UUID):
                                              else e["actor"]))
               for e in all_rows("SELECT * FROM app.task_events WHERE task_id=:t ORDER BY id",
                                 {"t": task_id})]
+    if task["figure_level"] is None:
+        for event in events:
+            event["detail"] = {k: v for k, v in (event["detail"] or {}).items() if k != "value"}
     history = []
     from app.db import publications
 
     for load in publications():
-        if load["as_of"] < task["baseline_as_of"]:
+        # Tracked opens the value when raised and the value now, not the loads between.
+        if load["as_of"] < task["baseline_as_of"] or task["figure_level"] != "view":
             continue
         value, _ = read_value(load, task["request"])
         history.append({"as_of": str(load["as_of"]), "label": load["label"], "value": value})
@@ -447,10 +470,24 @@ def room_for(room_id):
 
 def room_messages(room_id, after=0):
     names = person_names()
-    return [dict(m, author_name=names.get(m["author_id"], m["author_id"]))
+    return [dict(m, author_name=names.get(m["author_id"], m["author_id"]),
+                 evidence=cut_evidence(m["evidence"], m["author_id"]))
             for m in all_rows(
                 "SELECT * FROM app.room_messages WHERE room_id=:r AND id>:a ORDER BY id",
                 {"r": room_id, "a": after})]
+
+
+def cut_evidence(evidence, author_id):
+    """A figure a member attached, as another member may see it: without its value and summary
+    when the query behind it read what they may not. Evidence that names no query says nothing
+    of what it holds, so it opens only for somebody who sees every domain."""
+    if not evidence or author_id == current_user():
+        return evidence
+    query = one("SELECT computed_scope,computed_reads FROM ops.queries WHERE id=:id",
+                {"id": evidence["query_id"]}) if evidence.get("query_id") else None
+    if results.row_visible(query or {}):
+        return evidence
+    return dict(evidence, value=None, summary="", closed=True)
 
 
 @router.get("/rooms", tags=["rooms"])

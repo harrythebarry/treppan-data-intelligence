@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
@@ -8,7 +9,7 @@ export default defineConfig(({ mode }) => {
   const target = env.VITE_PROXY_TARGET || 'http://127.0.0.1:8021';
   return {
     base: '/data/',
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     server: {
       port: 5195,
       strictPort: true,
@@ -23,6 +24,8 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run[\\/]router)[\\/]/.test(id)) return 'react';
+            if (/[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id)) return 'charts';
+            if (/[\\/]node_modules[\\/](zod|@tanstack)[\\/]/.test(id)) return 'finance-data';
             return undefined;
           },
         },

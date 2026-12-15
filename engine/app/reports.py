@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 from app.config import settings
 from app.errors import ServiceError
 from app.formatting import as_date, decimal, format_value, kind_of
+from app.platform.actor import DOMAINS
 
 PLOT_LOCK = Lock()
 COLORS = ["#4f6d9a", "#7fa37a", "#c98e5c", "#8a7bb5", "#5a9aa8", "#b5737a", "#9c9c6a"]
@@ -252,7 +253,33 @@ def table_view(chart, limit=20):
             "numeric": numeric_columns, "more": max(0, len(data["rows"]) - limit)}
 
 
+# A person may see a figure and still not be allowed to export it, so a file says export, not data.
+CLOSED = "Outside your export access"
+
+
+def covers_text(actor):
+    """Which part of the group a person's export covers, or None when it is all of it. A file is passed on, and
+    "Cash" for one company must not be read as the group's."""
+    if not actor.is_person:
+        return None
+    opened = [rows for rows in (actor.scope_for(d, "export") for d in DOMAINS) if rows != ()]
+    if all(rows == "*" for rows in opened):
+        return None
+    parts = set()
+    for rows in opened:
+        if rows == "*":
+            parts.add("the whole group for some figures")
+            continue
+        for grant in rows:
+            where = "" if grant.projects is None else f" (projects {', '.join(sorted(grant.projects))})"
+            parts.add(grant.business + where)
+    return "Only " + ", ".join(sorted(parts))
+
+
 def tile_view(tile):
+    if tile.get("closed"):
+        return {"label": tile["label"], "value": CLOSED, "closed": True, "signoff": None,
+                "compare": None}
     compare = tile.get("compare") or None
     line = None
     if compare and compare.get("value") is not None:
@@ -305,7 +332,7 @@ def render_html(spec):
         report=spec, sections=sections, provenance=provenance,
         as_of=format_value(provenance.get("as_of"), {"format": "date"})
         if provenance.get("as_of") else None,
-        filters=filters_text(provenance.get("filters")),
+        filters=filters_text(provenance.get("filters")), covers=provenance.get("covers"),
         signoff=(spec.get("signoff") or {}).get("label"),
         attention=spec.get("attention") or {}, notes=spec.get("notes") or [])
 
@@ -317,6 +344,8 @@ def footer(spec):
         parts.append("As of " + format_value(provenance["as_of"], {"format": "date"}))
     if provenance.get("load_label"):
         parts.append("Load " + str(provenance["load_label"]))
+    if provenance.get("covers"):
+        parts.append(str(provenance["covers"]))
     if provenance.get("sample"):
         parts.append("Sample data")
     text = escape(" · ".join(parts))
@@ -394,6 +423,9 @@ def figures_table(tiles):
     rows = []
     for tile in tiles:
         compare = tile.get("compare") or {}
+        if tile.get("closed"):
+            rows.append({"figure": tile["label"], "signoff": CLOSED})
+            continue
         rows.append({"figure": tile["label"], "value": tile.get("value"),
                      "unit": tile.get("unit"), "compared_with": compare.get("label"),
                      "previous": compare.get("value"), "change": compare.get("delta"),
@@ -440,6 +472,7 @@ def render_xlsx(spec, export_id, lease_token):
     as_of = as_date(provenance.get("as_of"))
     details = [("As of", as_of), ("Load", provenance.get("load_label")),
                ("Filters", filters_text(provenance.get("filters")) or "None"),
+               ("Covers", provenance.get("covers")),
                ("Answer route", spec.get("route_label")),
                ("Sign-off", (spec.get("signoff") or {}).get("label")),
                ("Source", "Treppan Finance on Syncra OS"),
@@ -476,6 +509,8 @@ def render_xlsx(spec, export_id, lease_token):
                   for c in columns]
         write_table(book.create_sheet(sheet_name(title, used)), title, columns, labels,
                     data["rows"], metadata)
+        if data.get("closed"):
+            book.worksheets[-1].append([CLOSED])
     book.save(path)
     return finished(export_id, relative, path, spec, "xlsx")
 

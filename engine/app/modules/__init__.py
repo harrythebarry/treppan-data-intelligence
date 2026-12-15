@@ -24,6 +24,16 @@ def module_names() -> list[str]:
                   and (here / info.name / "router.py").is_file())
 
 
+def load_modules(package: str = "app.modules") -> list[str]:
+    """Import every module without mounting it, for processes that serve no HTTP (the worker, the command line).
+    Importing is what plugs a module's hooks into the kernel: who may see what, tracked figures, job handlers.
+    A process that skips this treats every person as having no access."""
+    names = module_names()
+    for name in names:
+        importlib.import_module(f"{package}.{name}.router")
+    return names
+
+
 def mount_modules(app: FastAPI, package: str = "app.modules") -> list[str]:
     mounted = []
     for name in module_names():

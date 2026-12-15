@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { MODULE_NAMES, moduleOfPath } from '../paths';
+import { sectionOfPath } from '../paths';
 import { PageTitleContext } from './pageTitle';
 import type { DataTheme, SideState } from './prefs';
 import { Sidebar } from './Sidebar';
@@ -10,10 +10,10 @@ import { TopBar } from './TopBar';
 export function DataLayout({ theme, onTheme, side, onToggleSide }: { theme: DataTheme; onTheme: (t: DataTheme) => void; side: SideState; onToggleSide: () => void }) {
   const [page, setPage] = useState<string | null>(null);
   const { pathname } = useLocation();
-  const mod = MODULE_NAMES[moduleOfPath(pathname)];
+  const section = sectionOfPath(pathname);
   useEffect(() => {
-    document.title = [page, mod === 'Home' ? 'Today' : mod, 'Data Intelligence'].filter(Boolean).join(' · ');
-  }, [page, mod]);
+    document.title = [page, section, 'Data Intelligence'].filter(Boolean).join(' · ');
+  }, [page, section]);
   return (
     <PageTitleContext.Provider value={setPage}>
       <Sidebar side={side} onToggle={onToggleSide} />

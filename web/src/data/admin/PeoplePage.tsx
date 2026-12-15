@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DOMAINS } from '../../features/data/types';
+import { DOMAINS, type EffectiveAccess } from '../../features/data/types';
 import { Button } from '../common/Button';
 import { SelectField } from '../common/Field';
 import { Tag } from '../common/Tag';
@@ -12,6 +12,15 @@ import { usePersona } from '../persona/usePersona';
 import { useDataResource, usePeople } from '../useData';
 import { DOMAIN_NAME, LEVEL, PARTS, PART_NAME, SCOPE_NAME } from './access';
 import { AdminPanel } from './AdminPanel';
+
+const OPENED = { role: 'their role', brain: 'a Brain permission' };
+
+/** Where a domain is open, when that is less than everywhere they hold a role. */
+function places(opens: EffectiveAccess['opens'], d: keyof NonNullable<EffectiveAccess['opens']>): string {
+  const rows = opens?.[d];
+  if (!rows || rows === '*' || rows.length === 0) return '';
+  return ` · in ${rows.map((r) => (r.projects ? `${r.business} (${r.projects.join(', ')})` : r.business)).join(', ')}`;
+}
 
 /** Effective access by person: what each domain shows them and why (their roles and scope), and the parts they hold. */
 export function PeoplePage() {
@@ -84,7 +93,7 @@ export function PeoplePage() {
                         <td className="di-muted">
                           {e.levels[d] === 'none'
                             ? 'No role grants it'
-                            : `${roleNames(e.roles.filter((r) => roles.data?.find((x) => x.id === r)?.levels[d] === e.levels[d]))} · ${SCOPE_NAME[e.scope]}`}
+                            : `${roleNames(e.roles.filter((r) => roles.data?.find((x) => x.id === r)?.levels[d] === e.levels[d]))} · ${SCOPE_NAME[e.scope]}${places(e.opens, d)}`}
                           {e.levels[d] === 'tracked' ? ' · only the figure on a task they own, raised or watch' : ''}
                         </td>
                       </tr>
@@ -99,6 +108,7 @@ export function PeoplePage() {
                     <li key={p}>
                       <Tag tone={e.parts[p] ? 'green' : 'gray'}>
                         {e.parts[p] ? 'Yes' : 'No'} · {PART_NAME[p]}
+                        {e.parts[p] && e.openedBy?.[p]?.length ? ` · by ${e.openedBy[p]!.map((x) => OPENED[x]).join(' and ')}` : ''}
                       </Tag>
                     </li>
                   ))}
