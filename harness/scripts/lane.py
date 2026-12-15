@@ -25,7 +25,7 @@ LANES = {"databoards": (1, "016", "015"), "data-lens": (2, "017", "016"), "datar
          # "e2e" is the copy people look at; "acceptance" is the e2e agent's own.
          "handover": (10, None, None), "acceptance": (11, None, None)}
 # The last migration whose real content tdi_dev holds (it was stamped ahead). Raise it when a gate applies more.
-APPLIED = "023"
+APPLIED = "022"
 BIN = "/opt/homebrew/bin"
 # The server is Postgres.app 17; Homebrew's pg_dump is older and refuses it.
 PG = "/Applications/Postgres.app/Contents/Versions/17/bin"
