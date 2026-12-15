@@ -335,6 +335,39 @@
       "measured": true,
       "finished": "2026-12-15T18:45:49+00:00",
       "note": ""
+    },
+    {
+      "agent": "access-proof",
+      "model": "opus",
+      "wave": 4,
+      "status": "running",
+      "started": "2026-12-15T19:47:23+00:00",
+      "tool_uses": 0,
+      "tokens": 0,
+      "duration_ms": 0,
+      "est_usd": 0.0
+    },
+    {
+      "agent": "e2e",
+      "model": "opus",
+      "wave": 4,
+      "status": "running",
+      "started": "2026-12-15T19:47:23+00:00",
+      "tool_uses": 0,
+      "tokens": 0,
+      "duration_ms": 0,
+      "est_usd": 0.0
+    },
+    {
+      "agent": "handover",
+      "model": "sonnet",
+      "wave": 4,
+      "status": "running",
+      "started": "2026-12-15T19:47:23+00:00",
+      "tool_uses": 0,
+      "tokens": 0,
+      "duration_ms": 0,
+      "est_usd": 0.0
     }
   ]
 }

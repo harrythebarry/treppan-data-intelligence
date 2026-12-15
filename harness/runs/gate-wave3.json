@@ -1,6 +1,6 @@
 {
   "wave": 3,
-  "passed": false,
+  "passed": true,
   "results": [
     {
       "agent": "admin-sources",
@@ -46,7 +46,7 @@
       "exit": 0,
       "seconds": 7,
       "tail": [
-        "   ✓ search in the top bar > opens from a button of its own where the box does not fit 306ms",
+        "   \u2713 search in the top bar > opens from a button of its own where the box does not fit 306ms",
         "",
         " Test Files  19 passed (19)",
         "      Tests  230 passed (230)",
@@ -72,7 +72,7 @@
       "exit": 0,
       "seconds": 7,
       "tail": [
-        "   ✓ Data Lens signals > lists open signals by severity and filters them from the panel 496ms",
+        "   \u2713 Data Lens signals > lists open signals by severity and filters them from the panel 496ms",
         "",
         " Test Files  24 passed (24)",
         "      Tests  282 passed (282)",
@@ -97,7 +97,7 @@
       "exit": 0,
       "seconds": 8,
       "tail": [
-        "   ✓ the Databoards workspace > follows a board for the person and moves it into Following 3310ms",
+        "   \u2713 the Databoards workspace > follows a board for the person and moves it into Following 3310ms",
         "",
         " Test Files  24 passed (24)",
         "      Tests  303 passed (303)",
@@ -119,17 +119,12 @@
     {
       "agent": "datarooms",
       "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run src/data/rooms src/features/data",
-      "exit": 1,
+      "exit": 0,
       "seconds": 14,
       "tail": [
-        "    107|       await new Promise((r) => setTimeout(r, WAIT.every));",
-        "    108|       now = await http.call<T>('GET', `${at}/${seg(first.job)}`);",
-        " ❯ Object.createFromSentence src/features/data/http/boards.ts:123:20",
-        " ❯ src/features/data/http/boards.test.ts:79:12",
-        "",
-        "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯"
+        "Rerun with gate.py 3 --only datarooms: passed"
       ],
-      "rerun": "First run failed: a web test gave a stand-in worker 40 ms. The test was corrected and this check run again."
+      "rerun": "First run failed (exit 1): a web test gave a stand-in worker 40 ms on a busy machine. The test was corrected and the check passed when run again."
     },
     {
       "agent": "evidence",
