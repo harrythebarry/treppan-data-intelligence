@@ -335,6 +335,9 @@ def handle(job, model=None):
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    from app.brain.wiring import register_people_source
+
+    register_people_source()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: STOP.set())
     with ThreadPoolExecutor(max_workers=settings().max_concurrent_jobs) as executor:
@@ -347,6 +350,9 @@ def main():
                     from app.connectors import queue_due
 
                     queue_due()  # scheduled syncs of the integration portal
+                    from app.platform.lifecycle import housekeeping
+
+                    housekeeping()  # the 30-day purge and old idempotency keys
                 except Exception as error:
                     logger.error(json.dumps({"event": "schedule_failed",
                                              "error_type": type(error).__name__}))

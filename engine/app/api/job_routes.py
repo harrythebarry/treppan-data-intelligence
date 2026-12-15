@@ -10,6 +10,9 @@ from app.db import all_rows, json_safe, one
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import TERMINAL, get_job, retry_job
+from app.platform import results
+from app.platform.access import signed_in
+from app.platform.routes import declare
 
 router = APIRouter(tags=["M4 jobs and evidence"])
 
@@ -88,4 +91,13 @@ def query_evidence(query_id: UUID):
     row = one("SELECT * FROM ops.queries WHERE id=:id AND user_id=:u", {"id": query_id, "u": current_user()})
     if not row:
         raise ServiceError("not_found", "Query not found.", 404)
-    return row
+    return results.drop_scope(results.require_visible(row))
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("POST", "/jobs/{job_id}/retry"): signed_in(),
+    ("GET", "/jobs/{job_id}"): signed_in(),
+    ("GET", "/jobs/{job_id}/events"): signed_in(),
+    ("GET", "/queries/{query_id}"): signed_in(),
+})

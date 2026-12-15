@@ -6,7 +6,7 @@ from functools import lru_cache
 import pytest
 
 from app.oracle import FinanceOracle
-from tests.conftest import as_persona
+from tests.conftest import SOURCES, as_persona
 
 P = "/api/v1"
 TILE = {"measure": "AR_OPEN"}
@@ -27,7 +27,7 @@ def loads_of(client):
 
 
 def activate(client, load):
-    assert client.post(f"{P}/loads/{load['publication_id']}/activate").status_code == 200
+    assert client.post(f"{P}/loads/{load['publication_id']}/activate", headers=SOURCES).status_code == 200
 
 
 def pin(client, headers=None, **body):

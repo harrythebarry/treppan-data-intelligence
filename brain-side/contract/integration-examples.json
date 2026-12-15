@@ -1,0 +1,980 @@
+{
+  "contract": "1",
+  "base": "/internal/data/v1",
+  "service_token": "example-service-token",
+  "examples": [
+    {
+      "name": "meta",
+      "request": {
+        "method": "GET",
+        "path": "/meta",
+        "query": {},
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "contract": "1",
+          "service": "devbrain"
+        }
+      }
+    },
+    {
+      "name": "people",
+      "request": {
+        "method": "GET",
+        "path": "/people",
+        "query": {
+          "ids": "rania,layla"
+        },
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "id": "rania",
+              "name": "Rania Aziz",
+              "title": "CFO",
+              "initials": "RA",
+              "active": true
+            },
+            {
+              "id": "layla",
+              "name": "Layla Khoury",
+              "title": "Project lead, Tréppan Tower",
+              "initials": "LK",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "search_people",
+      "request": {
+        "method": "GET",
+        "path": "/people/search",
+        "query": {
+          "q": "lay",
+          "limit": "20"
+        },
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "id": "layla",
+              "name": "Layla Khoury",
+              "title": "Project lead, Tréppan Tower",
+              "initials": "LK",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "positions",
+      "request": {
+        "method": "GET",
+        "path": "/people/karim/positions",
+        "query": {},
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "person_id": "karim",
+          "active": true,
+          "positions": [
+            {
+              "role": "hod",
+              "at": "department",
+              "ref": "dep-dev-delivery"
+            }
+          ],
+          "perms": [
+            "data.finance:read",
+            "databoards:publish",
+            "datarooms:open",
+            "evidence:playbooks"
+          ]
+        }
+      }
+    },
+    {
+      "name": "positions_unknown",
+      "request": {
+        "method": "GET",
+        "path": "/people/nobody/positions",
+        "query": {},
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 404,
+        "json": {
+          "detail": {
+            "code": "not_found",
+            "message": "No such person."
+          }
+        }
+      }
+    },
+    {
+      "name": "org",
+      "request": {
+        "method": "GET",
+        "path": "/org",
+        "query": {},
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "companies": [
+            {
+              "id": "co-development",
+              "name": "Fakhruddin Properties Development"
+            },
+            {
+              "id": "co-construction",
+              "name": "Fakhruddin Contracting"
+            },
+            {
+              "id": "co-property-management",
+              "name": "Fakhruddin Property Management"
+            },
+            {
+              "id": "co-hospitality",
+              "name": "Fakhruddin Hospitality"
+            },
+            {
+              "id": "co-facilities",
+              "name": "Fakhruddin Facilities Management"
+            },
+            {
+              "id": "co-trading",
+              "name": "Fakhruddin Trading"
+            }
+          ],
+          "departments": [
+            {
+              "id": "dep-group-finance",
+              "name": "Group Finance",
+              "company_id": "co-development"
+            },
+            {
+              "id": "dep-dev-delivery",
+              "name": "Development & Delivery",
+              "company_id": "co-development"
+            },
+            {
+              "id": "dep-dev-sales",
+              "name": "Sales",
+              "company_id": "co-development"
+            },
+            {
+              "id": "dep-con-operations",
+              "name": "Operations",
+              "company_id": "co-construction"
+            },
+            {
+              "id": "dep-pm-operations",
+              "name": "Operations",
+              "company_id": "co-property-management"
+            },
+            {
+              "id": "dep-hos-operations",
+              "name": "Operations",
+              "company_id": "co-hospitality"
+            },
+            {
+              "id": "dep-fm-operations",
+              "name": "Operations",
+              "company_id": "co-facilities"
+            },
+            {
+              "id": "dep-tr-operations",
+              "name": "Operations",
+              "company_id": "co-trading"
+            }
+          ],
+          "projects": [
+            {
+              "id": "prj-lkc",
+              "name": "Lake Central",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-mmg",
+              "name": "Maimoon Gardens",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-trt",
+              "name": "Tréppan Tower",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "layla",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-htr",
+              "name": "Hatimi Residences",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-tsr",
+              "name": "Tréppan Serenique Residences",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-tlp",
+              "name": "Tréppan Living Privé",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-ldn",
+              "name": "London Residences",
+              "company_id": "co-development",
+              "department_id": "dep-dev-delivery",
+              "lead_id": "karim",
+              "archived": false,
+              "work_areas": []
+            },
+            {
+              "id": "prj-finops-development",
+              "name": "Finance operations - Fakhruddin Properties Development",
+              "company_id": "co-development",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-development-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-development-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-development-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-development-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-development-close",
+                  "name": "Close"
+                }
+              ]
+            },
+            {
+              "id": "prj-finops-construction",
+              "name": "Finance operations - Fakhruddin Contracting",
+              "company_id": "co-construction",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-construction-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-construction-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-construction-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-construction-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-construction-close",
+                  "name": "Close"
+                }
+              ]
+            },
+            {
+              "id": "prj-finops-property-management",
+              "name": "Finance operations - Fakhruddin Property Management",
+              "company_id": "co-property-management",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-property-management-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-property-management-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-property-management-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-property-management-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-property-management-close",
+                  "name": "Close"
+                }
+              ]
+            },
+            {
+              "id": "prj-finops-hospitality",
+              "name": "Finance operations - Fakhruddin Hospitality",
+              "company_id": "co-hospitality",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-hospitality-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-hospitality-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-hospitality-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-hospitality-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-hospitality-close",
+                  "name": "Close"
+                }
+              ]
+            },
+            {
+              "id": "prj-finops-facilities",
+              "name": "Finance operations - Fakhruddin Facilities Management",
+              "company_id": "co-facilities",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-facilities-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-facilities-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-facilities-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-facilities-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-facilities-close",
+                  "name": "Close"
+                }
+              ]
+            },
+            {
+              "id": "prj-finops-trading",
+              "name": "Finance operations - Fakhruddin Trading",
+              "company_id": "co-trading",
+              "department_id": null,
+              "lead_id": "omar",
+              "archived": false,
+              "work_areas": [
+                {
+                  "id": "prj-finops-trading-receivables",
+                  "name": "Receivables"
+                },
+                {
+                  "id": "prj-finops-trading-treasury",
+                  "name": "Treasury"
+                },
+                {
+                  "id": "prj-finops-trading-tax",
+                  "name": "Tax"
+                },
+                {
+                  "id": "prj-finops-trading-payables",
+                  "name": "Payables"
+                },
+                {
+                  "id": "prj-finops-trading-close",
+                  "name": "Close"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "project_members",
+      "request": {
+        "method": "GET",
+        "path": "/projects/prj-trt/members",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "layla"
+        },
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "person_id": "hana",
+              "name": "Hana Qureshi",
+              "title": "Receivables",
+              "project_role": "member",
+              "open_tasks": 0
+            },
+            {
+              "person_id": "karim",
+              "name": "Karim Haddad",
+              "title": "Head of Development & Delivery",
+              "project_role": "member",
+              "open_tasks": 0
+            },
+            {
+              "person_id": "layla",
+              "name": "Layla Khoury",
+              "title": "Project lead, Tréppan Tower",
+              "project_role": "lead",
+              "open_tasks": 0
+            },
+            {
+              "person_id": "yousef",
+              "name": "Yousef Saleh",
+              "title": "Team member",
+              "project_role": "member",
+              "open_tasks": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create_task",
+      "request": {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "hana",
+          "Idempotency-Key": "lnk-1"
+        },
+        "json": {
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "owner_id": "layla",
+          "due_date": "2027-01-15",
+          "title": "Bring Tréppan Tower collections back to plan",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "description": null,
+          "watchers": [
+            "hana"
+          ],
+          "add_owner_to_project": true
+        }
+      },
+      "response": {
+        "status": 201,
+        "json": {
+          "id": "{task_id}",
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "title": "Bring Tréppan Tower collections back to plan",
+          "owner_id": "layla",
+          "raiser_id": "hana",
+          "watchers": [
+            "hana"
+          ],
+          "due_date": "2027-01-15",
+          "status": "open",
+          "data_state": null,
+          "deleted": false,
+          "url": "/projects/prj-trt/tasks/{task_id}",
+          "created_at": "2026-12-15T06:10:00Z",
+          "updated_at": "2026-12-15T06:10:00Z"
+        }
+      }
+    },
+    {
+      "name": "create_task_replay",
+      "request": {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "hana",
+          "Idempotency-Key": "lnk-1"
+        },
+        "json": {
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "owner_id": "layla",
+          "due_date": "2027-01-15",
+          "title": "Bring Tréppan Tower collections back to plan",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "description": null,
+          "watchers": [
+            "hana"
+          ],
+          "add_owner_to_project": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "{task_id}",
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "title": "Bring Tréppan Tower collections back to plan",
+          "owner_id": "layla",
+          "raiser_id": "hana",
+          "watchers": [
+            "hana"
+          ],
+          "due_date": "2027-01-15",
+          "status": "open",
+          "data_state": null,
+          "deleted": false,
+          "url": "/projects/prj-trt/tasks/{task_id}",
+          "created_at": "2026-12-15T06:10:00Z",
+          "updated_at": "2026-12-15T06:10:00Z"
+        }
+      }
+    },
+    {
+      "name": "create_task_mismatch",
+      "request": {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "hana",
+          "Idempotency-Key": "lnk-1"
+        },
+        "json": {
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "owner_id": "layla",
+          "due_date": "2027-01-15",
+          "title": "Another task",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "description": null,
+          "watchers": [
+            "hana"
+          ],
+          "add_owner_to_project": true
+        }
+      },
+      "response": {
+        "status": 409,
+        "json": {
+          "detail": {
+            "code": "idempotency_mismatch",
+            "message": "This idempotency key was used for another task."
+          }
+        }
+      }
+    },
+    {
+      "name": "create_task_forbidden",
+      "request": {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "yousef",
+          "Idempotency-Key": "lnk-2"
+        },
+        "json": {
+          "link_id": "lnk-2",
+          "project_id": "prj-lkc",
+          "owner_id": "layla",
+          "due_date": "2027-01-15",
+          "title": "Bring Tréppan Tower collections back to plan",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "description": null,
+          "watchers": [
+            "hana"
+          ],
+          "add_owner_to_project": true
+        }
+      },
+      "response": {
+        "status": 403,
+        "json": {
+          "detail": {
+            "code": "forbidden",
+            "message": "You cannot see this project."
+          }
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "method": "GET",
+        "path": "/tasks",
+        "query": {
+          "link_ids": "lnk-1",
+          "limit": "200"
+        },
+        "headers": {},
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "id": "{task_id}",
+              "link_id": "lnk-1",
+              "project_id": "prj-trt",
+              "work_area_id": null,
+              "parent_task_id": null,
+              "title": "Bring Tréppan Tower collections back to plan",
+              "owner_id": "layla",
+              "raiser_id": "hana",
+              "watchers": [
+                "hana"
+              ],
+              "due_date": "2027-01-15",
+              "status": "open",
+              "data_state": null,
+              "deleted": false,
+              "url": "/projects/prj-trt/tasks/{task_id}",
+              "created_at": "2026-12-15T06:10:00Z",
+              "updated_at": "2026-12-15T06:10:00Z"
+            }
+          ],
+          "next": null
+        }
+      }
+    },
+    {
+      "name": "add_fact",
+      "request": {
+        "method": "POST",
+        "path": "/tasks/{task_id}/facts",
+        "query": {},
+        "headers": {
+          "Idempotency-Key": "fact-1"
+        },
+        "json": {
+          "fact_id": "fact-1",
+          "kind": "target_met",
+          "load_id": "load-2",
+          "at": "2026-12-15T06:10:00Z"
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "task_id": "{task_id}",
+          "fact_id": "fact-1",
+          "data_state": "figure_moved",
+          "applied": true
+        }
+      }
+    },
+    {
+      "name": "add_watcher",
+      "request": {
+        "method": "POST",
+        "path": "/tasks/{task_id}/watchers",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "karim",
+          "Idempotency-Key": "watch:{task_id}:karim"
+        },
+        "json": {
+          "person_id": "karim"
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "{task_id}",
+          "link_id": "lnk-1",
+          "project_id": "prj-trt",
+          "work_area_id": null,
+          "parent_task_id": null,
+          "title": "Bring Tréppan Tower collections back to plan",
+          "owner_id": "layla",
+          "raiser_id": "hana",
+          "watchers": [
+            "hana",
+            "karim"
+          ],
+          "due_date": "2027-01-15",
+          "status": "open",
+          "data_state": "figure_moved",
+          "deleted": false,
+          "url": "/projects/prj-trt/tasks/{task_id}",
+          "created_at": "2026-12-15T06:10:00Z",
+          "updated_at": "2026-12-15T06:10:00Z"
+        }
+      }
+    },
+    {
+      "name": "notify",
+      "request": {
+        "method": "POST",
+        "path": "/notifications",
+        "query": {},
+        "headers": {
+          "Idempotency-Key": "evt_1"
+        },
+        "json": {
+          "id": "evt_1",
+          "type": "signal.escalated",
+          "at": "2026-12-15T06:10:00Z",
+          "to": [
+            "rania"
+          ],
+          "object": {
+            "type": "signal",
+            "id": "sig-1"
+          },
+          "text": "Tréppan Tower collections below plan, third load",
+          "link": "/data/lens/sig-1",
+          "channels": [
+            "app"
+          ],
+          "bundle": true
+        }
+      },
+      "response": {
+        "status": 202,
+        "json": {
+          "id": "evt_1",
+          "accepted": true,
+          "duplicate": false
+        }
+      }
+    },
+    {
+      "name": "context_search",
+      "request": {
+        "method": "POST",
+        "path": "/context/search",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "layla"
+        },
+        "json": {
+          "project_ids": [],
+          "terms": [
+            "collections"
+          ],
+          "kinds": [
+            "meeting",
+            "mail",
+            "task"
+          ],
+          "limit": 20
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "kind": "meeting",
+              "id": "mtg-trt-1",
+              "title": "Tréppan Tower weekly",
+              "at": "2026-12-15T06:10:00Z",
+              "link": "/meetings/mtg-trt-1",
+              "project_id": "prj-trt"
+            },
+            {
+              "kind": "mail",
+              "id": "mail-trt-1",
+              "title": "Instalment reschedule request",
+              "at": "2026-12-15T06:10:00Z",
+              "link": "/mails/mail-trt-1",
+              "project_id": "prj-trt"
+            }
+          ],
+          "hidden_count": 1
+        }
+      }
+    },
+    {
+      "name": "meeting_series",
+      "request": {
+        "method": "GET",
+        "path": "/meetings/series",
+        "query": {
+          "project_id": "prj-trt"
+        },
+        "headers": {
+          "X-Acting-Person": "layla"
+        },
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "items": [
+            {
+              "id": "ser-trt-weekly",
+              "name": "Tréppan Tower weekly",
+              "project_id": "prj-trt"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "meeting_statements",
+      "request": {
+        "method": "GET",
+        "path": "/meetings/mtg-trt-1/statements",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "layla"
+        },
+        "json": null
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "meeting": {
+            "id": "mtg-trt-1",
+            "title": "Tréppan Tower weekly",
+            "at": "2026-12-15T06:10:00Z",
+            "series_id": "ser-trt-weekly"
+          },
+          "items": [
+            {
+              "id": "st-1",
+              "speaker_id": "layla",
+              "speaker_name": "Layla Khoury",
+              "text": "Collections on the tower are behind plan this month.",
+              "at_seconds": 312.0
+            },
+            {
+              "id": "st-2",
+              "speaker_id": "hana",
+              "speaker_name": "Hana Qureshi",
+              "text": "Two buyers asked to reschedule their instalments.",
+              "at_seconds": 401.5
+            },
+            {
+              "id": "st-3",
+              "speaker_id": "karim",
+              "speaker_name": "Karim Haddad",
+              "text": "The contractor's next payment waits for the site report.",
+              "at_seconds": 655.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "meeting_statements_forbidden",
+      "request": {
+        "method": "GET",
+        "path": "/meetings/mtg-close-1/statements",
+        "query": {},
+        "headers": {
+          "X-Acting-Person": "layla"
+        },
+        "json": null
+      },
+      "response": {
+        "status": 403,
+        "json": {
+          "detail": {
+            "code": "forbidden",
+            "message": "You cannot open this meeting."
+          }
+        }
+      }
+    },
+    {
+      "name": "unauthenticated",
+      "request": {
+        "method": "GET",
+        "path": "/org",
+        "query": {},
+        "headers": {
+          "Authorization": "Bearer wrong"
+        },
+        "json": null
+      },
+      "response": {
+        "status": 401,
+        "json": {
+          "detail": {
+            "code": "unauthenticated",
+            "message": "The data engine's service credential is missing or wrong."
+          }
+        }
+      }
+    }
+  ]
+}

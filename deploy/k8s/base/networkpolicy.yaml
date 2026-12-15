@@ -1,0 +1,91 @@
+# Default deny, then only what the architecture allows (docs/ARCHITECTURE.md D1):
+#   - the engine API accepts connections only from Brain's backend (and Prometheus for /metrics);
+#   - the engine reaches only its database, object storage, Brain's integration API, the model gateway and DNS;
+#   - the database accepts connections only from engine pods and the backup job.
+# Namespace and label names of Brain's pods are the Brain cluster's: `apps` / app.kubernetes.io/name=backend and litellm,
+# and the object store's `storage` / minio. Confirm them at install (docs/RUNBOOK.md) and patch in the overlay.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: engine-api-ingress}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: engine-api}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: apps}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: backend}
+    ports: [{port: 8020, protocol: TCP}]
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: monitoring}
+    ports: [{port: 8020, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: engine-egress}
+spec:
+  podSelector:
+    matchLabels: {tdi/role: engine}
+  policyTypes: [Egress]
+  egress:
+  - to:   # DNS
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+  - to:   # the database
+    - podSelector: {matchLabels: {app.kubernetes.io/name: postgres}}
+    ports: [{port: 5432, protocol: TCP}]
+  - to:   # object storage
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: storage}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: minio}}
+    ports: [{port: 9000, protocol: TCP}]
+  - to:   # Brain's integration API
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: apps}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: backend}}
+    ports: [{port: 8012, protocol: TCP}]
+  - to:   # the model gateway
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: apps}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
+    ports: [{port: 4000, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres-ingress}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: postgres}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector: {matchLabels: {tdi/role: engine}}
+    - podSelector: {matchLabels: {tdi/role: backup}}
+    ports: [{port: 5432, protocol: TCP}]
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: backup-egress}
+spec:
+  podSelector:
+    matchLabels: {tdi/role: backup}
+  policyTypes: [Egress]
+  egress:
+  - to:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+  - to:
+    - podSelector: {matchLabels: {app.kubernetes.io/name: postgres}}
+    ports: [{port: 5432, protocol: TCP}]
+  - to:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: storage}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: minio}}
+    ports: [{port: 9000, protocol: TCP}]

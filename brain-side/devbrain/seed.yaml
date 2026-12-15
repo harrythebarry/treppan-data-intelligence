@@ -1,0 +1,129 @@
+# devbrain's stand-in for Brain: people, roles, the organisation, meetings and records.
+# DEVELOPMENT ONLY. Every name here is invented (the people are the Data app's mock people); nobody is real and
+# no contact detail is held. Businesses and projects follow engine/context/sample_reference.yaml (the sample ledger).
+#
+# Ids: a person's id is what Brain's task engine calls their account id (the token's `sub`). Companies, departments
+# and projects carry Brain-style ids; `data_business` and `data_projects` say which data they map to, so a mapping
+# seed for the engine's di.mappings can be written from this file (see WIRING.md, "devbrain").
+#
+# Role ids are the Data app's (web/src/features/data/mock/seed.ts): cfo, ceo, fc, recv, hod, lead, emp, plus
+# data_admin. What each role may see is the engine's (di.role_grants); Brain only says where a role is held.
+
+companies:
+  - {id: co-development, name: Fakhruddin Properties Development, data_business: Development}
+  - {id: co-construction, name: Fakhruddin Contracting, data_business: Construction}
+  - {id: co-property-management, name: Fakhruddin Property Management, data_business: Property Management}
+  - {id: co-hospitality, name: Fakhruddin Hospitality, data_business: Hospitality}
+  - {id: co-facilities, name: Fakhruddin Facilities Management, data_business: Facilities Management}
+  - {id: co-trading, name: Fakhruddin Trading, data_business: Trading}
+
+departments:
+  - {id: dep-group-finance, name: Group Finance, company_id: co-development}
+  - {id: dep-dev-delivery, name: Development & Delivery, company_id: co-development}
+  - {id: dep-dev-sales, name: Sales, company_id: co-development}
+  - {id: dep-con-operations, name: Operations, company_id: co-construction}
+  - {id: dep-pm-operations, name: Operations, company_id: co-property-management}
+  - {id: dep-hos-operations, name: Operations, company_id: co-hospitality}
+  - {id: dep-fm-operations, name: Operations, company_id: co-facilities}
+  - {id: dep-tr-operations, name: Operations, company_id: co-trading}
+
+# One "Finance operations" project per company (integration plan 9.2) is added by devbrain itself, with the fixed
+# work areas Receivables, Treasury, Tax, Payables and Close: ids prj-finops-<company id without "co-">.
+finance_operations_areas: [Receivables, Treasury, Tax, Payables, Close]
+
+projects:
+  - {id: prj-lkc, name: Lake Central, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [LKC], members: [karim]}
+  - {id: prj-mmg, name: Maimoon Gardens, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [MMG], members: [karim, daniel]}
+  - {id: prj-trt, name: Tréppan Tower, company_id: co-development, department_id: dep-dev-delivery, lead_id: layla, data_projects: [TRT], members: [layla, yousef, karim, hana]}
+  - {id: prj-htr, name: Hatimi Residences, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [HTR], members: [karim]}
+  - {id: prj-tsr, name: Tréppan Serenique Residences, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [TSR], members: [karim]}
+  - {id: prj-tlp, name: Tréppan Living Privé, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [TLP], members: [karim, daniel]}
+  - {id: prj-ldn, name: London Residences, company_id: co-development, department_id: dep-dev-delivery, lead_id: karim, data_projects: [LDN], members: [karim]}
+
+people:
+  - id: rania
+    name: Rania Aziz
+    title: CFO
+    positions: [{role: cfo, at: group}]
+    perms: [data.finance:read, databoards:publish, datalens:manage, datarooms:open, evidence:playbooks,
+            data.access:manage, data.kpis:certify]
+  - id: yusuf
+    name: Yusuf Ali
+    title: CEO
+    positions: [{role: ceo, at: group}]
+    perms: [data.finance:read, databoards:publish, datarooms:open]
+  - id: omar
+    name: Omar Siddiqui
+    title: Finance manager
+    positions: [{role: fc, at: group}]
+    perms: [data.finance:read, databoards:publish, datalens:manage, datarooms:open, evidence:playbooks,
+            data.kpis:certify, data.connections:manage]
+  - id: hana
+    name: Hana Qureshi
+    title: Receivables
+    positions: [{role: recv, at: company, ref: co-development}]
+    perms: [data.finance:read, datalens:manage, datarooms:open]
+  - id: karim
+    name: Karim Haddad
+    title: Head of Development & Delivery
+    positions: [{role: hod, at: department, ref: dep-dev-delivery}]
+    perms: [data.finance:read, databoards:publish, datarooms:open, evidence:playbooks]
+  - id: layla
+    name: Layla Khoury
+    title: Project lead, Tréppan Tower
+    positions: [{role: lead, at: project, ref: prj-trt}]
+    perms: [data.finance:read, datarooms:open]
+  - id: yousef
+    name: Yousef Saleh
+    title: Team member
+    # No finance access: no data permission at all.
+    positions: [{role: emp, at: project, ref: prj-trt}]
+    perms: []
+  - id: daniel
+    name: Daniel Pereira
+    title: Sales
+    positions: [{role: emp, at: department, ref: dep-dev-sales}]
+    perms: []
+  - id: nadia
+    name: Nadia Rahman
+    title: Data administrator
+    positions: [{role: data_admin, at: group}]
+    perms: [data.access:manage, data.connections:manage]
+  - id: sami
+    name: Sami Farouk
+    title: Former analyst
+    # Brain access switched off: known, but may not sign in, and nothing is done as him.
+    active: false
+    positions: []
+    perms: []
+
+meetings:
+  series:
+    - {id: ser-trt-weekly, name: Tréppan Tower weekly, project_id: prj-trt}
+    - {id: ser-finance-close, name: Month-end close, project_id: null}
+  meetings:
+    - id: mtg-trt-1
+      title: Tréppan Tower weekly
+      at: "2026-12-07T06:00:00Z"
+      series_id: ser-trt-weekly
+      project_id: prj-trt
+      statements:
+        - {id: st-1, speaker_id: layla, speaker_name: Layla Khoury, text: Collections on the tower are behind plan this month., at_seconds: 312.0}
+        - {id: st-2, speaker_id: hana, speaker_name: Hana Qureshi, text: Two buyers asked to reschedule their instalments., at_seconds: 401.5}
+        - {id: st-3, speaker_id: karim, speaker_name: Karim Haddad, text: The contractor's next payment waits for the site report., at_seconds: 655.0}
+    - id: mtg-close-1
+      title: Month-end close
+      at: "2026-12-02T05:00:00Z"
+      series_id: ser-finance-close
+      project_id: null
+      statements:
+        - {id: st-4, speaker_id: omar, speaker_name: Omar Siddiqui, text: Bank reconciliation is done except for the escrow accounts., at_seconds: 120.0}
+
+# Records around figures, for context search. Each is opened by the same rule as its project; a record with no
+# project only by somebody holding a role at the group.
+records:
+  - {kind: meeting, id: mtg-trt-1, title: Tréppan Tower weekly, at: "2026-12-07T06:00:00Z", project_id: prj-trt, counterparty: null, terms: [collections, instalments, contractor]}
+  - {kind: mail, id: mail-trt-1, title: Instalment reschedule request, at: "2026-12-05T09:30:00Z", project_id: prj-trt, counterparty: Buyer group, terms: [collections, instalments]}
+  - {kind: whatsapp, id: wa-trt-1, title: Site team group, at: "2026-12-08T12:10:00Z", project_id: prj-trt, counterparty: null, terms: [contractor, site]}
+  - {kind: task, id: task-mmg-1, title: Chase handover payments, at: "2026-12-01T08:00:00Z", project_id: prj-mmg, counterparty: null, terms: [collections, handover]}
+  - {kind: document, id: doc-close-1, title: Month-end close checklist, at: "2026-12-02T05:00:00Z", project_id: null, counterparty: null, terms: [close, reconciliation]}

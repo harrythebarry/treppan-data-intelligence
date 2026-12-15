@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 
 from app.jobs import claim, get_job
 from app.worker import handle
-from tests.conftest import as_persona
+from tests.conftest import SOURCES, as_persona
 from tests.fakes import FakeModels
 
 P = "/api/v1"
@@ -27,7 +27,7 @@ def tiles(rendered):
 
 
 def test_studio_lifecycle(client, loads):
-    client.post(f"{P}/loads/{loads[1]['id']}/activate")
+    client.post(f"{P}/loads/{loads[1]['id']}/activate", headers=SOURCES)
     accepted = client.post(P + "/dashboards", json={
         "instruction": "Receivables by project, and add collections against plan by month",
         "template_id": "receivables", "filters": {"business": "Development"}})
@@ -59,7 +59,7 @@ def test_studio_lifecycle(client, loads):
     assert [r["revision"] for r in history] == [1, 2]
 
     # A saved dashboard draws again on the current load.
-    client.post(f"{P}/loads/{loads[2]['id']}/activate")
+    client.post(f"{P}/loads/{loads[2]['id']}/activate", headers=SOURCES)
     now = client.get(f"{P}/dashboards/{dashboard_id}/render").json()
     assert now["dashboard"]["provenance"]["as_of"] == "2026-11-17"
     assert now["revision"]["revision"] == 2

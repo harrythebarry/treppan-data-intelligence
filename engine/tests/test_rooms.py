@@ -4,7 +4,7 @@ from decimal import Decimal
 from functools import lru_cache
 
 from app.oracle import FinanceOracle
-from tests.conftest import as_persona
+from tests.conftest import SOURCES, as_persona
 
 P = "/api/v1"
 MEMBER = as_persona("collections_lead")
@@ -29,7 +29,7 @@ def loads_of(client):
 
 
 def activate(client, load):
-    assert client.post(f"{P}/loads/{load['publication_id']}/activate").status_code == 200
+    assert client.post(f"{P}/loads/{load['publication_id']}/activate", headers=SOURCES).status_code == 200
 
 
 def open_room(client, kind="chart", element=CHART, members=("collections_lead",), headers=None):

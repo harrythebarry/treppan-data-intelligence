@@ -1,0 +1,56 @@
+# The worker: model-backed jobs, lens runs, task verification, scheduled sending, exports. One replica is enough; jobs
+# are claimed with a lease, so a second would be safe but is not needed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engine-worker
+  labels: {app.kubernetes.io/name: engine-worker}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app.kubernetes.io/name: engine-worker}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: engine-worker
+        tdi/role: engine
+        tdi/component: worker
+    spec:
+      # A running job renews its lease; on SIGTERM the loop stops claiming and lets the running ones finish.
+      terminationGracePeriodSeconds: 120
+      serviceAccountName: tdi
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: worker
+        image: engine
+        command: ["python", "-m", "app.worker"]
+        envFrom:
+        - configMapRef: {name: engine-config}
+        - secretRef: {name: tdi-secrets}
+        resources:
+          requests: {cpu: 250m, memory: 768Mi}
+          limits: {memory: 3Gi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+        - {name: browser-cache, mountPath: /var/cache/tdi}
+        - {name: input, mountPath: /var/lib/tdi/input}
+        - {name: exports, mountPath: /var/lib/tdi/exports}
+        - {name: connectors, mountPath: /var/lib/tdi/connectors}
+      volumes:
+      - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+      - {name: browser-cache, emptyDir: {sizeLimit: 512Mi}}
+      - {name: input, emptyDir: {sizeLimit: 2Gi}}
+      - {name: exports, emptyDir: {sizeLimit: 2Gi}}
+      - {name: connectors, emptyDir: {sizeLimit: 1Gi}}

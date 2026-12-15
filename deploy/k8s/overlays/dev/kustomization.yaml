@@ -1,0 +1,17 @@
+# Dev: the Azure dev cluster or a local kind cluster. Small, one API replica, no production guards relaxed:
+# the engine still runs APP_ENV=production with AUTH_MODE=brain against a dev Brain.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: data-intelligence-dev
+resources:
+- ../../base
+# One API replica until the token replay cache moves to the database (docs/RUNBOOK.md, "Known limits").
+replicas:
+- name: engine-api
+  count: 1
+patches:
+- target: {kind: StatefulSet, name: postgres}
+  patch: |-
+    - op: replace
+      path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+      value: 5Gi

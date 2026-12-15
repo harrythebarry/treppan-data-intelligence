@@ -12,6 +12,9 @@ from app.db import all_rows, one
 from app.errors import ServiceError
 from app.identity import current_user, person
 from app.jobs import submit
+from app.platform import results
+from app.platform.access import signed_in
+from app.platform.routes import declare
 from app.workflows import REPORT_TEMPLATES
 
 router = APIRouter(tags=["reports"])
@@ -252,6 +255,7 @@ def download_export(export_id: UUID):
     row = one("SELECT * FROM app.exports WHERE id=:id AND user_id=:u", {"id": export_id, "u": current_user()})
     if not row:
         raise ServiceError("not_found", "Export not found.", 404)
+    results.require_visible(row)
     if not row["relative_path"]:
         raise ServiceError(
             "export_not_ready", "Export is still pending or failed; inspect its job.", 409
@@ -272,3 +276,19 @@ def download_export(export_id: UUID):
     filename = f"TreppanFinance_{label}_{row['created_at']:%Y-%m-%d}.{suffix}"
     return FileResponse(path, media_type=CONTENT_TYPES.get(suffix, "application/octet-stream"),
                         filename=filename)
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/report-templates"): signed_in(),
+    ("POST", "/reports"): signed_in(),
+    ("GET", "/reports"): signed_in(),
+    ("GET", "/reports/{report_id}"): signed_in(),
+    ("POST", "/reports/{report_id}/revisions"): signed_in(),
+    ("GET", "/profile"): signed_in(),
+    ("GET", "/exports"): signed_in(),
+    ("GET", "/reports/{report_id}/revisions"): signed_in(),
+    ("GET", "/reports/{report_id}/revisions/{revision_id}"): signed_in(),
+    ("POST", "/reports/{report_id}/exports"): signed_in(),
+    ("GET", "/exports/{export_id}/download"): signed_in(),
+})

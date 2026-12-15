@@ -7,6 +7,7 @@ from app.db import publication
 from app.jobs import claim, get_job
 from app.semantic_model import measure_value
 from app.worker import handle
+from tests.conftest import SOURCES
 from tests.fakes import FakeModels
 
 P = "/api/v1"
@@ -23,7 +24,7 @@ def complete(client, accepted, model=None):
 
 
 def test_brief_carries_figures_charts_controls_and_attention(client, loads):
-    client.post(f"{P}/loads/{loads[1]['id']}/activate")  # the load with a failed control
+    client.post(f"{P}/loads/{loads[1]['id']}/activate", headers=SOURCES)  # the load with a failed control
     pin = client.post(P + "/pins", json={"title": "Overdue", "kind": "tile",
                                           "element": {"measure": "AR_OVERDUE"},
                                           "alert": {"op": "above", "threshold": 1}})

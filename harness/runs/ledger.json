@@ -1,1 +1,109 @@
-{"runs": []}
+{
+  "runs": [
+    {
+      "agent": "kernel",
+      "model": "opus",
+      "wave": 1,
+      "status": "done",
+      "started": "2026-12-15T11:13:26+00:00",
+      "tool_uses": 162,
+      "tokens": 32300728,
+      "duration_ms": 2862525,
+      "est_usd": 11.46,
+      "usage": {
+        "input": 302,
+        "output": 172666,
+        "cache_read": 31799521,
+        "cache_write": 328239
+      },
+      "measured": true,
+      "finished": "2026-12-15T12:02:02+00:00",
+      "note": "The token replay cache is per process: one API replica until it moves to the database.",
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a5e038358b04ee602.output"
+    },
+    {
+      "agent": "brain-bridge",
+      "model": "opus",
+      "wave": 1,
+      "status": "done",
+      "started": "2026-12-15T11:13:26+00:00",
+      "tool_uses": 109,
+      "tokens": 18242531,
+      "duration_ms": 1738328,
+      "est_usd": 8.58,
+      "usage": {
+        "input": 196,
+        "output": 177339,
+        "cache_read": 17769800,
+        "cache_write": 295196
+      },
+      "measured": true,
+      "finished": "2026-12-15T11:43:12+00:00",
+      "note": "Token cross-checked with the kernel's verifier and in a live run. Wiring into Brain is written as steps, not tried in a Brain checkout.",
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a6a050ff6c2eeb2d5.output"
+    },
+    {
+      "agent": "web-shell",
+      "model": "sonnet",
+      "wave": 1,
+      "status": "done",
+      "started": "2026-12-15T11:13:27+00:00",
+      "tool_uses": 58,
+      "tokens": 7080242,
+      "duration_ms": 969441,
+      "est_usd": 1.64,
+      "usage": {
+        "input": 114,
+        "output": 52620,
+        "cache_read": 6856339,
+        "cache_write": 171169
+      },
+      "measured": true,
+      "finished": "2026-12-15T11:30:27+00:00",
+      "note": "Not run against a live backend; phone width not checked in a browser.",
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a872c416949a62ca1.output"
+    },
+    {
+      "agent": "ops",
+      "model": "sonnet",
+      "wave": 1,
+      "status": "done",
+      "started": "2026-12-15T11:13:27+00:00",
+      "tool_uses": 35,
+      "tokens": 2844541,
+      "duration_ms": 398141,
+      "est_usd": 1.17,
+      "usage": {
+        "input": 60,
+        "output": 58406,
+        "cache_read": 2658562,
+        "cache_write": 127513
+      },
+      "measured": true,
+      "finished": "2026-12-15T11:21:33+00:00",
+      "note": "Validated by rendering only: no image built, compose stack not started (Docker not running here).",
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a8bf11e3f4350a0b6.output"
+    },
+    {
+      "agent": "ops",
+      "wave": 1,
+      "started": null,
+      "transcript": "/private/tmp/claude-502/-Users-palivelasrihari-FakhruddinAI/0aa60116-f6d2-4678-a773-7923a45bfd3a/tasks/a8bf11e3f4350a0b6.output",
+      "tool_uses": 24,
+      "tokens": 2061393,
+      "usage": {
+        "input": 30,
+        "output": 17955,
+        "cache_read": 1885219,
+        "cache_write": 158189
+      },
+      "duration_ms": 3032072,
+      "measured": true,
+      "est_usd": 0.76,
+      "model": "sonnet",
+      "status": "done",
+      "finished": "2026-12-15T12:04:50+00:00",
+      "note": "Second pass: aligned compose, k8s and Makefile with the kernel and devbrain."
+    }
+  ]
+}

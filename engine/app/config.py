@@ -13,8 +13,30 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True,
                                       protected_namespaces=())
 
-    app_env: str = "local"
-    auth_mode: str = "local_demo"
+    # local and test may sign in with the development header; production takes Brain's
+    # person tokens only. See docs/ARCHITECTURE.md sections 3.3 and 10.
+    app_env: Literal["local", "test", "production"] = "local"
+    auth_mode: Literal["brain", "dev"] = "brain"
+    # Hosts the API answers to, and the Ed25519 public key that checks Brain's tokens
+    # (PEM text, or a file holding it). The engine never holds the private key.
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1", "testserver", "api"]
+    brain_token_public_key: str = ""
+    brain_token_public_key_file: Path | None = None
+    # The key that checks Brain's service tokens for /internal/v1 (aud data-engine-internal).
+    # Blank means the person-token key above.
+    internal_token_public_key: str = ""
+    internal_token_public_key_file: Path | None = None
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Seconds of clock difference tolerated when checking a token's iat and exp.
+    token_leeway_seconds: int = Field(5, ge=0, le=30)
+    # Read only for the production guard; the Brain client (app/brain) owns its use.
+    brain_integration_url: str = ""
+    # The model gateway production must use: model and embedding URLs start with it.
+    model_gateway_url: str = ""
+    # The connector portal in production: known hosts, each with a pinned key, and one folder.
+    connector_allowed_hosts: list[str] = []
+    connector_host_keys: dict[str, str] = {}
+    connector_root: Path | None = None
     database_admin_url: SecretStr
     database_url: SecretStr
     analytics_database_url: SecretStr
@@ -50,10 +72,8 @@ class Settings(BaseSettings):
     context_registry: Path = Path("context/registry.yaml")
     app_timezone: str = "Asia/Dubai"
     cors_origins: list[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5180",
-        "http://127.0.0.1:5180",
+        "http://localhost:5195",
+        "http://127.0.0.1:5195",
     ]
     sql_timeout_ms: int = 10000
     max_query_rows: int = 1000
@@ -88,13 +108,31 @@ class Settings(BaseSettings):
         root = url.path.rstrip("/").partition("/openai")[0]
         return urlunsplit((url.scheme, url.netloc, root + "/openai/v1/", "", ""))
 
+    @field_validator("auth_mode", mode="before")
+    @classmethod
+    def legacy_auth_mode(cls, value):
+        """`local_demo` is the name the copied engine and older env files use for `dev`."""
+        return "dev" if value == "local_demo" else value
+
     @model_validator(mode="after")
-    def require_local_boundary(self):
-        if self.app_env != "local" or self.auth_mode != "local_demo":
-            raise ValueError(
-                "This release supports local_demo only; production identity is required before deployment."
-            )
+    def require_safe_boundary(self):
+        problems = start_refusals(self)
+        if problems:
+            raise ValueError("The engine refuses to start: " + "; ".join(problems))
         return self
+
+    @property
+    def production(self) -> bool:
+        return self.app_env == "production"
+
+    def public_key_pem(self) -> str:
+        """The person-token public key as PEM text, or empty when none is set."""
+        return _pem(self.brain_token_public_key, self.brain_token_public_key_file)
+
+    def internal_key_pem(self) -> str:
+        """The service-token public key; the person-token key when none of its own is set."""
+        return (_pem(self.internal_token_public_key, self.internal_token_public_key_file)
+                or self.public_key_pem())
 
     @property
     def claude(self) -> bool:
@@ -148,6 +186,63 @@ class Settings(BaseSettings):
         if self.claude:
             return f"Anthropic API ({self.chat_model})"
         return urlsplit(self.model_base_url).netloc or "not configured"
+
+
+def _pem(text: str, file: Path | None) -> str:
+    if text and text.strip():
+        return text.strip().replace("\\n", "\n")
+    if file:
+        path = Path(file)
+        return path.read_text().strip() if path.is_file() else ""
+    return ""
+
+
+def _same_origin(url: str, prefix: str) -> bool:
+    if not url or not prefix:
+        return False
+    a, b = urlsplit(url), urlsplit(prefix)
+    return (a.scheme, a.netloc) == (b.scheme, b.netloc) and a.path.startswith(b.path.rstrip("/"))
+
+
+def start_refusals(cfg: "Settings") -> list[str]:
+    """Why these settings may not start the engine. Empty means they may."""
+    problems = []
+    if cfg.auth_mode == "dev" and cfg.app_env not in ("local", "test"):
+        problems.append("AUTH_MODE=dev is allowed only when APP_ENV is local or test")
+    if not cfg.production:
+        return problems
+    if cfg.auth_mode != "brain":
+        problems.append("production requires AUTH_MODE=brain")
+    if not cfg.public_key_pem():
+        problems.append("production requires BRAIN_TOKEN_PUBLIC_KEY or a readable "
+                        "BRAIN_TOKEN_PUBLIC_KEY_FILE")
+    if cfg.model_provider != "openai":
+        problems.append("production uses the model gateway, not a hosted provider")
+    if not cfg.model_gateway_url:
+        problems.append("production requires MODEL_GATEWAY_URL")
+    elif not _same_origin(cfg.model_base_url, cfg.model_gateway_url):
+        problems.append("MODEL_BASE_URL must be the configured model gateway")
+    if not cfg.model_chat:
+        problems.append("production requires a named local model in MODEL_CHAT")
+    for name in ("model_embedding_base_url", "azure_openai_endpoint"):
+        value = getattr(cfg, name)
+        if value and not _same_origin(value, cfg.model_gateway_url):
+            problems.append(f"{name.upper()} must be the configured model gateway")
+    url = urlsplit(cfg.brain_integration_url or "")
+    if not cfg.brain_integration_url:
+        problems.append("production requires BRAIN_INTEGRATION_URL")
+    elif url.hostname in ("devbrain", "localhost", "127.0.0.1") or url.port == 8021:
+        problems.append("BRAIN_INTEGRATION_URL must not be devbrain")
+    if "allowed_hosts" not in cfg.model_fields_set:
+        problems.append("production requires ALLOWED_HOSTS")
+    elif not cfg.allowed_hosts or any(h in ("*", "testserver") for h in cfg.allowed_hosts):
+        problems.append("ALLOWED_HOSTS must name the hosts, without * or testserver")
+    if not cfg.connector_root:
+        problems.append("production requires CONNECTOR_ROOT, the one mounted folder")
+    unpinned = [h for h in cfg.connector_allowed_hosts if not cfg.connector_host_keys.get(h)]
+    if unpinned:
+        problems.append("every connector host needs a pinned key: " + ", ".join(unpinned))
+    return problems
 
 
 @lru_cache

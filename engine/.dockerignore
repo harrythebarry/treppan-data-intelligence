@@ -1,0 +1,19 @@
+# Nothing local, nothing generated, nothing that is a test enters the image.
+.env
+.env.*
+!.env.example
+.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+tests/
+data/
+storage/
+artifacts/
+docs/
+frontend/
+compose.yaml
+Dockerfile
+.dockerignore
+*.log

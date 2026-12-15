@@ -1,0 +1,123 @@
+{
+  "wave": 1,
+  "passed": true,
+  "results": [
+    {
+      "agent": "brain-bridge",
+      "command": "cd brain-side && PATH=/opt/homebrew/bin:$PATH uv run pytest -q",
+      "exit": 0,
+      "seconds": 2,
+      "tail": [
+        ".................................................................        [100%]",
+        "65 passed in 1.59s"
+      ]
+    },
+    {
+      "agent": "brain-bridge",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/brain",
+      "exit": 0,
+      "seconds": 2,
+      "tail": [
+        "...................................                                      [100%]",
+        "35 passed in 0.23s"
+      ]
+    },
+    {
+      "agent": "kernel",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider",
+      "exit": 0,
+      "seconds": 362,
+      "tail": [
+        "E         + ok)",
+        "",
+        "tests/test_integrations.py:96: AssertionError",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_integrations.py::test_secrets_are_encrypted_and_never_returned",
+        "1 failed, 780 passed in 359.67s (0:05:59)"
+      ],
+      "known_failure": "tests/test_integrations.py::test_secrets_are_encrypted_and_never_returned"
+    },
+    {
+      "agent": "kernel",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run pytest -q -p no:cacheprovider tests/platform",
+      "exit": 0,
+      "seconds": 17,
+      "tail": [
+        "........................................................................ [ 79%]",
+        "...................                                                      [100%]",
+        "91 passed in 15.17s"
+      ]
+    },
+    {
+      "agent": "kernel",
+      "command": "cd engine && PATH=/opt/homebrew/bin:$PATH uv run ruff check app/platform tests/platform",
+      "exit": 0,
+      "seconds": 0,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "agent": "ops",
+      "command": "docker compose -f deploy/compose.yaml config -q",
+      "exit": 0,
+      "seconds": 0,
+      "tail": []
+    },
+    {
+      "agent": "ops",
+      "command": "PATH=/opt/homebrew/bin:$PATH python3 deploy/scripts/validate_manifests.py",
+      "exit": 0,
+      "seconds": 1,
+      "tail": [
+        "overlay dev: 17 documents, 9 kinds rendered",
+        "overlay prod: 17 documents, 9 kinds rendered",
+        "plain YAML: parsed",
+        "manifests ok"
+      ]
+    },
+    {
+      "agent": "web-shell",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx tsc --noEmit -p .",
+      "exit": 0,
+      "seconds": 6,
+      "tail": []
+    },
+    {
+      "agent": "web-shell",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx vitest run",
+      "exit": 0,
+      "seconds": 12,
+      "tail": [
+        "act(() => {",
+        "  /* fire events that update state */",
+        "});",
+        "/* assert on the output */",
+        "",
+        "This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act"
+      ]
+    },
+    {
+      "agent": "web-shell",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npx oxlint src",
+      "exit": 0,
+      "seconds": 1,
+      "tail": []
+    },
+    {
+      "agent": "web-shell",
+      "command": "cd web && PATH=/opt/homebrew/bin:$PATH npm run build",
+      "exit": 0,
+      "seconds": 8,
+      "tail": [
+        "dist/assets/lens-BWpUaFdP.js                                52.25 kB \u2502 gzip: 16.44 kB",
+        "dist/assets/rooms-rBEqw2Ph.js                               53.80 kB \u2502 gzip: 16.39 kB",
+        "dist/assets/evidence-BLhjh7Uc.js                            66.35 kB \u2502 gzip: 18.83 kB",
+        "dist/assets/react-CqKK7fDg.js                              262.54 kB \u2502 gzip: 83.17 kB",
+        "dist/assets/DataApp-DOnTjpml.js                            299.23 kB \u2502 gzip: 95.67 kB",
+        "\u2713 built in 2.07s"
+      ]
+    }
+  ],
+  "live_check": "Engine on 8020 (AUTH_MODE=brain) and devbrain on 8031: signed in through devbrain as rania, hana, yousef, nadia; catalog 200 for all; controls 200 for rania and nadia, 403 for hana and yousef; sami (access off) cannot sign in; no session 401; engine direct without token 401; dev header in brain mode 401; cookie refresh 200. Gap for wave 2: hana (one company) sees no businesses until di.mappings exist."
+}

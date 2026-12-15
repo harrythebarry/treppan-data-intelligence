@@ -1,0 +1,170 @@
+# The local stack, one command from nothing to a signed-in app on the sample ledger:
+#     make setup && make up          (from the repository root)
+#
+# Host ports: engine API 8020, devbrain 8021, web 5195, Postgres 5433 (not 5432: that is the Postgres on this machine),
+# MinIO 9100 and console 9101. Ports 8010, 5180 and 5191 belong to other applications and are not used.
+# Every credential below is a local-only default; `make setup` writes deploy/.env with generated ones.
+name: tdi
+
+x-engine: &engine
+  build:
+    context: ../engine
+    dockerfile: Dockerfile
+  image: tdi-engine:local
+  read_only: true
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=256m,uid=10001,gid=10001"]
+  environment: &engine-env
+    APP_ENV: local
+    AUTH_MODE: brain
+    ALLOWED_HOSTS: '["localhost","127.0.0.1","api"]'
+    DATABASE_ADMIN_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-tdi-local-only}@db:5432/tdi_dev
+    DATABASE_URL: postgresql+psycopg://syncra_app:${APP_DB_PASSWORD:-tdi-local-only}@db:5432/tdi_dev
+    ANALYTICS_DATABASE_URL: postgresql+psycopg://syncra_reader:${READER_DB_PASSWORD:-tdi-local-only}@db:5432/tdi_dev
+    APP_DB_PASSWORD: ${APP_DB_PASSWORD:-tdi-local-only}
+    READER_DB_PASSWORD: ${READER_DB_PASSWORD:-tdi-local-only}
+    INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
+    CORS_ORIGINS: '["http://127.0.0.1:5195","http://localhost:5195"]'
+    # The real sign-in path: person tokens signed by devbrain, verified with its public key.
+    BRAIN_TOKEN_PUBLIC_KEY_FILE: /var/lib/devbrain/public.pem
+    BRAIN_INTEGRATION_URL: http://devbrain:8021/internal/data/v1
+    BRAIN_SERVICE_TOKEN: ${BRAIN_SERVICE_TOKEN:-tdi-local-only}
+    # No model by default: the stack runs on keyword lookup until a key is put in deploy/.env.
+    MODEL_PROVIDER: ${MODEL_PROVIDER:-openai}
+    MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+    MODEL_API_KEY: ${MODEL_API_KEY:-}
+    MODEL_CHAT: ${MODEL_CHAT:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  volumes:
+    - engine-input:/var/lib/tdi/input
+    - engine-exports:/var/lib/tdi/exports
+    - browser-cache:/var/cache/tdi
+    - devbrain-keys:/var/lib/devbrain:ro
+  networks: [tdi]
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tdi_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tdi-local-only}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tdi_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [tdi]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-tdi-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-tdi-local-only}
+    ports: ["127.0.0.1:9100:9000", "127.0.0.1:9101:9001"]
+    volumes: ["miniodata:/data"]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [tdi]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: {condition: service_healthy}
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-tdi-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-tdi-local-only}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing local/tdi-data local/tdi-backups
+    networks: [tdi]
+
+  # devbrain generates the signing key pair into its volume on first start; the engine reads the public half.
+  devbrain:
+    build:
+      context: ..
+      dockerfile: deploy/devbrain.Dockerfile
+    image: tdi-devbrain:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      DEVBRAIN_ENGINE_URL: http://api:8020
+      DEVBRAIN_KEY_DIR: /var/lib/devbrain
+      BRAIN_SERVICE_TOKEN: ${BRAIN_SERVICE_TOKEN:-tdi-local-only}
+    ports: ["127.0.0.1:8021:8021"]
+    volumes: ["devbrain-keys:/var/lib/devbrain"]
+    networks: [tdi]
+
+  # One-off: migrate, then land and publish the sample ledger. Idempotent.
+  migrate:
+    <<: *engine
+    restart: "no"
+    command: ["python", "-m", "app.cli", "bootstrap"]
+    depends_on:
+      db: {condition: service_healthy}
+      devbrain: {condition: service_healthy}
+    volumes:
+      - engine-input:/var/lib/tdi/input
+      - engine-exports:/var/lib/tdi/exports
+      - browser-cache:/var/cache/tdi
+      - devbrain-keys:/var/lib/devbrain:ro
+
+  api:
+    <<: *engine
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8020"]
+    ports: ["127.0.0.1:8020:8020"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  worker:
+    <<: *engine
+    command: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    image: tdi-web:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    ports: ["127.0.0.1:5195:8080"]
+    volumes:
+      - ./web/nginx.local.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api: {condition: service_healthy}
+      devbrain: {condition: service_healthy}
+    networks: [tdi]
+
+networks:
+  tdi: {}
+
+volumes:
+  pgdata: {}
+  miniodata: {}
+  engine-input: {}
+  engine-exports: {}
+  browser-cache: {}
+  devbrain-keys: {}

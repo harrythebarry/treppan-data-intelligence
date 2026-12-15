@@ -14,6 +14,8 @@ from app.db import all_rows, engine, json_safe, one, publication, publications
 from app.errors import ServiceError
 from app.identity import current_user, person, personas
 from app.jobs import require_publication
+from app.platform.access import part, public, signed_in
+from app.platform.routes import declare
 from app.semantic_model import MetricRequest, clear_review_cache, drill, run_request
 
 router = APIRouter()
@@ -54,26 +56,20 @@ def page(filters):
 
 @router.get("/health/live", tags=["health"])
 def live():
-    return {"status": "ok", "version": "0.2.0", "runtime": "local_demo"}
+    """Public: the process answers. No data."""
+    return {"status": "ok", "version": "0.3.0"}
 
 
 @router.get("/health/ready", tags=["health"])
 def ready():
+    """Public: the database answers and a load is published. No data, no configuration."""
     with engine().connect() as conn:
         conn.execute(text("SELECT 1"))
-    pub = require_publication()
+    require_publication()
     cfg = settings()
-    return {
-        "status": "ready", "database": True, "data": True,
-        "semantic_version": pub["semantic_version"],
-        "chat_configured": cfg.chat_configured,
-        "embeddings_configured": cfg.embeddings_configured,
-        "azure_chat_configured": cfg.chat_configured,
-        "azure_embeddings_configured": cfg.embeddings_configured,
-        "model_endpoint": cfg.model_endpoint_label,
-        "embedding_endpoint": cfg.embedding_endpoint_label,
-        "note": "Model availability is verified by actual requests, not this readiness probe.",
-    }
+    return {"status": "ready", "database": True, "data": True,
+            "chat_configured": cfg.chat_configured,
+            "embeddings_configured": cfg.embeddings_configured}
 
 
 @router.get("/data/status", tags=["data"])
@@ -265,3 +261,28 @@ def explain_watch(item_id: int):
         raise ServiceError("not_found", "Watch item not found.", 404)
     clear_review_cache()
     return {"id": item_id, "status": "explained", "by": current_user()}
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/health/live"): public(),
+    ("GET", "/health/ready"): public(),
+    ("GET", "/data/status"): signed_in(),
+    ("GET", "/context"): signed_in(),
+    ("GET", "/me"): signed_in(),
+    ("GET", "/filters"): signed_in(),
+    ("GET", "/filters/values"): signed_in(),
+    ("GET", "/catalog"): signed_in(),
+    ("GET", "/dashboards/templates"): signed_in(),
+    ("GET", "/dashboards/standard/{template_id}"): signed_in(),
+    ("POST", "/elements/render"): signed_in(),
+    ("POST", "/charts/drill"): signed_in(),
+    ("POST", "/metrics/query"): signed_in(),
+    ("POST", "/drill"): signed_in(),
+    ("POST", "/drill/export"): signed_in(),
+    ("GET", "/loads"): signed_in(),
+    ("POST", "/loads/{publication_id}/activate"): part("sources"),
+    ("GET", "/controls"): part("sources", "certify"),
+    ("GET", "/watch"): part("sources", "certify"),
+    ("POST", "/watch/{item_id}/explain"): part("certify"),
+})

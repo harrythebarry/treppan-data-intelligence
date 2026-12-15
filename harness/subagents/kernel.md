@@ -10,6 +10,8 @@ owns:
   - engine/app/main.py
   - engine/app/config.py
   - engine/app/identity.py
+  - engine/app/cli.py
+  - engine/app/worker.py
   - engine/app/db.py
   - engine/app/errors.py
   - engine/app/api/**

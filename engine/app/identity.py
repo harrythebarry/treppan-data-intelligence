@@ -1,23 +1,23 @@
-"""Who is asking. Local personas stand in for sign-on; access is enforced in the views.
+"""Who is asking: a thin reader of the current actor (app/platform/actor.py).
 
-This is not authentication. It gives tasks an owner, rooms their members and the access
-rule something to act on. Sign-on replaces the persona choice and feeds the same scope.
+Kept so the engine's existing call sites work unchanged. There is no default person: with no
+actor, `current_user()` and `access()` raise `unauthenticated`. The seeded personas remain the
+people of dev sign-in (AUTH_MODE=dev) and are listed by `personas()`.
 """
 
 import time
-from contextvars import ContextVar
 
 from app.db import all_rows
-from app.errors import ServiceError
+from app.platform.actor import current_actor, legacy_view, reset_actor, set_actor
 
-DEFAULT_PERSONA = "cfo"
-_current = ContextVar("syncra_persona", default=DEFAULT_PERSONA)
 _cache = {"at": 0.0, "rows": {}}
 
 
 def personas():
+    """The seeded personas (dev sign-in), by id."""
     if time.monotonic() - _cache["at"] > 15 or not _cache["rows"]:
-        rows = all_rows("SELECT id,name,title,department,businesses,projects FROM app.personas ORDER BY sort_order")
+        rows = all_rows("SELECT id,name,title,department,businesses,projects FROM app.personas "
+                        "ORDER BY sort_order")
         _cache.update(at=time.monotonic(), rows={r["id"]: dict(r) for r in rows})
     return _cache["rows"]
 
@@ -27,28 +27,73 @@ def clear_cache():
 
 
 def set_user(persona_id):
-    known = personas()
-    if persona_id and persona_id not in known:
-        raise ServiceError("unknown_persona", "Unknown person.", 400)
-    return _current.set(persona_id or DEFAULT_PERSONA)
+    """Act as a person from here on in this context (tests and scripts). An unknown person is
+    refused in dev mode; the actor is re-derived as `actor_for_person` does."""
+    from app.config import settings
+    from app.platform.auth import UnknownPersona
+
+    if settings().auth_mode == "dev" and persona_id not in personas():
+        raise UnknownPersona()
+    return _current.set(persona_id)
 
 
 def current_user():
-    return _current.get()
+    """The current actor's id."""
+    return current_actor().id
 
 
 def person(persona_id=None):
-    row = personas().get(persona_id or current_user())
-    if not row:
-        return {"id": persona_id or current_user(), "name": "Local user", "title": "",
-                "department": "", "businesses": None, "projects": None}
-    return row
+    """The current actor (or a named persona) in the shape the engine API has always shown."""
+    if persona_id is not None and persona_id != _current_id():
+        row = personas().get(persona_id)
+        if row:
+            return row
+        return {"id": persona_id, "name": "Unknown person", "title": "", "department": "",
+                "businesses": [], "projects": []}
+    actor = current_actor()
+    row = personas().get(actor.id) if actor.kind == "person" else None
+    if actor.scope == "*":
+        businesses = projects = None
+    else:
+        businesses = [g.business for g in actor.scope]
+        restricted = [g for g in actor.scope if g.projects is not None]
+        projects = sorted({p for g in restricted for p in g.projects}) if restricted else None
+    return {"id": actor.id, "name": actor.name, "title": actor.title,
+            "department": (row or {}).get("department", ""), "businesses": businesses,
+            "projects": projects}
 
 
 def access(persona_id=None):
-    """Scope settings for the views. '*' means everything; a list is '|'-joined."""
-    row = person(persona_id)
-    return {
-        "allowed_businesses": "*" if row["businesses"] is None else "|".join(row["businesses"]),
-        "allowed_projects": "*" if row["projects"] is None else "|".join(row["projects"]),
-    }
+    """Scope settings for the views: the grants, and the earlier flat lists for old readers."""
+    actor = current_actor()
+    if persona_id is not None and persona_id != actor.id:
+        from app.platform.people import actor_for_person
+
+        actor = actor_for_person(persona_id)
+    return legacy_view(actor.scope)
+
+
+def _current_id():
+    from app.platform.actor import optional_actor
+
+    actor = optional_actor()
+    return actor.id if actor else None
+
+
+class _PersonSetter:
+    """`_current.set(person_id)` as the worker and connectors call it: runs as that person,
+    with access re-derived now (app.platform.people.actor_for_person)."""
+
+    def set(self, person_id):
+        from app.platform.people import actor_for_person
+
+        return set_actor(actor_for_person(person_id))
+
+    def reset(self, token):
+        reset_actor(token)
+
+    def get(self):
+        return _current_id()
+
+
+_current = _PersonSetter()

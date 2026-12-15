@@ -1,0 +1,16 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: engine-api}
+spec:
+  # One API replica: minAvailable 1 would block every node drain. Restore it with the second replica.
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: engine-api}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: postgres}
+spec:
+  maxUnavailable: 0
+  selector:
+    matchLabels: {app.kubernetes.io/name: postgres}

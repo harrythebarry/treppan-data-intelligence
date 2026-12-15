@@ -28,10 +28,11 @@ The orchestrator launches an agent with its model and this prompt:
 After it reports back:
 
 ```bash
-python3 harness/scripts/ledger.py record <id> --tokens N --tool-uses N --duration-ms N --status done
-python3 harness/plugins/ownership_check.py <id>
-python3 harness/scripts/gate.py <wave>        # runs each agent's acceptance commands
-python3 harness/scripts/render_map.py          # redraws harness/map.html
+P=engine/.venv/bin/python   # the harness scripts need PyYAML
+$P harness/scripts/ledger.py record <id> --transcript <the agent's transcript> --status done   # measured cost
+$P harness/plugins/ownership_check.py <wave>
+$P harness/scripts/gate.py <wave>        # runs each agent's acceptance commands
+$P harness/scripts/render_map.py          # redraws harness/map.html
 ```
 
 A wave starts only after the wave before it passes `gate.py` and is committed.

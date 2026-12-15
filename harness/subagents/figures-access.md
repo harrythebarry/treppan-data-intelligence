@@ -73,3 +73,14 @@ Build the part of the product API every module stands on: figures, who may see t
   role with `view` cannot export.
 - Preview as a role shows exactly what that role sees, and refuses writes.
 - No measure without a domain. Every widget shape equals the oracle's value.
+
+## Carried over from wave 1
+- The kernel left three hooks for you in `app/platform/people.py`: `set_actor_builder` (token positions to the actor's
+  `levels` and `parts`), `set_preview_builder` (Preview as a role) and the level checks on figure reads. Until you
+  plug them, a group position sees everything and every level is `none`. The engine's `/api/v1` figure routes check
+  scope but not levels: enforce levels there too, through your service.
+- Seed `di.role_grants` for devbrain's role ids (`cfo`, `ceo`, `fc`, `recv`, `hod`, `lead`, `emp`, `data_admin`) and
+  `di.mappings` from devbrain's `GET /brain/dev/mappings` (a fixed seed file in the repo, not a call at start-up).
+- Your migration is the pre-allocated empty revision for `figures_access` (see `harness/memory/kernel-api.md`).
+- Run the stack live at least once: engine on 8020 with `AUTH_MODE=brain`, devbrain with `DEVBRAIN_PORT=8031`, the web
+  app on 5195 with `VITE_PROXY_TARGET=http://127.0.0.1:8031`. Stop what you start.

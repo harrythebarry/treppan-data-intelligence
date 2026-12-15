@@ -33,6 +33,14 @@ def index_context():
 
 
 def main():
+    """Imports and catalogue publishing read the whole organisation, as a system actor."""
+    from app.platform.actor import acting_as, system_actor
+
+    with acting_as(system_actor("system:schedule")):
+        run()
+
+
+def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command",
                         choices=["bootstrap", "sample", "sample-if-missing", "import-data",

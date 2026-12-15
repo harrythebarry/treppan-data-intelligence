@@ -15,7 +15,7 @@ from app.db import all_rows, engine, one
 from app.errors import ServiceError
 from app.jobs import claim
 from app.worker import handle
-from tests.conftest import FULL_ACCESS, as_persona
+from tests.conftest import FULL_ACCESS, SOURCES, as_persona
 from tests.fakes import FakeModels
 
 P = "/api/v1"
@@ -68,7 +68,7 @@ def drain(model=None):
 
 
 def activate(client, pub, model=None):
-    assert client.post(f"{P}/loads/{pub['id']}/activate").status_code == 200
+    assert client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES).status_code == 200
     return drain(model)
 
 
@@ -92,14 +92,14 @@ def events(fingerprint):
 
 def test_activation_queues_one_run_per_lens_once(client, loads, tuned):
     pub = loads[0]
-    client.post(f"{P}/loads/{pub['id']}/activate")
-    client.post(f"{P}/loads/{pub['id']}/activate")
+    client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES)
+    client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES)
     queued = all_rows("""SELECT payload->>'lens_id' AS lens FROM ops.jobs
                          WHERE kind='lens_run' AND publication_id=:p""", {"p": pub["id"]})
     assert sorted(r["lens"] for r in queued) == ["cash_opportunities", "collections_watch",
                                                   "liquidity_runway", "restatements"]
     drain()
-    client.post(f"{P}/loads/{pub['id']}/activate")
+    client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES)
     assert not claim()  # a finished run is not queued again
     lenses = client.get(f"{P}/lenses").json()["lenses"]
     assert all(lens["run"]["status"] == "succeeded" for lens in lenses)

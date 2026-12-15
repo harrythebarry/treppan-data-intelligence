@@ -1,0 +1,155 @@
+# The scheduled load: land the newest dated folder, import it, publish the semantic context. The engine tells people
+# a change only when two loads agree. Manual run: deploy/scripts/scheduled_load.sh.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scheduled-load
+  labels: {app.kubernetes.io/name: scheduled-load}
+spec:
+  schedule: "0 2 * * *"   # 02:00 Asia/Dubai; an overlay may change it
+  timeZone: Asia/Dubai
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+          metadata:
+            labels:
+              app.kubernetes.io/name: scheduled-load
+              tdi/role: engine
+              tdi/component: load
+          spec:
+            restartPolicy: Never
+            serviceAccountName: tdi
+            automountServiceAccountToken: false
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              runAsGroup: 10001
+              fsGroup: 10001
+              seccompProfile: {type: RuntimeDefault}
+            containers:
+            - name: scheduled-load
+              image: engine
+              command: ["python", "-m", "app.cli", "import-data"]
+              envFrom:
+              - configMapRef: {name: engine-config}
+              - secretRef: {name: tdi-secrets}
+              resources:
+                requests: {cpu: 250m, memory: 512Mi}
+                limits: {memory: 2Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+              - {name: tmp, mountPath: /tmp}
+              - {name: browser-cache, mountPath: /var/cache/tdi}
+              - {name: input, mountPath: /var/lib/tdi/input}
+              - {name: exports, mountPath: /var/lib/tdi/exports}
+              - {name: connectors, mountPath: /var/lib/tdi/connectors}
+            volumes:
+            - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+            - {name: browser-cache, emptyDir: {sizeLimit: 512Mi}}
+            - {name: input, emptyDir: {sizeLimit: 2Gi}}
+            - {name: exports, emptyDir: {sizeLimit: 2Gi}}
+            - {name: connectors, emptyDir: {sizeLimit: 1Gi}}
+---
+# Nightly database backup to object storage. Two containers share an emptyDir: pg_dump (pgvector image, so the client
+# matches the server) writes a custom-format dump and checks it can be listed; `mc` copies it to the backup bucket and
+# keeps the newest 14. Restore: docs/RUNBOOK.md and deploy/scripts/restore_drill.sh.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  labels: {app.kubernetes.io/name: db-backup}
+spec:
+  schedule: "30 1 * * *"   # 01:30 Asia/Dubai, before the scheduled load
+  timeZone: Asia/Dubai
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: db-backup
+            tdi/role: backup
+        spec:
+          restartPolicy: Never
+          serviceAccountName: tdi
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+          - name: dump
+            image: pgvector
+            command: ["/bin/sh", "-c"]
+            args:
+            - |
+              set -eu
+              STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+              pg_dump --format=custom --no-owner --file="/backup/$STAMP.dump" "$DATABASE_ADMIN_URL_LIBPQ"
+              pg_restore --list "/backup/$STAMP.dump" > /dev/null
+              echo "$STAMP" > /backup/STAMP
+            env:
+            - name: DATABASE_ADMIN_URL_LIBPQ
+              valueFrom: {secretKeyRef: {name: tdi-secrets, key: BACKUP_DATABASE_URL}}
+            resources:
+              requests: {cpu: 100m, memory: 256Mi}
+              limits: {memory: 1Gi}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            volumeMounts:
+            - {name: backup, mountPath: /backup}
+            - {name: tmp, mountPath: /tmp}
+          containers:
+          - name: upload
+            image: minio/mc:latest
+            command: ["/bin/sh", "-c"]
+            args:
+            - |
+              set -eu
+              STAMP="$(cat /backup/STAMP)"
+              export MC_CONFIG_DIR=/tmp/mc
+              mc alias set store "$OBJECT_STORE_ENDPOINT" "$OBJECT_STORE_ACCESS_KEY" "$OBJECT_STORE_SECRET_KEY" > /dev/null
+              mc cp "/backup/$STAMP.dump" "store/$BACKUP_BUCKET/$BACKUP_DB_NAME/$STAMP.dump"
+              mc ls "store/$BACKUP_BUCKET/$BACKUP_DB_NAME/" | awk '{print $NF}' | sort | head -n -14 | while read -r old; do
+                mc rm "store/$BACKUP_BUCKET/$BACKUP_DB_NAME/$old"
+              done
+              echo "backup_done $BACKUP_DB_NAME/$STAMP.dump"
+            env:
+            - {name: OBJECT_STORE_ENDPOINT, value: "http://minio.storage.svc:9000"}
+            - {name: BACKUP_BUCKET, value: tdi-backups}
+            - {name: BACKUP_DB_NAME, value: brain_data}
+            - name: OBJECT_STORE_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: tdi-secrets, key: OBJECT_STORE_ACCESS_KEY}}
+            - name: OBJECT_STORE_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: tdi-secrets, key: OBJECT_STORE_SECRET_KEY}}
+            resources:
+              requests: {cpu: 50m, memory: 64Mi}
+              limits: {memory: 256Mi}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            volumeMounts:
+            - {name: backup, mountPath: /backup, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          volumes:
+          - {name: backup, emptyDir: {sizeLimit: 10Gi}}
+          - {name: tmp, emptyDir: {sizeLimit: 64Mi}}

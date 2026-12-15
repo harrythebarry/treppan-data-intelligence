@@ -1,0 +1,5 @@
+# devbrain's keys and local store: generated on first start, never committed
+devbrain/.local/
+.venv/
+build/
+*.egg-info/

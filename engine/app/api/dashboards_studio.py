@@ -30,6 +30,8 @@ from app.domain import TEMPLATE_CATEGORIES, model_for
 from app.errors import ServiceError
 from app.identity import current_user, personas
 from app.jobs import require_publication, submit
+from app.platform.access import owner, part
+from app.platform.routes import declare
 
 router = APIRouter(tags=["dashboards from a prompt"])
 KINDS = "('dashboard','dashboard_revision')"
@@ -418,3 +420,20 @@ def export_dashboard(dashboard_id: UUID, body: DashboardExportCreate,
                          {"dashboard_id": str(dashboard_id),
                           "revision_id": str(body.revision_id) if body.revision_id else None,
                           "filters": page(body.filters)})
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("POST", "/dashboards"): part("boards"),
+    ("POST", "/dashboards/{dashboard_id}/revisions"): part("boards"),
+    ("POST", "/dashboards/{dashboard_id}/edits"): part("boards"),
+    ("GET", "/dashboards"): part("boards"),
+    ("GET", "/dashboards/library"): part("boards"),
+    ("POST", "/dashboards/from-template"): part("boards"),
+    ("GET", "/dashboards/{dashboard_id}"): part("boards"),
+    ("GET", "/dashboards/{dashboard_id}/revisions"): part("boards"),
+    ("GET", "/dashboards/{dashboard_id}/render"): part("boards"),
+    ("POST", "/dashboards/{dashboard_id}/exports"): part("boards"),
+    ("PATCH", "/dashboards/{dashboard_id}"): owner("dashboard"),
+    ("DELETE", "/dashboards/{dashboard_id}"): owner("dashboard"),
+})

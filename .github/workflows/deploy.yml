@@ -1,0 +1,41 @@
+# Release to a cluster. DISABLED: no workflow deploys to a real cluster yet. Every job carries `if: false`, and the only
+# trigger is a manual one. To enable, follow docs/RUNBOOK.md ("Enabling the release workflow"): add the registry and
+# cluster credentials as repository secrets, remove the `if: false` lines, and decide who may run it.
+name: deploy (disabled)
+
+on:
+  workflow_dispatch:
+    inputs:
+      overlay:
+        description: dev or prod
+        required: true
+        default: dev
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  push-image:
+    if: false   # DISABLED
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    - uses: docker/build-push-action@v6
+      with:
+        context: engine
+        file: engine/Dockerfile
+        push: true
+        tags: ghcr.io/flexionerp/fakhruddinai/data-engine:${{ github.sha }}
+  roll-out:
+    if: false   # DISABLED. Order matters: the migration Job runs before the Deployments (docs/RUNBOOK.md, "Release order").
+    needs: push-image
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: echo "set the image tag in deploy/k8s/overlays/${{ inputs.overlay }}, commit, then let Argo CD sync"

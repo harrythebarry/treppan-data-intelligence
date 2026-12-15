@@ -18,6 +18,8 @@ from app.db import all_rows, engine, json_param, one
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import submit
+from app.platform.access import part
+from app.platform.routes import declare
 
 router = APIRouter(tags=["data integration"])
 Schedule = Literal["manual", "hourly", "daily", "weekly"]
@@ -57,7 +59,11 @@ class ConnectionPatch(Strict):
 
 
 def require_admin():
-    if current_user() != connectors.ADMIN:
+    """Connections need the `sources` part (Brain's data.connections:manage); the route
+    declarations check it too."""
+    from app.platform.actor import current_actor
+
+    if not current_actor().has("sources"):
         raise ServiceError("forbidden", "Only the Data Administrator manages connections. "
                                         "Choose Data Administrator in the profile menu.", 403)
 
@@ -217,3 +223,16 @@ def sync_connection(connection_id: UUID):
 
     return submit("connection_sync", {"connection_id": str(connection_id),
                                       "trigger": "manual"}, initialize=initialize)
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/integrations/connectors"): part("sources"),
+    ("GET", "/integrations/connections"): part("sources"),
+    ("POST", "/integrations/connections"): part("sources"),
+    ("GET", "/integrations/connections/{connection_id}"): part("sources"),
+    ("PATCH", "/integrations/connections/{connection_id}"): part("sources"),
+    ("DELETE", "/integrations/connections/{connection_id}"): part("sources"),
+    ("POST", "/integrations/connections/{connection_id}/test"): part("sources"),
+    ("POST", "/integrations/connections/{connection_id}/sync"): part("sources"),
+})

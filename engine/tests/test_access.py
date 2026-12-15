@@ -48,7 +48,7 @@ class Scope:
                     assert self.project_business[value] in self.businesses, (where, row)
 
 
-def test_an_unknown_persona_gets_400(client):
+def test_an_unknown_persona_gets_400(client, anonymous):
     for path in ("/me", "/filters", "/dashboards/standard/overview", "/pins", "/tasks"):
         response = client.get(P + path, headers=as_persona("intruder"))
         assert response.status_code == 400
@@ -56,11 +56,11 @@ def test_an_unknown_persona_gets_400(client):
     response = client.post(P + "/metrics/query", headers=as_persona("intruder"),
                            json={"request": {"measures": ["AR_OPEN"]}})
     assert response.status_code == 400
-    client.cookies.set("syncra_persona", "intruder")
+    anonymous.cookies.set("syncra_persona", "intruder")
     try:
-        assert client.get(P + "/filters").status_code == 400
+        assert anonymous.get(P + "/filters").status_code == 400
     finally:
-        client.cookies.clear()
+        anonymous.cookies.clear()
 
 
 @pytest.mark.parametrize("persona", PERSONAS)

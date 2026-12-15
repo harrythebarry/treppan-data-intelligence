@@ -14,6 +14,8 @@ from app.domain import model_for
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import require_publication, submit
+from app.platform.access import signed_in
+from app.platform.routes import declare
 
 router = APIRouter(tags=["exports"])
 
@@ -68,3 +70,10 @@ def export_standard_dashboard(template_id: str, body: StandardExportCreate,
     return submit_dashboard_export(
         lambda: standard_dashboard(require_publication(), template_id, filters),
         body.format, idempotency_key, {"template_id": template_id, "filters": filters})
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("POST", "/briefs/{brief_id}/exports"): signed_in(),
+    ("POST", "/dashboards/standard/{template_id}/exports"): signed_in(),
+})

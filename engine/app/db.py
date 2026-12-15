@@ -2,9 +2,10 @@
 
 import json
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from app.config import settings
 
@@ -22,6 +23,34 @@ def json_param(value):
     return json.dumps(value, default=str)
 
 
+_load_box: ContextVar[dict | None] = ContextVar("data_load", default=None)
+
+
+class _CurrentLoad:
+    """The load the current request read, for the request log and the audit. A per-request
+    box, so a handler running in a copied context can fill it for the middleware to read."""
+
+    def begin(self):
+        return _load_box.set({"id": None})
+
+    def reset(self, token):
+        _load_box.reset(token)
+
+    def get(self):
+        box = _load_box.get()
+        return box["id"] if box else None
+
+    def set(self, value):
+        box = _load_box.get()
+        if box is None:
+            _load_box.set({"id": value})
+        else:
+            box["id"] = value
+
+
+current_load = _CurrentLoad()
+
+
 @lru_cache
 def engine(kind="app"):
     cfg = settings()
@@ -30,7 +59,7 @@ def engine(kind="app"):
         "reader": cfg.analytics_database_url,
         "admin": cfg.database_admin_url,
     }
-    return create_engine(
+    created = create_engine(
         urls[kind].get_secret_value(),
         pool_pre_ping=True,
         pool_size=5,
@@ -38,6 +67,23 @@ def engine(kind="app"):
         connect_args={"connect_timeout": 5},
         json_serializer=json_param,
     )
+    if kind == "app":
+        event.listen(created, "begin", _stamp_actor)
+    return created
+
+
+def _stamp_actor(conn):
+    """Every state transaction carries who is acting and their scope, so stored results record
+    the scope they were computed under (the triggers of migration 014 read it)."""
+    from app.platform.actor import optional_actor
+
+    actor = optional_actor()
+    if actor is None:
+        return
+    conn.exec_driver_sql(
+        "SELECT set_config('syncra.actor', %(a)s, true), "
+        "set_config('syncra.actor_scope', %(s)s, true)",
+        {"a": actor.id, "s": actor.grants_setting})
 
 
 def all_rows(sql, params=None, connection=None):
@@ -56,8 +102,11 @@ def publication(publication_id=None):
     """The active publication, or a specific one."""
     if publication_id:
         return one(PUBLICATION + " WHERE p.id=:id", {"id": publication_id})
-    return one(PUBLICATION + """ JOIN ops.active_publication a ON a.publication_id=p.id
+    active = one(PUBLICATION + """ JOIN ops.active_publication a ON a.publication_id=p.id
                                  WHERE a.singleton""")
+    if active:
+        current_load.set(str(active["id"]))
+    return active
 
 
 def publications():
@@ -74,23 +123,34 @@ def previous_publication(pub):
     return earlier[-1] if earlier else None
 
 
+def grants_value(scope):
+    """`syncra.grants` for a scope given as the actor's grants, '*', a stored grants dict, or
+    the engine's earlier {allowed_businesses, allowed_projects} dict."""
+    from app.platform.actor import grants_from_legacy, grants_setting
+
+    if isinstance(scope, dict):
+        return grants_setting(grants_from_legacy(scope))
+    return grants_setting(scope)
+
+
 @contextmanager
 def analytics_connection(pub, filters=None, scope=None):
-    """Pin one load and enforce access and the scope filters inside the exposed views."""
+    """Pin one load and enforce access and the scope filters inside the exposed views.
+    With no scope given, the current actor's; with no actor, no access at all."""
     cfg = settings()
     filters = filters or {}
     if scope is None:
-        from app.identity import access
+        from app.platform.actor import current_actor
 
-        scope = access()
+        scope = current_actor().scope
+    grants = grants_value(scope)
     with engine("reader").connect() as conn:
         with conn.begin():
             conn.execute(text("SET TRANSACTION READ ONLY"))
             values = {
                 "syncra.batch_id": str(pub["batch_id"]),
                 "syncra.as_of": str(pub.get("as_of") or ""),
-                "syncra.allowed_businesses": scope["allowed_businesses"],
-                "syncra.allowed_projects": scope["allowed_projects"],
+                "syncra.grants": grants,
                 "statement_timeout": str(cfg.sql_timeout_ms),
                 "TimeZone": cfg.app_timezone,
             }

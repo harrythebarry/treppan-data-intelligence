@@ -1,0 +1,63 @@
+# Prometheus alert rules for the data engine. Metric names are the contract the kernel must expose at /metrics
+# (docs/RUNBOOK.md, "Monitoring"):
+#   tdi_http_requests_total{status}                  counter, every API response
+#   tdi_load_last_success_timestamp_seconds          gauge, unix time of the last load that finished
+#   tdi_load_last_run_ok                             gauge, 1 if the latest scheduled load succeeded, else 0
+#   tdi_controls_failed                              gauge, controls failing on the latest published load
+#   tdi_job_queue_oldest_age_seconds                 gauge, age of the oldest queued job
+#   tdi_database_up                                  gauge, 1 when the state database answered
+# All six are served by the engine's GET /metrics (kernel, app/platform/metrics.py).
+groups:
+- name: tdi-engine
+  rules:
+  - alert: TdiApiDown
+    expr: sum(up{job="tdi-engine"}) == 0 or absent(up{job="tdi-engine"})
+    for: 3m
+    labels: {severity: page}
+    annotations:
+      summary: Data engine API is down
+      runbook: docs/RUNBOOK.md#the-api-is-down
+  - alert: TdiDatabaseDown
+    expr: tdi_database_up == 0
+    for: 2m
+    labels: {severity: page}
+    annotations:
+      summary: The engine cannot reach its database
+      runbook: docs/RUNBOOK.md#the-api-is-down
+  - alert: TdiScheduledLoadFailed
+    expr: tdi_load_last_run_ok == 0
+    for: 5m
+    labels: {severity: page}
+    annotations:
+      summary: The latest scheduled load failed
+      runbook: docs/RUNBOOK.md#a-failed-load
+  - alert: TdiScheduledLoadMissing
+    expr: time() - tdi_load_last_success_timestamp_seconds > 36 * 3600
+    for: 15m
+    labels: {severity: warn}
+    annotations:
+      summary: No load has finished for 36 hours
+      runbook: docs/RUNBOOK.md#a-failed-load
+  - alert: TdiControlFailed
+    expr: tdi_controls_failed > 0
+    for: 10m
+    labels: {severity: warn}
+    annotations:
+      summary: A finance control is failing on the latest load
+      runbook: docs/RUNBOOK.md#a-failed-load
+  - alert: TdiJobQueueOld
+    expr: tdi_job_queue_oldest_age_seconds > 900
+    for: 10m
+    labels: {severity: warn}
+    annotations:
+      summary: A job has waited more than 15 minutes (worker down or stuck)
+      runbook: docs/RUNBOOK.md#the-job-queue-is-old
+  - alert: TdiErrorRateHigh
+    expr: |
+      sum(rate(tdi_http_requests_total{status=~"5.."}[5m]))
+        / clamp_min(sum(rate(tdi_http_requests_total[5m])), 1e-9) > 0.05
+    for: 10m
+    labels: {severity: page}
+    annotations:
+      summary: More than 5 percent of API responses are server errors
+      runbook: docs/RUNBOOK.md#the-api-is-down

@@ -1,9 +1,11 @@
 # What the build may spend, and how spend is estimated.
 #
-# The orchestrator learns two things when an agent finishes: how many tool calls it made and a token count.
-# Neither is a bill. So cost here is an ESTIMATE at list prices, worked out per tool call:
-# each call re-reads the conversation so far (cached), adds the last tool result (written to the cache) and writes a
-# reply. Calibrate `calibration` against the real usage page after wave 1: actual / estimated.
+# Spend is MEASURED: `ledger.py record <id> --transcript <file>` sums the token use every reply in the agent's
+# transcript carries (input, output, cache read, cache write) and prices it below.
+# Budgets are ESTIMATES made before a run, per tool call: each call re-reads the conversation so far (cached), adds
+# the last tool result (written to the cache) and writes a reply. Set `calibration` to measured / estimated once a
+# wave has run. The `subagent_tokens` figure the agent tool reports is the size of the agent's last context, not what
+# it used, so it is not what is priced.
 # On a subscription plan nothing here is charged in dollars; read it as a share of the plan's usage instead.
 
 currency: USD

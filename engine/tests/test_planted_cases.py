@@ -9,7 +9,7 @@ import pytest
 from app.oracle import FinanceOracle
 from app.reconcile import PAYABLES, RECEIVABLES
 from app.semantic_model import clear_review_cache, measure_states, measure_value
-from tests.conftest import FULL_ACCESS
+from tests.conftest import FULL_ACCESS, SOURCES
 
 P = "/api/v1"
 OCTOBER_TRT = {"project": "Treppan Tower", "month": "2026-10-01"}
@@ -124,7 +124,7 @@ def test_a_blocked_vat_refund_has_its_reason(client):
 def test_the_payables_control_fails_on_the_middle_load_only(client, loads):
     under_review = []
     for pub in loads:
-        client.post(f"{P}/loads/{pub['id']}/activate")
+        client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES)
         controls = client.get(P + "/controls").json()["controls"]
         failed = {c["control_id"] for c in controls if c["status"] == "fail"}
         states = measure_states(pub)

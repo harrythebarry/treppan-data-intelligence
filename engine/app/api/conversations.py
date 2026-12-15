@@ -12,6 +12,9 @@ from app.db import all_rows, engine, one
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import submit
+from app.platform import results
+from app.platform.access import signed_in
+from app.platform.routes import declare
 
 router = APIRouter(tags=["ask"])
 Idempotency = Annotated[str | None, Header(alias="Idempotency-Key", max_length=128)]
@@ -57,12 +60,22 @@ def conversations():
 def conversation(conversation_id: UUID):
     row = own_conversation(conversation_id)
     messages = all_rows(
-        """SELECT m.id,m.question,m.response,m.created_at,j.id AS job_id,j.status,j.error
+        """SELECT m.id,m.question,m.response,m.created_at,m.computed_scope,j.id AS job_id,
+        j.status,j.error
         FROM app.messages m LEFT JOIN ops.jobs j ON j.payload->>'message_id'=m.id::text
         WHERE m.conversation_id=:id ORDER BY m.created_at""",
         {"id": conversation_id},
     )
-    return dict(row, messages=messages)
+    shown = []
+    for message in messages:
+        message = dict(message)
+        if not results.visible(message["computed_scope"]):
+            # Worked out with access the reader no longer holds: the question stays, the
+            # answer is hidden until it is asked again.
+            message["response"] = None
+            message["hidden"] = "out_of_scope"
+        shown.append(results.drop_scope(message))
+    return dict(row, messages=shown)
 
 
 @router.delete("/conversations/{conversation_id}")
@@ -169,7 +182,7 @@ def get_message(message_id: UUID):
     )
     if not row:
         raise ServiceError("not_found", "Message not found.", 404)
-    return row
+    return results.drop_scope(results.require_visible(row))
 
 
 class ClaimRecheck(StrictModel):
@@ -185,3 +198,15 @@ def recheck_claim(body: ClaimRecheck):
         raise ServiceError("invalid_request", "The claim has no testable assertions.", 422)
     filters = {k: v for k, v in body.filters.model_dump(mode="json").items() if v is not None}
     return recheck(body.plan, filters)
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("POST", "/conversations"): signed_in(),
+    ("GET", "/conversations"): signed_in(),
+    ("GET", "/conversations/{conversation_id}"): signed_in(),
+    ("DELETE", "/conversations/{conversation_id}"): signed_in(),
+    ("POST", "/conversations/{conversation_id}/messages"): signed_in(),
+    ("GET", "/messages/{message_id}"): signed_in(),
+    ("POST", "/claims/recheck"): signed_in(),
+})

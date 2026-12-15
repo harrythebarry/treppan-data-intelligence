@@ -1,0 +1,28 @@
+# Production on Brain's on-prem cluster. Do not edit `newTag` by hand: set it from the release (see docs/RUNBOOK.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: data-intelligence
+resources:
+- ../../base
+images:
+- name: engine
+  newName: ghcr.io/flexionerp/fakhruddinai/data-engine
+  newTag: replace-with-git-sha
+# One API replica until the token replay cache moves to the database (docs/RUNBOOK.md, "Known limits").
+replicas:
+- name: engine-api
+  count: 1
+patches:
+- target: {kind: Deployment, name: engine-api}
+  patch: |-
+    - op: replace
+      path: /spec/template/spec/containers/0/resources/requests/memory
+      value: 1Gi
+    - op: replace
+      path: /spec/template/spec/containers/0/resources/limits/memory
+      value: 3Gi
+- target: {kind: StatefulSet, name: postgres}
+  patch: |-
+    - op: replace
+      path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+      value: 100Gi

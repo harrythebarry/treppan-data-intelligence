@@ -16,6 +16,9 @@ from app.domain import model_for
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import require_publication, submit
+from app.platform import results
+from app.platform.access import signed_in
+from app.platform.routes import declare
 from app.semantic_model import MetricRequest, compile_request
 
 router = APIRouter(tags=["brief and insights"])
@@ -26,11 +29,16 @@ def today():
 
 
 def cached_brief(pub):
-    return one(
-        """SELECT id,day,revision,content,created_at FROM app.briefs
+    """Today's brief, unless it was worked out under a scope the reader no longer holds: then
+    there is none, and it is drawn again (the stored-results rule)."""
+    row = one(
+        """SELECT id,day,revision,content,created_at,computed_scope FROM app.briefs
         WHERE user_id=:u AND day=:d AND publication_id=:p ORDER BY revision DESC LIMIT 1""",
         {"u": current_user(), "d": today(), "p": pub["id"]},
     )
+    if row is None or not results.visible(row["computed_scope"]):
+        return None
+    return results.drop_scope(row)
 
 
 @router.get("/briefs/today")
@@ -82,3 +90,11 @@ def generate_insight(body: InsightCreate, idempotency_key: Idempotency = None):
     check_target(pub, body)
     AzureModels().require_chat()
     return submit("insight", body.model_dump(mode="json"), idempotency_key, pinned_pub=pub)
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/briefs/today"): signed_in(),
+    ("POST", "/briefs/daily"): signed_in(),
+    ("POST", "/insights"): signed_in(),
+})

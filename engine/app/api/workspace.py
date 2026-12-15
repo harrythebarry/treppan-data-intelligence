@@ -16,6 +16,8 @@ from app.domain import model_for
 from app.errors import ServiceError
 from app.identity import access, current_user, person, personas
 from app.jobs import require_publication
+from app.platform.access import owner, part, signed_in
+from app.platform.routes import declare
 from app.semantic_model import measure_states
 from app.tasks_service import (
     STATES,
@@ -592,3 +594,25 @@ def side_conversation(room_id: UUID):
             {"u": current_user(), "t": "Side panel: " + room["title"][:150], "r": room_id}
         ).scalar_one()
     return {"conversation_id": conversation_id, "filters": room["filters"]}
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/pins"): part("boards"),
+    ("POST", "/pins"): part("boards"),
+    ("PATCH", "/pins/{pin_id}"): owner("pin"),
+    ("DELETE", "/pins/{pin_id}"): owner("pin"),
+    ("GET", "/alerts"): signed_in(),
+    ("POST", "/tasks/suggest"): signed_in(),
+    ("POST", "/tasks"): signed_in(),
+    ("GET", "/tasks"): signed_in(),
+    ("GET", "/tasks/{task_id}"): signed_in(),
+    ("PATCH", "/tasks/{task_id}"): owner("task"),
+    ("GET", "/rooms"): part("rooms"),
+    ("POST", "/rooms"): part("rooms"),
+    ("GET", "/rooms/{room_id}"): part("rooms"),
+    ("GET", "/rooms/{room_id}/messages"): part("rooms"),
+    ("POST", "/rooms/{room_id}/messages"): part("rooms"),
+    ("POST", "/rooms/{room_id}/members"): part("rooms"),
+    ("POST", "/rooms/{room_id}/side-conversation"): part("rooms"),
+})

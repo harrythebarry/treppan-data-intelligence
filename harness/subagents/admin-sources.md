@@ -48,3 +48,11 @@ The Data admin pages on the real API, and a connector portal safe to switch on. 
 - Preview as a role shows exactly what that role sees.
 - A connector pointed at a host that is not listed, or an SFTP host whose key does not match, is refused.
 - Activating a load, signing off a KPI and changing a mapping each need their part and are audited.
+
+## Carried over from wave 1
+- `connectors.queue_due` still runs as the persona `data_admin`; in `brain` mode that persona has no access. Make it
+  run as `system:schedule`.
+- Production refuses to start without `CONNECTOR_ROOT` and `CONNECTOR_ALLOWED_HOSTS` / `CONNECTOR_HOST_KEYS`
+  (`app/config.py`, `start_refusals`). Build the portal's checks on those settings rather than new ones.
+- The baseline failure `test_integrations.py::test_secrets_are_encrypted_and_never_returned` is in your tests: make it
+  independent of whether the local PostgreSQL asks for a password.

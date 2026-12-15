@@ -1,0 +1,23 @@
+# Argo CD Application for the data engine. Apply once to the Argo CD namespace (see docs/RUNBOOK.md, "Install").
+# repoURL and the project are Brain's cluster's; confirm them at install. Automated sync is OFF on purpose until the
+# first release has been watched by a person: the migration Job is a PreSync hook, so a sync always migrates first.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: data-engine
+  namespace: argocd
+spec:
+  project: apps
+  source:
+    repoURL: https://github.com/flexionerp/treppan-data-intelligence.git
+    targetRevision: main
+    path: deploy/k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: data-intelligence
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true
+    - PrunePropagationPolicy=foreground
+    # To turn on after the first watched release:
+    # automated: {prune: true, selfHeal: true}

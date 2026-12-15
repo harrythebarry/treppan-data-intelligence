@@ -1,7 +1,10 @@
 """Record what an agent run used, show spend against the cap, and check a wave fits before it starts.
 
     ledger.py start  <id>                       mark an agent as running
-    ledger.py record <id> --tool-uses N --tokens N --duration-ms N --status done|partial|blocked|failed [--note ..]
+    ledger.py record <id> --transcript FILE --status done|partial|blocked|failed [--note ..]
+                                                reads the run's real token use from its transcript (measured cost)
+    ledger.py record <id> --tool-uses N --tokens N --duration-ms N --status ...
+                                                when there is no transcript (cost estimated from tool calls)
     ledger.py show                              every run, totals, the cap
     ledger.py check <wave>                      exit 1 if the wave's budget would cross the cap
 """
@@ -32,13 +35,29 @@ def record(args) -> None:
     if run is None:
         run = {"agent": a["id"], "wave": a["wave"], "started": None}
         data["runs"].append(run)
-    run.update({"model": model, "status": args.status, "finished": now(), "tool_uses": args.tool_uses,
-                "tokens": args.tokens, "duration_ms": args.duration_ms,
-                "est_usd": lib.estimate_usd(model, args.tool_uses), "note": args.note or ""})
+    if args.transcript:
+        seen = lib.usage_from_transcript(args.transcript)
+        # A resumed agent appends to the same transcript: count only what is new since its last recorded run.
+        earlier = [r for r in data["runs"] if r.get("transcript") == args.transcript and r is not run]
+        for r in earlier:
+            for kind in seen["usage"]:
+                seen["usage"][kind] -= r.get("usage", {}).get(kind, 0)
+            seen["tool_uses"] -= r.get("tool_uses", 0)
+        run["transcript"] = args.transcript
+        run.update({"tool_uses": seen["tool_uses"], "tokens": sum(seen["usage"].values()), "usage": seen["usage"],
+                    "duration_ms": args.duration_ms or seen["duration_ms"], "measured": True,
+                    "est_usd": lib.measured_usd(model, seen["usage"])})
+        args.tool_uses = seen["tool_uses"]
+    else:
+        if args.tool_uses is None:
+            raise SystemExit("Give --transcript, or --tool-uses.")
+        run.update({"tool_uses": args.tool_uses, "tokens": args.tokens, "duration_ms": args.duration_ms,
+                    "measured": False, "est_usd": lib.estimate_usd(model, args.tool_uses)})
+    run.update({"model": model, "status": args.status, "finished": now(), "note": args.note or ""})
     lib.save_ledger(data)
     over = args.tool_uses - a["budget"]["tool_calls"]
     print(f"{a['id']}: {args.status}, {args.tool_uses} tool calls ({'+' if over > 0 else ''}{over} against budget), "
-          f"about ${run['est_usd']:.2f}")
+          f"{'measured' if run['measured'] else 'about'} ${run['est_usd']:.2f}")
     show(args)
 
 
@@ -72,7 +91,7 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start"); s.add_argument("id"); s.add_argument("--model"); s.set_defaults(fn=start)
     r = sub.add_parser("record"); r.add_argument("id"); r.add_argument("--model")
-    r.add_argument("--tool-uses", type=int, required=True); r.add_argument("--tokens", type=int, default=0)
+    r.add_argument("--tool-uses", type=int); r.add_argument("--transcript"); r.add_argument("--tokens", type=int, default=0)
     r.add_argument("--duration-ms", type=int, default=0)
     r.add_argument("--status", choices=["done", "partial", "blocked", "failed"], required=True)
     r.add_argument("--note"); r.set_defaults(fn=record)

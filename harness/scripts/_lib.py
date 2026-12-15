@@ -15,7 +15,8 @@ HARNESS = ROOT / "harness"
 LEDGER = HARNESS / "runs" / "ledger.json"
 
 # Paths any agent may write besides its own.
-SHARED = ["harness/memory/lessons.md", "harness/runs/**"]
+# The orchestrator keeps the harness itself; agents add memory and skills to it.
+SHARED = ["harness/**"]
 
 
 def agents() -> list[dict]:
@@ -80,3 +81,40 @@ def owned_by(path: str, a: dict) -> bool:
 
 def shared(path: str) -> bool:
     return any(fnmatch(path, pattern) for pattern in SHARED)
+
+
+TOKEN_KINDS = {"input_tokens": "input", "output_tokens": "output", "cache_read_input_tokens": "cache_read",
+               "cache_creation_input_tokens": "cache_write"}
+
+
+def usage_from_transcript(path: str) -> dict:
+    """What a run really used, summed from its transcript (one JSON object a line).
+
+    Each model reply carries its usage; a reply can appear on several lines, so replies are counted once by id.
+    Nothing from the transcript is printed.
+    """
+    replies, tool_uses, first, last = {}, 0, None, None
+    for line in open(path):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        stamp = row.get("timestamp")
+        first, last = first or stamp, stamp or last
+        if row.get("type") != "assistant":
+            continue
+        message = row.get("message") or {}
+        replies[message.get("id")] = message.get("usage") or {}
+        tool_uses += sum(1 for c in message.get("content") or [] if isinstance(c, dict) and c.get("type") == "tool_use")
+    used = {name: sum(u.get(key) or 0 for u in replies.values()) for key, name in TOKEN_KINDS.items()}
+    from datetime import datetime
+    seconds = 0.0
+    if first and last:
+        parse = lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))  # noqa: E731
+        seconds = (parse(last) - parse(first)).total_seconds()
+    return {"usage": used, "tool_uses": tool_uses, "replies": len(replies), "duration_ms": int(seconds * 1000)}
+
+
+def measured_usd(model: str, used: dict, b: dict | None = None) -> float:
+    prices = (b or budget())["prices"][model]
+    return round(sum(used[kind] * prices[kind] for kind in used) / 1_000_000, 2)

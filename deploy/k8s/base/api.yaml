@@ -1,0 +1,80 @@
+# The API. No Ingress and no public route: only Brain's backend reaches it (networkpolicy.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: engine
+  labels: {app.kubernetes.io/name: engine-api}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: engine-api}
+  ports:
+  - {name: http, port: 8020, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engine-api
+  labels: {app.kubernetes.io/name: engine-api}
+spec:
+  # One replica: the person-token replay cache (jti) is per process, so two API pods would let a token be replayed once
+  # on each. Raise this only after the cache moves to the database (docs/RUNBOOK.md, "Known limits").
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: engine-api}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}  # surge pod starts before the old one stops
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: engine-api
+        tdi/role: engine
+        tdi/component: api
+    spec:
+      terminationGracePeriodSeconds: 30
+      serviceAccountName: tdi
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: api
+        image: engine
+        ports: [{name: http, containerPort: 8020}]
+        envFrom:
+        - configMapRef: {name: engine-config}
+        - secretRef: {name: tdi-secrets}
+        startupProbe:
+          httpGet: {path: /api/v1/health/live, port: http, httpHeaders: [{name: Host, value: engine}]}
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /api/v1/health/ready, port: http, httpHeaders: [{name: Host, value: engine}]}
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: {path: /api/v1/health/live, port: http, httpHeaders: [{name: Host, value: engine}]}
+          periodSeconds: 15
+          failureThreshold: 4
+        resources:
+          requests: {cpu: 250m, memory: 512Mi}
+          limits: {memory: 2Gi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+        - {name: browser-cache, mountPath: /var/cache/tdi}
+        - {name: input, mountPath: /var/lib/tdi/input}
+        - {name: exports, mountPath: /var/lib/tdi/exports}
+        - {name: connectors, mountPath: /var/lib/tdi/connectors}
+      volumes:
+      - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+      - {name: browser-cache, emptyDir: {sizeLimit: 512Mi}}
+      - {name: input, emptyDir: {sizeLimit: 2Gi}}
+      - {name: exports, emptyDir: {sizeLimit: 2Gi}}
+      - {name: connectors, emptyDir: {sizeLimit: 1Gi}}

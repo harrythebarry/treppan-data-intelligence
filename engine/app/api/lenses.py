@@ -27,6 +27,8 @@ from app.lenses import (
     task_target,
     visible,
 )
+from app.platform.access import part as needs_part
+from app.platform.routes import declare
 
 router = APIRouter(tags=["lenses"])
 FINDING_COLUMNS = """f.id, f.fingerprint, f.lens_id, f.check_id, f.polarity, f.severity, f.status,
@@ -257,3 +259,16 @@ def task_from_finding(finding_id: UUID, body: FindingTask):
         add_event(conn, finding_id, pub["id"], "task_created", current_user(),
                   {"task_id": str(created["id"])})
     return {"task_id": str(created["id"]), "finding_id": str(finding_id)}
+
+
+# What each route needs (app/platform/access.py). A route missing here fails at import.
+declare(router, {
+    ("GET", "/lenses"): needs_part("lens"),
+    ("GET", "/lenses/{lens_id}"): needs_part("lens"),
+    ("POST", "/lenses/{lens_id}/run"): needs_part("lens"),
+    ("GET", "/findings"): needs_part("lens"),
+    ("GET", "/findings/{finding_id}"): needs_part("lens"),
+    ("POST", "/findings/{finding_id}/acknowledge"): needs_part("lens"),
+    ("POST", "/findings/{finding_id}/dismiss"): needs_part("lens"),
+    ("POST", "/findings/{finding_id}/task"): needs_part("lens"),
+})

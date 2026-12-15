@@ -1,0 +1,110 @@
+# On every push and pull request: engine tests and the data oracle against a pgvector service container, brain-side
+# tests, web checks and build, manifests. Images are built (never pushed) only after all of those pass.
+# No hosted model is called: model and embedding keys are left empty, so model-backed code runs against stubs.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: tdi_dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tdi_dev" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: engine
+    env:
+      APP_ENV: test
+      AUTH_MODE: dev
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+      APP_DB_PASSWORD: ci-only-not-a-secret
+      READER_DB_PASSWORD: ci-only-not-a-secret
+      DATABASE_ADMIN_URL: postgresql+psycopg://postgres:ci-only-not-a-secret@127.0.0.1:5432/tdi_dev
+      DATABASE_URL: postgresql+psycopg://syncra_app:ci-only-not-a-secret@127.0.0.1:5432/tdi_dev
+      ANALYTICS_DATABASE_URL: postgresql+psycopg://syncra_reader:ci-only-not-a-secret@127.0.0.1:5432/tdi_dev
+    steps:
+    - uses: actions/checkout@v4
+    - uses: astral-sh/setup-uv@v5
+      with:
+        version: "0.9.5"
+        enable-cache: true
+        cache-dependency-glob: engine/uv.lock
+    - run: uv sync --frozen
+    - run: uv run ruff check app tests
+    - name: Engine tests
+      run: uv run pytest -q -p no:cacheprovider
+    - name: Data oracle (sample ledger, migrate, import, compare every KPI with the oracle)
+      run: |
+        uv run python -m app.cli sample
+        uv run python -m app.cli bootstrap
+        uv run python -m scripts.verify_data
+
+  brain-side:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: brain-side
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - run: pip install -e ".[dev]"
+    - run: python -m pytest -q -p no:cacheprovider
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "23"
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    - run: npm ci --no-audit --no-fund
+    - run: npx tsc --noEmit -p .
+    - run: npx oxlint src
+    - run: npx vitest run
+    - run: npm run build
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: pip install pyyaml
+    - run: python3 deploy/scripts/validate_manifests.py
+    - run: docker compose -f deploy/compose.yaml config -q
+    - run: sh -n deploy/scripts/backup.sh && sh -n deploy/scripts/restore_drill.sh && sh -n deploy/scripts/scheduled_load.sh
+
+  images:
+    # Only after every check above has passed. Builds to prove the Dockerfiles work; nothing is pushed.
+    needs: [engine, brain-side, web, manifests]
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/build-push-action@v6
+      with: {context: engine, file: engine/Dockerfile, push: false, cache-from: type=gha, cache-to: "type=gha,mode=max"}
+    - uses: docker/build-push-action@v6
+      with: {context: ., file: deploy/web.Dockerfile, push: false}
+    - uses: docker/build-push-action@v6
+      with: {context: ., file: deploy/devbrain.Dockerfile, push: false}

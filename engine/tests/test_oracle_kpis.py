@@ -6,7 +6,7 @@ import pytest
 
 from app.oracle import MEASURES, NOT_COVERED, RATIOS
 from app.semantic_model import run_request
-from tests.conftest import FULL_ACCESS, as_persona, scope_for
+from tests.conftest import FULL_ACCESS, SOURCES, as_persona, scope_for
 
 P = "/api/v1"
 PERSONAS = ["ceo", "cfo", "finance_manager", "head_sales", "collections_lead",
@@ -160,7 +160,7 @@ def test_the_http_api_returns_the_oracle_figures_as_strings(client, loads, oracl
 
 def test_controls_equal_the_oracle_on_every_load(client, loads, oracles):
     for pub in loads:
-        client.post(f"{P}/loads/{pub['id']}/activate")
+        client.post(f"{P}/loads/{pub['id']}/activate", headers=SOURCES)
         body = client.get(P + "/controls").json()
         want = oracles[str(pub["as_of"])].controls()
         assert {c["control_id"]: c["status"] for c in body["controls"]} == {

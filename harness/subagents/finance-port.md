@@ -54,3 +54,11 @@ Bring the engine's own screens into the app's frame, so the app has everything b
 - `web-shell` built the frame; you now own `package.json`, the Vite config, `src/app` and the frame's navigation for
   this wave. Do not touch `src/features/data` or the module folders.
 - Check each view in a browser against the engine through devbrain if both are up; otherwise say "not run in a browser".
+
+## Carried over from wave 1
+- The frame is in `web/` (React 19, TypeScript 5.9, Vite 5, React Router, base `/data/`). Session and fetch:
+  `web/src/shared/api` (`authorizedFetch`, `streamLines`), `web/src/shared/session`. The engine API base for your
+  screens is `ENGINE_BASE` from `web/src/features/data/http`.
+- The engine API now checks permissions per route (`GET /internal/v1/routes` lists them). In dev sign-in, `rania` (CFO)
+  sees everything and `nadia` (data administrator) holds `sources`; screens must show a refusal, not break, for others.
+- Send `Accept: application/x-ndjson` on streamed requests so the forwarder gives them the long timeout.

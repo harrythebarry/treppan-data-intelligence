@@ -288,7 +288,7 @@ td .mono {{ display:block; color:var(--muted); }}
 
 <section aria-labelledby="cost-h">
   <h2 id="cost-h">Cost</h2>
-  <p>Estimated at list prices from the number of tool calls each agent makes. It is not a bill.</p>
+  <p>Spend is measured from each finished agent's transcript: the tokens it read, wrote and cached, at list prices. Budgets are estimates made before the run. Neither is a bill.</p>
   <div class="tiles">
     <div class="tile"><span>Spent so far, of a {cap} cap</span><b>{spent}</b><div class="meter {meter_cls}"><i style="width:{pct_w}%"></i></div><span>{pct} of the cap</span></div>
     <div class="tile"><span>Budget for the whole plan</span><b>{planned}</b>
@@ -316,14 +316,14 @@ td .mono {{ display:block; color:var(--muted); }}
 <section>
   <h2>Every agent</h2>
   <div class="scroll"><table>
-    <thead><tr><th>Agent</th><th>Wave</th><th>Model</th><th>Status</th><th class="n">Budget, calls</th><th class="n">Budget</th><th class="n">Calls used</th><th class="n">Tokens reported</th><th class="n">Minutes</th><th class="n">Est. cost</th></tr></thead>
+    <thead><tr><th>Agent</th><th>Wave</th><th>Model</th><th>Status</th><th class="n">Budget, calls</th><th class="n">Budget</th><th class="n">Calls used</th><th class="n">Tokens used</th><th class="n">Minutes</th><th class="n">Cost</th></tr></thead>
     <tbody>{table}</tbody>
   </table></div>
 </section>
 
 <section>
-  <h2>How cost is estimated</h2>
-  <p class="note">One tool call is taken to read {ctx} tokens from the cache, write {new} new tokens to it and produce {out} tokens of output. At list prices of {prices_as_of} (Opus ${o_in} in and ${o_out} out per million tokens; Sonnet ${s_in} and ${s_out}) that is ${opus_call} a call on Opus and ${sonnet_call} on Sonnet. Calibration factor: {calibration}. The orchestrating session is not counted. A wave does not start if its budget would take spend past the cap.</p>
+  <h2>How cost is worked out</h2>
+  <p class="note">Spent: every reply in an agent's transcript carries its token use (input, output, read from cache, written to cache); those are summed and priced. Budget: one tool call is taken to read {ctx} tokens from the cache, write {new} new tokens to it and produce {out} tokens of output. At list prices of {prices_as_of} (Opus ${o_in} in and ${o_out} out per million tokens; Sonnet ${s_in} and ${s_out}) that is ${opus_call} a call on Opus and ${sonnet_call} on Sonnet. Calibration factor: {calibration}. The orchestrating session is not counted. A wave does not start if its budget would take spend past the cap.</p>
 </section>
 </main>
 <script>

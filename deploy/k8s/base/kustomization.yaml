@@ -1,0 +1,54 @@
+# Base for the Data Intelligence engine. Overlays (dev, prod) set the namespace, image tag, sizes and config values.
+# Secrets are NOT here: see ../secrets/secret.template.yaml for the names the workloads expect.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- serviceaccount.yaml
+- postgres.yaml
+- migrate-job.yaml
+- api.yaml
+- worker.yaml
+- cronjobs.yaml
+- networkpolicy.yaml
+- pdb.yaml
+labels:
+- pairs:
+    app.kubernetes.io/part-of: treppan-data
+  includeSelectors: false
+# A hashed name, so editing the values rolls the pods. A Secret change does not: restart the Deployments.
+configMapGenerator:
+- name: engine-config
+  literals:
+  - APP_ENV=production
+  - AUTH_MODE=brain
+  - APP_TIMEZONE=Asia/Dubai
+  - INPUT_DIR=/var/lib/tdi/input
+  - EXPORT_DIR=/var/lib/tdi/exports
+  - CONTEXT_REGISTRY=context/registry.yaml
+  - MAX_CONCURRENT_JOBS=2
+  - SQL_TIMEOUT_MS=10000
+  - MAX_QUERY_ROWS=1000
+  - MODEL_PROVIDER=openai
+  - MODEL_USE_RESPONSES_API=true
+  - MODEL_TIMEOUT_SECONDS=60
+  # Overlays replace these: the gateway, the object store, Brain's integration API, allowed hosts.
+  - MODEL_BASE_URL=http://litellm.apps.svc:4000/v1
+  - BRAIN_INTEGRATION_URL=http://backend.apps.svc:8012/internal/data/v1
+  - MODEL_GATEWAY_URL=http://litellm.apps.svc:4000
+  # A named local model on the gateway: production refuses to start without one. Set the real name at install.
+  - MODEL_CHAT=replace-with-local-model-name
+  # Hosts the API answers to. Probes send Host: engine (see the probes), Brain calls engine.<namespace>.svc.
+  - ALLOWED_HOSTS=["engine","engine.data-intelligence.svc","engine.data-intelligence-dev.svc"]
+  - CORS_ORIGINS=[]
+  # The connector portal in production: the one mounted folder, no outside hosts until each has a pinned key.
+  - CONNECTOR_ROOT=/var/lib/tdi/connectors
+  - CONNECTOR_ALLOWED_HOSTS=[]
+  - CONNECTOR_HOST_KEYS={}
+  - LOG_LEVEL=INFO
+images:
+- name: engine
+  newName: ghcr.io/flexionerp/fakhruddinai/data-engine
+  newTag: replace-with-git-sha
+- name: pgvector
+  newName: pgvector/pgvector
+  newTag: pg17
