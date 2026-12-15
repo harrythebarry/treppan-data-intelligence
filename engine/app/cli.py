@@ -4,13 +4,18 @@ import json
 from alembic import command
 from alembic.config import Config
 
+from app.connectors import record_publication
 from app.ingestion import import_data, load_folders
 from app.semantics import embed_context, publish_context
 
 
 def publish_all():
     batches = import_data()
-    contexts = [publish_context(batch["id"]) for batch in batches]
+    contexts = []
+    for batch in batches:
+        contexts.append(publish_context(batch["id"]))
+        if batch["imported"]:       # a load already in the store is refreshed, not published anew
+            record_publication(contexts[-1], batch, "command line")
     return {"loads": [dict(as_of=str(b["as_of"]), label=b["label"], imported=b["imported"],
                            quality=b["quality"]) for b in batches],
             "context": contexts[-1]}

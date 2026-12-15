@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Kpi, Lens, Signal } from '../../features/data/types';
 import { breachCount, draftVerdict, fromInput, goalText, lensSummary, lensVerdict, monthLabels, toInput } from './goal';
 import { labelSpot, labelWidth } from './lensChartLayout';
-import { draftOf, goalForKpi, goalOf, inputOf, proposalName, resetsGoal, validateLens } from './lensForm';
+import { draftOf, goalForKpi, goalOf, inputOf, proposalName, resetsGoal, validateLens, objectiveFor, startGoal } from './lensForm';
 import { isInHand, isOpen, matchesFilter, querySignals, signalActions, signalNumber, snoozeUntil, sortSignals, tomorrowInput } from './signals';
 import { closedByDelete, mayChangeLens } from './useLensActions';
 
@@ -16,7 +16,7 @@ describe('how a lens goal reads', () => {
     expect(goalText({ op: 'min', value: 90 }, 'pct')).toBe('Objective: at least 90.0%');
     expect(goalText({ op: 'max', value: 190e6 }, 'aed')).toBe('Objective: at most AED 190.0M');
     expect(goalText({ op: 'norise' }, 'aed')).toBe('Objective: no rise three months running');
-    expect(goalText({ op: 'none' }, 'pct')).toBe('Data-quality lens: no line');
+    expect(goalText({ op: 'none' }, 'pct')).toBe('No line on this KPI: the lens has its own check');
     expect(goalText({ op: 'min' }, 'pct')).toBe('Objective: at least …');
   });
 
@@ -183,5 +183,31 @@ describe('the objective’s label on a lens chart', () => {
   it('stays inside the chart', () => {
     const spot = labelSpot([{ x: 8, y: 20 }, { x: 292, y: 20 }], 16, 40, box);
     expect(spot.y).toBeLessThanOrEqual(box.bottom);
+  });
+});
+
+describe('what the engine says about a lens and a signal', () => {
+  const lens = { status: 'active' as const, goal: { op: 'min' as const, value: 90 } };
+  it('takes the engine’s verdict once it has checked the lens: it looks at every slice, the trend only at the group', () => {
+    expect(lensVerdict({ ...lens, holds: false, checked: true }, { trend: [95, 96] })).toBe('breached');
+    expect(lensVerdict({ ...lens, holds: false, checked: false }, { trend: [95, 96] })).toBe('holds');
+  });
+  it('never calls an opportunity a breach', () => {
+    expect(lensVerdict({ ...lens, goal: { op: 'none' }, holds: false, checked: true, kind: 'opportunity' })).toBe('found');
+  });
+  it('writes a figure in the KPI’s unit, or in the signal’s own measure', () => {
+    expect(signalNumber(475_536.2, 'aed', undefined)).toMatch(/^AED /);
+    expect(signalNumber(236_149_818.1, 'aed', 'AED above the need')).toBe('AED 236.1M above the need');
+    expect(signalNumber(11, 'aed', 'weeks covered')).toBe('11 weeks covered');
+  });
+});
+
+describe('a lens started from a figure', () => {
+  it('says what it checks, on the KPI’s good side', () => {
+    expect(startGoal({ up: false, unit: 'aed' })).toEqual({ op: 'norise', value: '' });
+    expect(startGoal({ up: true, unit: 'aed' })).toEqual({ op: 'min', value: '' }); // the person gives the line
+    expect(startGoal({ up: true, unit: 'pct', target: 90 })).toEqual({ op: 'min', value: '90' });
+    expect(objectiveFor('Receivables overdue', 'norise', 'project')).toBe('Every project’s receivables overdue does not rise three months running');
+    expect(objectiveFor('Free cash', 'min', 'company')).toBe('Every company’s free cash stays at or above its line');
   });
 });

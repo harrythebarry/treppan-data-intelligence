@@ -6,7 +6,7 @@ import { usePersona } from '../persona/usePersona';
 import { plural, type TemplateFacts } from './boardRules';
 
 /** A template: the question it answers, its owner, whether every tile is certified, and its tiles (locked ones marked). */
-export function TemplateCard({ template: t, facts, library, busy, onUse }: { template: Template; facts: TemplateFacts; library: Widget[]; busy: boolean; onUse: () => void }) {
+export function TemplateCard({ template: t, facts, library, busy, onUse, onDelete }: { template: Template; facts: TemplateFacts; library: Widget[]; busy: boolean; onUse: () => void; onDelete?: () => void }) {
   const { sees } = usePersona();
   return (
     <article className="di-card pad di-tpl" aria-labelledby={`tpl-${t.id}`}>
@@ -14,6 +14,7 @@ export function TemplateCard({ template: t, facts, library, busy, onUse }: { tem
         <h2 id={`tpl-${t.id}`} className="di-grow">
           {t.title}
         </h2>
+        {t.madeBy ? <Tag tone="blue">{t.shared ? 'For everybody' : 'Yours'}</Tag> : null}
         {facts.certified ? <Tag tone="green">Certified tiles</Tag> : <Tag tone="amber">Some tiles not certified</Tag>}
       </div>
       <p className="di-small di-muted">{t.question}</p>
@@ -36,6 +37,11 @@ export function TemplateCard({ template: t, facts, library, busy, onUse }: { tem
       <Button size="sm" variant="primary" disabled={busy} onClick={onUse} aria-label={`Use the template ${t.title}`} className="di-tpl-use">
         {busy ? 'Creating…' : 'Use template'}
       </Button>
+      {onDelete ? (
+        <Button size="sm" onClick={onDelete} aria-label={`Delete the template ${t.title}`}>
+          Delete
+        </Button>
+      ) : null}
     </article>
   );
 }

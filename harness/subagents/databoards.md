@@ -5,6 +5,7 @@ wave: 3
 model: opus
 depends_on: [figures-access, finance-port]
 owns:
+  - engine/tests/access/routes/boards*.py
   - engine/app/modules/boards/**
   - engine/migrations/versions/*boards*
   - engine/tests/boards/**

@@ -14,19 +14,43 @@ for real (the server reaches the system and signs in where it can). Their syncs 
 access from the server and an extract mapping the system's owner has signed off.
 
 Passwords and keys are encrypted with INTEGRATION_SECRET_KEY (Fernet) and never returned.
+
+This module is a security boundary. It refuses by default, and each refusal has a code:
+
+- `host_not_allowed`: a host that is not in CONNECTOR_ALLOWED_HOSTS (a name, or name:port);
+- `address_refused`: a listed name that resolves to a link-local, multicast, unspecified or
+  reserved address. A name is resolved once and the connection goes to the address checked;
+- `host_key_missing` / `host_key_mismatch`: an SFTP host with no pinned key in
+  CONNECTOR_HOST_KEYS, or whose key is not the pinned one. The key is checked before any
+  password or key is sent;
+- `path_outside_root`: a folder or file that, once symlinks are followed, is not under
+  CONNECTOR_ROOT (in local and test runs without one: the input folder);
+- `url_not_allowed`: a URL that is not https (http only outside production), has credentials in
+  it, or whose host differs from the one checked;
+- `connector_off`: in production only the file and SFTP connectors are on, unless
+  CONNECTOR_ENABLED_TYPES lists more.
+
+No secret is returned, logged or put in an error: messages carry names and codes only.
 """
 
+import base64
+import hashlib
+import hmac
+import ipaddress
 import json
 import re
 import shutil
 import socket
 import stat
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config import settings
 from app.errors import ServiceError
@@ -244,9 +268,208 @@ CONNECTORS = {
 }
 PORTS = {"postgresql": 5432, "sqlserver": 1433, "oracle": 1521, "mysql": 3306}
 
+# ---------------------------------------------------------------- the boundary
+
+# Set by tests to answer HTTP calls without a network; the checks above it still run.
+HTTP_TRANSPORT: httpx.BaseTransport | None = None
+ALWAYS_ON = ("folder", "sftp")  # the file and SFTP load path
+
+
+class Refused(ServiceError):
+    """The portal refused to reach or read something. `code` says which rule."""
+
+    def __init__(self, code, message):
+        super().__init__(code, message, 403)
+
+
+class ConnectorPolicy(BaseSettings):
+    """Connector settings the engine's own settings do not carry (env CONNECTOR_*)."""
+
+    model_config = SettingsConfigDict(env_prefix="CONNECTOR_", env_file=".env", extra="ignore")
+    # In production, connector types beyond the file and SFTP load path that are switched on.
+    enabled_types: list[str] = []
+
+
+def type_enabled(key):
+    spec = CONNECTORS.get(key)
+    if not spec:
+        return False
+    if not settings().production:
+        return True
+    return spec["transport"] in ALWAYS_ON or key in ConnectorPolicy().enabled_types
+
+
+def require_enabled(key):
+    if not type_enabled(key):
+        name = CONNECTORS.get(key, {}).get("name", key)
+        raise Refused("connector_off", f"{name} is not switched on for this installation. "
+                                       "Only file and SFTP loads are, unless the administrator "
+                                       "lists more connector types.")
+
+
+@dataclass(frozen=True)
+class Target:
+    """A host that passed the list, and the one address to connect to."""
+
+    name: str
+    address: str
+    port: int
+
+
+def _listed(name, port):
+    for entry in settings().connector_allowed_hosts:
+        entry = entry.strip().lower()
+        host, _, listed_port = entry.rpartition(":") if entry.count(":") == 1 else (entry, "", "")
+        if host == name and (not listed_port or listed_port == str(port)):
+            return True
+    return False
+
+
+def vet_target(host, port):
+    """Allow-list the host, resolve it once, refuse addresses no connector may reach."""
+    name = str(host or "").strip().lower().rstrip(".")
+    port = int(port)
+    if not name or not re.fullmatch(r"[a-z0-9._-]{1,253}", name) or not _listed(name, port):
+        raise Refused("host_not_allowed", "That host is not on the list of hosts this server "
+                                          "may connect to.")
+    try:
+        infos = socket.getaddrinfo(name, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise Refused("address_refused", f"{name} could not be resolved from this server.")
+    addresses = []
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+            raise Refused("address_refused", f"{name} resolves to an address this server may "
+                                             "not connect to.")
+        addresses.append(str(ip))
+    if not addresses:
+        raise Refused("address_refused", f"{name} could not be resolved from this server.")
+    return Target(name, addresses[0], port)
+
+
+def pinned_key(name):
+    pins = {k.strip().lower(): v for k, v in settings().connector_host_keys.items()}
+    pin = (pins.get(name) or "").strip()
+    if not pin:
+        raise Refused("host_key_missing", f"No SSH host key is pinned for {name}. Pin it in "
+                                          "CONNECTOR_HOST_KEYS before connecting.")
+    return pin
+
+
+def key_matches(key, pin):
+    """A server key against a pin: `SHA256:<base64>` or an OpenSSH public key line."""
+    blob = key.asbytes()
+    if pin.startswith("SHA256:"):
+        seen = "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+        return hmac.compare_digest(seen.encode(), pin.rstrip("=").encode())
+    parts = pin.split()
+    if len(parts) < 2:
+        return False
+    return parts[0] == key.get_name() and hmac.compare_digest(
+        base64.b64encode(blob), parts[1].encode())
+
+
+def mount_root():
+    """The one folder this server reads load files from and writes them to."""
+    root = settings().connector_root or settings().input_dir
+    root = Path(root).expanduser()
+    return (root if root.is_absolute() else ROOT / root).resolve()
+
+
+def inside(root, path):
+    """Whether a path, with symlinks followed, is the root or under it."""
+    try:
+        real = Path(path).resolve()
+    except (OSError, RuntimeError):
+        return False
+    return real == root or root in real.parents
+
+
+def vet_path(path):
+    """A folder named in a connection, resolved and confined to the mounted folder."""
+    root = mount_root()
+    given = Path(str(path or "")).expanduser()
+    base = root if settings().connector_root else ROOT
+    candidate = given if given.is_absolute() else base / given
+    if not inside(root, candidate):
+        raise Refused("path_outside_root", "That folder is not inside the folder this server "
+                                           "may read from, so it does not exist here.")
+    return candidate.resolve()
+
+
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,127}$")
+
+
+def clean_name(name):
+    """A file or folder name from a remote listing, or None when it is not a plain name."""
+    name = str(name or "")
+    if not NAME.fullmatch(name) or ".." in name:
+        return None
+    return name
+
+
+def clean_remote_path(path):
+    """An absolute POSIX path with no `..`, `.` or odd characters."""
+    path = str(path or "")
+    if (not path.startswith("/") or "\\" in path or "\x00" in path
+            or any(c in "\r\n\t" for c in path)):
+        raise ServiceError("invalid_settings", "The remote folder must be an absolute path.",
+                           422)
+    parts = PurePosixPath(path).parts
+    if any(p in ("..", ".") for p in path.split("/")) or ".." in parts:
+        raise ServiceError("invalid_settings", "The remote folder may not contain '..'.", 422)
+    return str(PurePosixPath(path))
+
+
+def scrub(text_, secrets):
+    """A message with every secret value (and key lines) taken out."""
+    text_ = str(text_)
+    for value in (secrets or {}).values():
+        for piece in {str(value), *str(value).splitlines()}:
+            if len(piece.strip()) >= 4:
+                text_ = text_.replace(piece.strip(), "[hidden]")
+    return text_
+
+
+def http_send(method, url, **kwargs):
+    """The only HTTP call the portal makes: https to a listed host, to the address checked."""
+    parts = urlsplit(url)
+    secure = parts.scheme == "https" or (parts.scheme == "http" and not settings().production)
+    if not secure or not parts.hostname or parts.username or parts.password or parts.fragment:
+        raise Refused("url_not_allowed", "Only https addresses without credentials in them can "
+                                         "be reached.")
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        raise Refused("url_not_allowed", "That address has an invalid port.")
+    target = vet_target(parts.hostname, port)
+    literal = f"[{target.address}]" if ":" in target.address else target.address
+    default = 443 if parts.scheme == "https" else 80
+    netloc = literal + ("" if port == default else f":{port}")
+    sent = parts._replace(netloc=netloc).geturl()
+    if urlsplit(sent).hostname != target.address.lower():
+        raise Refused("url_not_allowed", "That address does not name the host that was checked.")
+    headers = dict(kwargs.pop("headers", None) or {})
+    headers["Host"] = target.name if port == default else f"{target.name}:{port}"
+    extensions = {"sni_hostname": target.name}
+    with httpx.Client(transport=HTTP_TRANSPORT, timeout=TIMEOUT, follow_redirects=False) as client:
+        return client.request(method, sent, headers=headers, extensions=extensions, **kwargs)
+
+
+def join_path(base, path):
+    """`base` + a path that stays on the same host: it starts with `/` and holds no spaces,
+    backslashes or control characters."""
+    path = path or ""
+    if path and (not path.startswith("/") or re.search(r"[\s\\\x00-\x1f]", path)):
+        raise Refused("url_not_allowed", "The test path must start with / and be a plain path.")
+    return base + path
+
+
 
 def catalogue():
-    return [dict(id=key, **{k: v for k, v in spec.items() if k != "probe"})
+    return [dict(id=key, enabled=type_enabled(key),
+                 **{k: v for k, v in spec.items() if k != "probe"})
             for key, spec in CONNECTORS.items()]
 
 
@@ -291,6 +514,7 @@ def check_settings(connector, values, secrets, stored_secrets=()):
     spec = CONNECTORS.get(connector)
     if not spec:
         raise ServiceError("unknown_connector", "Unknown connector.", 404)
+    require_enabled(connector)
     fields = {f["name"]: f for f in spec["fields"]}
     unknown = (set(values) | set(secrets)) - set(fields)
     if unknown:
@@ -304,6 +528,9 @@ def check_settings(connector, values, secrets, stored_secrets=()):
                                "the secrets.", 422)
         if value in (None, ""):
             continue
+        if re.search(r"://[^/?#]*@", str(value)):   # settings are shown, and kept in the audit
+            raise ServiceError("invalid_settings", f"{f['label']} must not have a user name or "
+                               "password in the address. Send them with the secrets.", 422)
         if f["kind"] == "number":
             try:
                 value = int(value)
@@ -333,6 +560,8 @@ def check_settings(connector, values, secrets, stored_secrets=()):
             raise ServiceError("invalid_settings", f"{f['label']} is required.", 422)
         if not given and f.get("default") is not None and not f["secret"]:
             clean[name] = f["default"]
+    if clean.get("remote_path"):
+        clean["remote_path"] = clean_remote_path(clean["remote_path"])
     if spec["transport"] == "sftp" and not (secrets.get("password") or secrets.get("private_key")
                                             or set(stored_secrets) & {"password", "private_key"}):
         raise ServiceError("invalid_settings", "Give a password or a private key.", 422)
@@ -385,8 +614,20 @@ def outcome(status, summary, **detail):
 
 
 def folder_path(values):
-    path = Path(values["path"]).expanduser()
-    return path if path.is_absolute() else ROOT / path
+    """The folder a connection names, confined to the mounted folder (symlinks followed)."""
+    return vet_path(values["path"])
+
+
+def load_folders(path):
+    """Load folders under a vetted folder. One that is a link out of the mounted folder, or
+    that holds a file which is, is not read: (readable folders, refused folder names)."""
+    root, readable, refused = mount_root(), [], []
+    for folder in sorted(p for p in path.iterdir() if p.is_dir() and (p / "load.yaml").exists()):
+        if inside(root, folder) and all(inside(root, f) for f in folder.iterdir()):
+            readable.append(folder)
+        else:
+            refused.append(folder.name)
+    return readable, refused
 
 
 def scan_folder(path):
@@ -395,7 +636,10 @@ def scan_folder(path):
     from app.ingestion import fingerprint_of, read_load
 
     found = []
-    for folder in sorted(p for p in path.iterdir() if p.is_dir() and (p / "load.yaml").exists()):
+    readable, refused = load_folders(path)
+    found.extend({"folder": name, "valid": False, "problem": "it is, or holds, a link to a "
+                  "file outside the mounted folder"} for name in refused)
+    for folder in readable:
         try:
             meta, files, _ = read_load(folder)
         except Exception as error:  # noqa: BLE001 - a bad load is reported, not fatal
@@ -409,7 +653,12 @@ def scan_folder(path):
 
 
 def test_folder(values):
-    path = folder_path(values)
+    try:
+        path = folder_path(values)
+    except Refused as error:
+        # What lies outside the mounted folder is not described: it "does not exist" here.
+        return outcome("failed", f"The folder {values['path']} does not exist on this server "
+                                 f"(inside the mounted folder).", refused=error.code)
     if not path.is_dir():
         return outcome("failed", f"The folder {values['path']} does not exist on this server.")
     loads = scan_folder(path)
@@ -428,11 +677,12 @@ def test_folder(values):
 
 
 def sftp_client(values, secrets):
+    """Connect to a listed host at the address checked, verify its pinned key, and only then
+    sign in. Returns (transport, sftp client)."""
     import paramiko
 
-    transport = paramiko.Transport((values["host"], int(values.get("port") or 22)))
-    transport.banner_timeout = transport.auth_timeout = TIMEOUT
-    transport.sock.settimeout(TIMEOUT)
+    target = vet_target(values["host"], int(values.get("port") or 22))
+    pin = pinned_key(target.name)
     key = None
     if secrets.get("private_key"):
         from io import StringIO
@@ -445,12 +695,29 @@ def sftp_client(values, secrets):
                 continue
         if key is None:
             raise ServiceError("invalid_settings", "The private key could not be read.", 422)
-    transport.connect(username=values["username"], password=secrets.get("password"), pkey=key)
-    return transport, paramiko.SFTPClient.from_transport(transport)
+    sock = socket.create_connection((target.address, target.port), timeout=TIMEOUT)
+    transport = paramiko.Transport(sock)
+    try:
+        transport.banner_timeout = transport.auth_timeout = TIMEOUT
+        transport.start_client(timeout=TIMEOUT)
+        if not key_matches(transport.get_remote_server_key(), pin):
+            raise Refused("host_key_mismatch", f"{target.name} presented a different SSH host "
+                                               "key from the pinned one. Nothing was sent.")
+        transport.auth_timeout = TIMEOUT
+        if key is not None:
+            transport.auth_publickey(values["username"], key)
+        else:
+            transport.auth_password(values["username"], secrets.get("password") or "")
+        return transport, paramiko.SFTPClient.from_transport(transport)
+    except BaseException:
+        transport.close()
+        raise
 
 
 def remote_listing(client, path):
-    return [(e.filename, stat.S_ISDIR(e.st_mode or 0)) for e in client.listdir_attr(path)]
+    """(name, is a folder) of each entry with a plain name: others are not listed."""
+    return [(e.filename, stat.S_ISDIR(e.st_mode or 0)) for e in client.listdir_attr(path)
+            if clean_name(e.filename)]
 
 
 def test_sftp(spec, values, secrets):
@@ -494,7 +761,7 @@ def http_outcome(response, system):
 
 def token(url, system, data, **kwargs):
     """A client-credentials token request; the outcome when it fails, else None."""
-    response = httpx.post(url, data=data, timeout=TIMEOUT, **kwargs)
+    response = http_send("POST", url, data=data, **kwargs)
     if response.status_code >= 400:
         return outcome("failed", f"{system} refused the client credentials "
                        f"(HTTP {response.status_code}).")
@@ -505,6 +772,8 @@ def test_http(key, spec, values, secrets):
     system = spec["name"]
     try:
         if key == "dynamics_365":
+            if not re.fullmatch(r"[A-Za-z0-9.-]{1,64}", values["tenant_id"]):
+                return outcome("failed", "The tenant id is not valid.")
             failed = token(f"https://login.microsoftonline.com/{values['tenant_id']}/oauth2/v2.0/"
                            "token", "Microsoft Entra ID",
                            {"grant_type": "client_credentials", "client_id": values["client_id"],
@@ -525,7 +794,7 @@ def test_http(key, spec, values, secrets):
             return failed or outcome("ok", "OHIP issued a token for the hotel.")
         url, auth, headers = values.get("base_url", ""), None, {}
         if key == "rest_api":
-            url += values.get("health_path") or ""
+            url = join_path(url, values.get("health_path"))
             mode = values.get("auth", "none")
             if mode == "api_key":
                 headers[values.get("auth_header") or "X-API-Key"] = secrets.get("secret") or ""
@@ -534,11 +803,11 @@ def test_http(key, spec, values, secrets):
             elif mode == "basic":
                 auth = (values.get("username") or "", secrets.get("secret") or "")
         else:
-            url += spec.get("probe", "")
+            url = join_path(url, spec.get("probe", ""))
             auth = (values.get("username") or "", secrets.get("password") or "")
             if key == "sap_s4hana" and values.get("sap_client"):
                 url += f"?sap-client={values['sap_client']}"
-        return http_outcome(httpx.get(url, auth=auth, headers=headers, timeout=TIMEOUT), system)
+        return http_outcome(http_send("GET", url, auth=auth, headers=headers), system)
     except httpx.HTTPError as error:
         return outcome("unreachable", f"{system} could not be reached from this server "
                        f"({type(error).__name__}).")
@@ -547,11 +816,13 @@ def test_http(key, spec, values, secrets):
 def test_database(spec, values, secrets):
     engine = values.get("engine") or spec.get("engine", "postgresql")
     host, port = values["host"], int(values.get("port") or PORTS[engine])
+    target = vet_target(host, port)
     if engine == "postgresql":
         import psycopg
 
         try:
-            with psycopg.connect(host=host, port=port, dbname=values["database"],
+            with psycopg.connect(host=target.name, hostaddr=target.address, port=port,
+                                 dbname=values["database"],
                                  user=values["username"], password=secrets.get("password"),
                                  connect_timeout=TIMEOUT) as conn:
                 version = conn.execute("SELECT current_setting('server_version')").fetchone()[0]
@@ -563,7 +834,7 @@ def test_database(spec, values, secrets):
             return outcome("unreachable", f"{host}:{port} could not be reached or the database "
                            "is not there.")
     try:
-        socket.create_connection((host, port), timeout=TIMEOUT).close()
+        socket.create_connection((target.address, port), timeout=TIMEOUT).close()
     except OSError as error:
         return outcome("unreachable", f"{host}:{port} could not be reached from this server "
                        f"({type(error).__name__}).")
@@ -573,6 +844,7 @@ def test_database(spec, values, secrets):
 
 def test(connection):
     spec = CONNECTORS[connection["connector"]]
+    require_enabled(connection["connector"])
     values, secrets = connection["settings"], unseal(connection["secrets"])
     transport = spec["transport"]
     if transport == "folder":
@@ -600,7 +872,8 @@ def import_folders(folders, emit):
         emit("importing_load", {"folder": folder.name})
         batch = import_load(folder)
         if batch.get("imported"):
-            publish_context(batch["id"])
+            published = publish_context(batch["id"])
+            record_publication(published, batch, folder.name)
             imported.append({"id": str(batch["id"]), "as_of": str(batch["as_of"]),
                              "label": batch.get("label")})
         else:
@@ -608,18 +881,34 @@ def import_folders(folders, emit):
     return imported, skipped
 
 
+def record_publication(published, batch, source):
+    """Publishing a load is audited: who (the person, or system:schedule), which load, whether
+    it became the current one."""
+    from app.db import engine, publication
+    from app.platform import audit
+
+    pub_id = published["publication_id"]
+    active = publication()
+    with engine().begin() as conn:
+        audit.record(conn, "load.published", "load", pub_id,
+                     after={"as_of": str(batch.get("as_of")), "label": batch.get("label"),
+                            "folder": source, "active": bool(active and str(active["id"]) == pub_id)})
+
+
 def sync_folder(values, emit):
     path = folder_path(values)
     if not path.is_dir():
         raise ServiceError("sync_failed", f"The folder {values['path']} does not exist.", 422)
-    folders = [p for p in path.iterdir() if p.is_dir() and (p / "load.yaml").exists()]
+    folders, refused = load_folders(path)
     imported, skipped = import_folders(folders, emit)
+    skipped += len(refused)
     return imported, (f"{len(imported)} new load{'s' if len(imported) != 1 else ''} imported "
                       f"and published; {skipped} already in the store.")
 
 
 def landing(connection):
-    return settings().input_dir / f"{slug(connection['name'])}"
+    """Where a connection's collected load folders go: inside the mounted folder."""
+    return mount_root() / slug(connection["name"])
 
 
 def slug(text):
@@ -630,10 +919,14 @@ def sync_sftp_extracts(connection, values, secrets, emit):
     """Copy each remote load folder not yet collected, then import it."""
     transport, client = sftp_client(values, secrets)
     target = landing(connection)
+    target.mkdir(parents=True, exist_ok=True)
+    if not inside(mount_root(), target):
+        raise Refused("path_outside_root", "The landing folder is outside the mounted folder.")
+    remote_root = clean_remote_path(values["remote_path"])
     collected = []
     try:
-        for name, is_dir in remote_listing(client, values["remote_path"]):
-            remote = str(PurePosixPath(values["remote_path"]) / name)
+        for name, is_dir in remote_listing(client, remote_root):
+            remote = str(PurePosixPath(remote_root) / name)
             local = target / name
             if not is_dir or local.exists():
                 continue
@@ -660,15 +953,18 @@ def sync_sftp_extracts(connection, values, secrets, emit):
 def sync_statements(connection, values, secrets, emit):
     """Collect new statement files. Turning them into bank lines needs the bank's mapping."""
     transport, client = sftp_client(values, secrets)
-    target = settings().export_dir.parent / "statements" / slug(connection["name"])
+    target = mount_root() / "statements" / slug(connection["name"])
     target.mkdir(parents=True, exist_ok=True)
+    if not inside(mount_root(), target):
+        raise Refused("path_outside_root", "The landing folder is outside the mounted folder.")
+    remote_root = clean_remote_path(values["remote_path"])
     new = []
     try:
-        for name, is_dir in remote_listing(client, values["remote_path"]):
+        for name, is_dir in remote_listing(client, remote_root):
             if is_dir or (target / name).exists():
                 continue
             emit("collecting_statement", {"file": name})
-            client.get(str(PurePosixPath(values["remote_path"]) / name), str(target / name))
+            client.get(str(PurePosixPath(remote_root) / name), str(target / name))
             new.append(name)
     finally:
         client.close()
@@ -682,6 +978,7 @@ def sync_statements(connection, values, secrets, emit):
 def sync(connection, emit):
     """Run one sync; returns (imported batches, summary). File connectors only."""
     spec = CONNECTORS[connection["connector"]]
+    require_enabled(connection["connector"])
     if not spec["syncs"]:
         raise ServiceError("sync_unavailable", f"{spec['name']} syncs need network access from "
                            "this server and an extract mapping its owner has signed off. Test "
@@ -696,7 +993,7 @@ def sync(connection, emit):
 
 # ---------------------------------------------------------------- runs
 
-ADMIN = "data_admin"
+SCHEDULE = "system:schedule"  # who a scheduled sync runs as: it needs no person's access
 
 
 def load_connection(connection_id, conn=None):
@@ -752,7 +1049,8 @@ def run_test(connection_id):
     try:
         result = test(connection)
     except ServiceError as error:
-        result = outcome("failed", error.message)
+        extra = {"refused": error.code} if isinstance(error, Refused) else {}
+        result = outcome("failed", scrub(error.message, unseal(connection["secrets"])), **extra)
     finish_run(run_id, connection_id, "test", result)
     return dict(result, run_id=str(run_id))
 
@@ -767,7 +1065,8 @@ def run_sync_job(payload, job_id, emit):
         batches, summary = sync(connection, emit)
     except Exception as error:
         message = error.message if isinstance(error, ServiceError) else (
-            f"The sync stopped: {type(error).__name__}: {str(error)[:300]}")
+            f"The sync stopped ({type(error).__name__}).")
+        message = scrub(message, unseal(connection["secrets"]))
         finish_run(run_id, connection_id, "sync", outcome("failed", message))
         raise ServiceError("sync_failed", message, 502) from error
     status = "attention" if CONNECTORS[connection["connector"]].get("statements") else "ok"
@@ -783,8 +1082,8 @@ def queue_due():
     from sqlalchemy import text
 
     from app.db import all_rows, engine
-    from app.identity import _current
     from app.jobs import submit
+    from app.platform.actor import acting_as, system_actor
 
     for row in all_rows("""SELECT * FROM ops.connections WHERE enabled AND schedule<>'manual'
                            AND next_run_at IS NOT NULL AND next_run_at<=now()"""):
@@ -793,10 +1092,8 @@ def queue_due():
                 text("""UPDATE ops.connections SET next_run_at=:n WHERE id=:id
                         AND next_run_at<=now() RETURNING id"""),
                 {"id": row["id"], "n": next_run(row["schedule"], row["schedule_time"])}).first()
-        if not claimed or not CONNECTORS.get(row["connector"], {}).get("syncs"):
+        if not claimed or not CONNECTORS.get(row["connector"], {}).get("syncs") \
+                or not type_enabled(row["connector"]):
             continue
-        token = _current.set(ADMIN)
-        try:
+        with acting_as(system_actor(SCHEDULE)):
             submit("connection_sync", {"connection_id": str(row["id"]), "trigger": "schedule"})
-        finally:
-            _current.reset(token)

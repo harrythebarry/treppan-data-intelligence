@@ -3,10 +3,10 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Button } from '../common/Button';
 import { dataPaths } from '../paths';
 import { usePersona } from '../persona/usePersona';
-import { canEditBoard, groupBoards, SECTION_NAMES, type BoardGroups } from './boardRules';
+import { canEditBoard, groupBoards, scopeName, SECTION_NAMES, type BoardGroups } from './boardRules';
 import { useBoardList, useTemplates } from './useBoards';
 
-const ORDER: (keyof BoardGroups)[] = ['following', 'mine', 'department', 'group'];
+const ORDER: (keyof BoardGroups)[] = ['following', 'mine', 'department', 'group', 'finance'];
 
 /** The workspace panel: New board, the boards by section (each once), and Templates. */
 export function BoardsPanel({ onNew }: { onNew: () => void }) {
@@ -35,11 +35,12 @@ export function BoardsPanel({ onNew }: { onNew: () => void }) {
           <div key={k} className="di-bgroup" role="group" aria-labelledby={`bp-${k}`}>
             <h4 id={`bp-${k}`}>{SECTION_NAMES[k]}</h4>
             {groups[k].map((b) => (
-              <Link key={b.id} to={dataPaths.board(b.id)} className={`di-navitem${current === b.id ? ' on' : ''}`} aria-current={current === b.id ? 'page' : undefined}>
+              <Link key={b.id} to={b.opens ?? dataPaths.board(b.id)} className={`di-navitem${current === b.id ? ' on' : ''}`} aria-current={current === b.id ? 'page' : undefined}>
                 <span className="di-grow di-ellipsis">{b.title}</span>
-                {!canEditBoard(b, me?.id) ? (
-                  <span className="di-n" title="View only: only its owner changes it">
-                    view<span className="di-sr"> only</span>
+                {!b.standard && !canEditBoard(b, me?.id) ? (
+                  <span className="di-n" title={b.owner === me?.id ? `Your copy, published to ${scopeName(b)}` : 'View only: only its owner changes it'}>
+                    {b.owner === me?.id ? 'your copy' : 'view'}
+                    {b.owner === me?.id ? null : <span className="di-sr"> only</span>}
                   </span>
                 ) : null}
               </Link>

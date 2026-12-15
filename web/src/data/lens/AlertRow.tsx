@@ -38,7 +38,8 @@ export function AlertRow({ alert, kpi, widget, slices, people, nameOf, onRemoved
   const first = useRef<HTMLSelectElement>(null);
   const editBtn = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  const visible = !!kpi && sees(kpi, accessSlice(alert.slice));
+  /* The server leaves the value out when its owner no longer sees the figure. */
+  const visible = !!kpi && Number.isFinite(alert.value) && sees(kpi, accessSlice(alert.slice));
   const title = widget?.title ?? kpi?.label ?? 'a figure';
   const forSlices = [...new Set([form.slice, ...slices])].filter((v) => !!kpi && sees(kpi, accessSlice(v)));
   const recipients = useDataResource(editing ? `lens:recipients:${alert.widget}:${form.slice}` : null, () => lens.alertRecipients(alert.widget, form.slice));
@@ -130,10 +131,9 @@ export function AlertRow({ alert, kpi, widget, slices, people, nameOf, onRemoved
             </div>
             <fieldset className="di-fieldset inline">
               <legend>How</legend>
-              {(['app', 'email'] as Channel[]).map((c) => (
+              {(['app', 'email', 'whatsapp'] as Channel[]).map((c) => (
                 <Checkbox key={c} label={CHANNEL_LABEL[c]} checked={form.channels.includes(c)} onChange={(e) => setForm({ ...form, channels: e.target.checked ? [...form.channels, c] : form.channels.filter((x) => x !== c) })} />
               ))}
-              <Checkbox label="WhatsApp (stage 2)" disabled checked={false} onChange={() => undefined} />
             </fieldset>
             {error && !/number/.test(error) ? (
               <p className="di-alert" role="alert">

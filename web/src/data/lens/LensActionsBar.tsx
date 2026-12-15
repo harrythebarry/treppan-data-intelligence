@@ -6,7 +6,7 @@ import { useLensActions } from './useLensActions';
 /**
  * A lens's actions, by its state and the person's rights: Approve and Reject a proposal (manage right); Edit, Pause or
  * Resume and Delete (manage right, or its creator); Subscribe or Unsubscribe (anyone who receives signals).
- * Delete and Reject take the lens off the page: `onGone` says where focus goes then.
+ * A lens that came with the product is paused, never deleted. Delete and Reject take the lens off the page: `onGone` says where focus goes then.
  */
 export function LensActionsBar({ lens, signals, subs, widget, onEdit, onGone }: { lens: Lens; signals: readonly Signal[]; subs: readonly LensSubscription[]; widget?: Widget; onEdit: (l: Lens) => void; onGone?: () => void }) {
   const a = useLensActions();
@@ -39,9 +39,11 @@ export function LensActionsBar({ lens, signals, subs, widget, onEdit, onGone }: 
               Resume
             </Button>
           ) : null}
-          <Button size="sm" variant="danger" aria-label={label('Delete')} onClick={() => void a.remove(lens, signals, subs).then((done) => done && onGone?.())}>
-            Delete
-          </Button>
+          {lens.shipped ? null : (
+            <Button size="sm" variant="danger" aria-label={label('Delete')} onClick={() => void a.remove(lens, signals, subs).then((done) => done && onGone?.())}>
+              Delete
+            </Button>
+          )}
         </>
       ) : null}
       {lens.status === 'proposed' && !a.canManage ? <span className="di-small di-muted">Awaiting {lens.owner}</span> : null}

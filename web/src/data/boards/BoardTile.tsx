@@ -2,6 +2,9 @@ import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import type { Filters, Widget as WidgetDef, WidgetRef, WidgetSize } from '../../features/data/types';
 import type { MenuItem } from '../common/Menu';
 import { Widget } from '../widgets/Widget';
+import { useExtended } from './useExtended';
+import { isWorkTile } from './extendedRules';
+import { WorkTile } from './WorkTile';
 
 /**
  * One tile on a board: the foundation's `Widget`, with the board's own menu items (Focus, Move earlier / later,
@@ -38,17 +41,19 @@ export function BoardTile({
   onResize: (size: WidgetSize) => void;
   onRemove: (title: string) => void;
 }) {
-  const title = def?.title ?? 'this tile';
+  const x = useExtended();
+  const work = isWorkTile(tile.widget);
+  const title = def?.title ?? tile.title ?? 'this tile';
   const why = editable ? undefined : (blocked ?? 'Only the board’s owner can change it');
   const extraItems: MenuItem[] = [
-    { id: 'focus', label: 'Focus on this tile', hint: 'Larger, or as a table', section: 'On this board', onSelect: onFocus },
+    ...(work ? [] : [{ id: 'focus', label: 'Focus on this tile', hint: 'Larger, or as a table', section: 'On this board', onSelect: onFocus }]),
     { id: 'up', label: 'Move earlier', hint: why, disabled: !editable || index === 0, onSelect: () => onMove(-1) },
     { id: 'down', label: 'Move later', hint: why, disabled: !editable || index === count - 1, onSelect: () => onMove(1) },
     { id: 'remove', label: 'Remove from this board', hint: why ?? 'You can undo it', danger: true, disabled: !editable, onSelect: () => onRemove(title) },
   ];
-  const resizable = !!def && def.type !== 'kpi' && !def.wide;
+  const resizable = work || (def ? def.type !== 'kpi' && !def.wide : tile.size !== 'kpi');
   const wide = tile.size === 'wide';
-  const widget = <Widget widgetId={tile.widget} filters={filters} extraItems={extraItems} onCross={onCross} onRow={onRow} wide={wide} />;
+  const widget = work ? <WorkTile id={tile.widget} title={tile.title} items={extraItems} wide={wide} x={x} /> : <Widget widgetId={tile.widget} filters={filters} extraItems={extraItems} onCross={onCross} onRow={onRow} wide={wide} />;
   if (!editing) return widget;
   const span = def?.type === 'kpi' || tile.size === 'kpi' ? 'kpi' : wide || def?.wide ? 'wide' : 'half';
   return (

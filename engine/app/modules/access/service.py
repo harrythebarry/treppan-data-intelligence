@@ -21,7 +21,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -256,11 +256,33 @@ def remember(identity: Identity) -> None:
         conn.execute(text(
             """INSERT INTO di.access_people(id,name,title,positions,perms)
                VALUES(:id,:name,:title,CAST(:positions AS jsonb),CAST(:perms AS jsonb))
-               ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, title=EXCLUDED.title,
+               ON CONFLICT (id) DO UPDATE SET
+                   -- Brain's answer for a job carries positions and no name: keep the one we have.
+                   name=COALESCE(NULLIF(EXCLUDED.name,''), di.access_people.name),
+                   title=COALESCE(NULLIF(EXCLUDED.title,''), di.access_people.title),
                    positions=EXCLUDED.positions, perms=EXCLUDED.perms, last_seen=now()"""),
             {"id": identity.id, "name": identity.name, "title": identity.title,
              "positions": json.dumps(body["positions"]), "perms": json.dumps(body["perms"])})
     _seen[identity.id] = (digest, time.monotonic())
+
+
+def stored_name(person_id: str) -> dict:
+    """The name and title from the person's last sign-in, for a job: Brain's positions carry neither."""
+    with engine().connect() as conn:
+        row = conn.execute(text("SELECT name, title FROM di.access_people WHERE id=:id"),
+                           {"id": person_id}).mappings().first()
+    return dict(row) if row and row["name"] else {}
+
+
+def named_by_brain(person_id: str) -> dict:
+    """For somebody who has never opened the app. No name is no reason to stop: {} when Brain cannot say."""
+    from app.brain import BrainError, BrainUnavailable, brain
+
+    try:
+        found = brain().people([person_id])
+    except (BrainError, BrainUnavailable, LookupError, RuntimeError):
+        return {}
+    return {"name": found[0].name, "title": found[0].title} if found else {}
 
 
 def known_people(conn=None) -> list[dict]:
@@ -295,6 +317,8 @@ def build(identity: Identity) -> Actor:
         return default_actor(identity)
     roles, mappings = read_state()
     found = effective_access(identity.positions, identity.perms, roles, mappings)
+    if not identity.name:
+        identity = replace(identity, **(stored_name(identity.id) or named_by_brain(identity.id)))
     if identity.source in ("token", "job"):
         remember(identity)
     return Actor(id=identity.id, name=identity.name, title=identity.title, kind="person",

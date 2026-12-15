@@ -187,3 +187,16 @@ AUTH_MODE=brain, a public key is readable, the model provider is the gateway (`M
 on `MODEL_GATEWAY_URL`) with `MODEL_CHAT` named, `BRAIN_INTEGRATION_URL` set and not devbrain, `ALLOWED_HOSTS` set
 without `*`, `CONNECTOR_ROOT` set and every connector host pinned (`app.config.start_refusals`). Docs routes are off
 in production. A module's own settings live in its `settings.py`.
+
+## Work outside a request: jobs, the clock, tiles, the route list (added in wave 3)
+
+- **A background job of your own:** `app.platform.job_kinds.register_job(kind, run, persist=None)`, queued with
+  `app.jobs.submit(kind, payload, idempotency_key)`. It runs as the person who queued it, with their access as it is now.
+- **Work on the clock:** `app.platform.schedule.register(name, fn, every=60)`. Runs as `system:schedule`, one worker at a
+  time. Decide what is due from the database. "After the last lens run of a load" is such a check.
+- **Tiles that are not in the library:** `figures.register_widgets("xx-", source)`; `/widgets/{id}`, its data and its
+  export then work for them, read with the reader's access. `source` answers None when the person may not open what holds it.
+- **The route list:** put your routes in `engine/tests/access/routes/<module>.py` (see that folder's `__init__.py`). Do
+  not edit `test_every_route.py`. Give `store` so your objects are tested holding a planted figure.
+
+Register all of these when your service is imported: the API and the worker both import every module's router.

@@ -1,0 +1,67 @@
+/* Databoards, extended: published copies, saved filters, version history, work tiles. Tokens come from data.css. */
+.di-app .di-copies,
+.di-copies,
+.di-sets,
+.di-workbars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.di-copies > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.di-copies > li:first-child {
+  border-top: 0;
+}
+.di-copies > li > .di-grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.di-sets > li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.di-sets .di-btn {
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  padding-block: 6px;
+  text-align: start;
+  white-space: normal;
+}
+.di-workbars > li {
+  display: grid;
+  grid-template-columns: minmax(84px, 34%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.di-workbars b {
+  min-width: 2ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.di-workbar {
+  height: 10px;
+}
+.di-workbar > i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--series-1);
+}
+.di-handover {
+  flex-wrap: wrap;
+}
+/* On a phone the panel scrolls: its button keeps its height. */
+.di-bpanel > .di-btn {
+  flex: none;
+}

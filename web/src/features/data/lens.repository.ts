@@ -10,11 +10,13 @@ import type {
   LensGoal,
   LensPatch,
   LensSubscription,
+  MondayReview,
   Signal,
   SignalEvent,
   SignalFilter,
   SignalState,
   SoftDeleted,
+  TaskDraft,
   Watch,
   WatchCreate,
   WatchPatch,
@@ -55,6 +57,11 @@ export interface LensRepository {
   dismiss(id: Id, reason: string): Promise<Signal>;
   snooze(id: Id, until: Iso): Promise<Signal>;
   reopen(id: Id): Promise<Signal>;
+  /** What moved in the last week, what is open, and the tasks awaiting their figure. */
+  monday(): Promise<MondayReview>;
+
+  /** What raising a task on this figure starts from; a signal brings its own figure, month and line. */
+  taskDraft(kpi: Id, slice: string, signal?: Id): Promise<TaskDraft>;
 
   /** Widgets subscribed to an existing lens's signals. */
   subscriptions(): Promise<LensSubscription[]>;

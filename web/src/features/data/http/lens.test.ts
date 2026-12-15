@@ -23,6 +23,19 @@ describe('the HTTP lens repository', () => {
     expect(calls[0].path).toBe('/brain/data/v1/me/alerts/recipients?widget=w-coll-project&slice=Any%20project');
   });
 
+  it('asks what a new task on a figure starts from, and for the week', async () => {
+    const { calls, fetcher } = fake(() => json({}));
+    const r = createHttpDataRepositories({ fetcher });
+    await r.lens.taskDraft('COLLECTIONS_VS_PLAN', 'Treppan Tower', 's1');
+    await r.lens.taskDraft('FREE_CASH', 'Group');
+    await r.lens.monday();
+    expect(calls.map((c) => c.path)).toEqual([
+      '/brain/data/v1/tracked-tasks/suggest?kpi=COLLECTIONS_VS_PLAN&slice=Treppan%20Tower&signal=s1',
+      '/brain/data/v1/tracked-tasks/suggest?kpi=FREE_CASH&slice=Group',
+      '/brain/data/v1/signals/monday',
+    ]);
+  });
+
   it('reads and writes the person’s own lens subscriptions under /me', async () => {
     const { calls, fetcher } = fake(() => json({ items: [] }));
     const r = createHttpDataRepositories({ fetcher });

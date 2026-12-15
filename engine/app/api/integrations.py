@@ -18,6 +18,7 @@ from app.db import all_rows, engine, json_param, one
 from app.errors import ServiceError
 from app.identity import current_user
 from app.jobs import submit
+from app.platform import audit
 from app.platform.access import part
 from app.platform.routes import declare
 
@@ -58,6 +59,10 @@ class ConnectionPatch(Strict):
     enabled: bool | None = None
 
 
+def stored_row(conn, connection_id):
+    return one("SELECT * FROM ops.connections WHERE id=:id", {"id": connection_id}, conn)
+
+
 def require_admin():
     """Connections need the `sources` part (Brain's data.connections:manage); the route
     declarations check it too."""
@@ -78,6 +83,12 @@ def public(row):
     return {**{k: row[k] for k in PUBLIC}, "connector_name": spec.get("name"),
             "vendor": spec.get("vendor"), "group": spec.get("group"),
             "syncs": spec.get("syncs", False)}
+
+
+def audited(row):
+    """What the audit keeps of a connection: which secrets are set, never their values."""
+    return {k: row[k] for k in ("name", "connector", "settings", "secret_fields", "datasets",
+                                "schedule", "schedule_time", "enabled")}
 
 
 def secret_names(connector):
@@ -130,6 +141,8 @@ def create_connection(body: ConnectionIn):
                  "e": body.enabled,
                  "next": connectors.next_run(body.schedule, body.schedule_time)
                  if body.enabled else None, "u": current_user()})
+            audit.record(conn, "connection.created", "connection", identifier,
+                         after=audited(stored_row(conn, identifier)))
     except IntegrityError:
         raise ServiceError("duplicate_name", "A connection with that name exists.", 409)
     return public(connectors.load_connection(identifier))
@@ -177,6 +190,10 @@ def update_connection(connection_id: UUID, body: ConnectionPatch):
                  "f": json_param(sorted(stored)), "d": json_param(datasets), "sch": schedule,
                  "t": at, "e": enabled,
                  "next": connectors.next_run(schedule, at) if enabled else None})
+            sent = sorted({*(k for k, v in body.secrets.items() if v), *body.clear_secrets})
+            audit.record(conn, "connection.updated", "connection", connection_id,
+                         before=audited(row), after=dict(audited(stored_row(conn, connection_id)),
+                                                         secrets_changed=sent))
     except IntegrityError:
         raise ServiceError("duplicate_name", "A connection with that name exists.", 409)
     return public(connectors.load_connection(connection_id))
@@ -185,8 +202,9 @@ def update_connection(connection_id: UUID, body: ConnectionPatch):
 @router.delete("/integrations/connections/{connection_id}", status_code=204)
 def delete_connection(connection_id: UUID):
     require_admin()
-    connectors.load_connection(connection_id)
+    row = connectors.load_connection(connection_id)
     with engine().begin() as conn:
+        audit.record(conn, "connection.deleted", "connection", connection_id, before=audited(row))
         conn.execute(text("DELETE FROM ops.connections WHERE id=:id"), {"id": connection_id})
     return Response(status_code=204)
 

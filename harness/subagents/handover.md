@@ -32,3 +32,6 @@ Make the repository something GYTWorkz's two engineers and Fakhruddin's administ
 4. **READMEs:** root, `engine/`, `web/`, `brain-side/`: what it is, how to run it, how to test it.
 
 Write for a reader who was not here. State what was run. Do not describe as working anything you did not see work.
+
+## Left over from earlier waves
+- Your lines in `harness/memory/leftovers.md`.

@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.db import all_rows, analytics_connection, engine, json_param, one
 from app.domain import model_for
 from app.identity import personas
-from app.modules.figures.domains import domains_of_measures, reading_scope, rows_open
+from app.modules.figures.domains import domains_of_measures, reading_scope, rows_open, tracked_opens
 from app.platform.actor import (
     acting_as,
     current_actor,
@@ -96,13 +96,14 @@ def figure_level(task, pub):
     """How the current actor may see a task's figure: `view` on its domain over its rows;
     `tracked` (its value when raised, now, and the target) when they own, raised or watch the
     task and the domain is open to them at Tracked; or None. The task is what ties them to a
-    tracked figure, so it may lie outside the rows they hold."""
+    tracked figure; it opens nothing outside the rows they hold (`tracked_opens`, shared with the
+    figures service)."""
     actor = current_actor()
     domains, rows = domains_of_measures([task["measure_id"]]), place_of(pub, task["request"])
     if scope_covers(rows_open(actor, domains), rows):
         level = "view"
-    elif actor.id in (task["created_by"], task["owner_id"], *task["watchers"]) and \
-            rows_open(actor, domains, "tracked") != ():
+    elif tracked_opens(actor, domains, rows,
+                       actor.id in (task["created_by"], task["owner_id"], *task["watchers"])):
         level = "tracked"
     else:
         return None

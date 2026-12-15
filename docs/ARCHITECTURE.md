@@ -115,7 +115,7 @@ views show a row when any grant covers it. The setting passed to the views is `s
 | Level | The person may |
 |---|---|
 | `none` | Nothing |
-| `tracked` | See only a figure tied to a task they own, raised or watch: its value when raised, now, and the target |
+| `tracked` | See only a figure tied to a task they own, raised or watch: its value when raised, now, and the target. The task never opens a figure outside the rows their role covers |
 | `view` | See the domain's figures within their scope |
 | `export` | View, and export or download transactions |
 

@@ -511,14 +511,34 @@ def clear_review_cache():
     _review_flags.cache_clear()
 
 
+@lru_cache(maxsize=32)
+def _meanings(semantic_version):
+    """What each KPI of a version means, without what may change and leave it the same KPI."""
+    return {k: {f: v for f, v in m.items() if f not in ("signoff", "owner", "label")}
+            for k, m in model_for(semantic_version).measures.items()}
+
+
+def signed_off(pub):
+    """The KPIs finance has signed off in Admin. A sign-off is of a meaning: it lapses when the
+    KPI's definition is no longer the one that was signed."""
+    rows = all_rows("""SELECT s.kpi, p.semantic_version FROM di.admin_kpi_signoffs s
+        JOIN ops.publications p ON p.id::text=s.load_id WHERE s.withdrawn_at IS NULL""")
+    now = _meanings(pub["semantic_version"]) if rows else {}
+    return {r["kpi"] for r in rows if r["kpi"] in now and (
+        r["semantic_version"] == pub["semantic_version"]
+        or _meanings(r["semantic_version"]).get(r["kpi"]) == now[r["kpi"]])}
+
+
 def measure_states(pub):
-    """Sign-off state of every KPI on this load: its own state, or under review."""
+    """Sign-off state of every KPI on this load: under review when it does not reconcile, else
+    certified once finance has signed it off, else its own state."""
     model = model_for(pub["semantic_version"])
-    flags = _review_flags(str(pub["batch_id"]))
+    flags, signed = _review_flags(str(pub["batch_id"])), signed_off(pub)
     states = {}
     for measure_id, measure in model.measures.items():
         reasons = flags.get(measure_id, [])
-        state = "under_review" if reasons else measure.get("signoff", "reconciled")
+        state = ("under_review" if reasons else "certified" if measure_id in signed
+                 else measure.get("signoff", "reconciled"))
         states[measure_id] = {"state": state, "label": SIGNOFF_LABELS[state], "reasons": reasons,
                               "owner": measure["owner"],
                               "reconciles_to": measure["reconciles_to"]}

@@ -31,3 +31,6 @@ the sample ledger instead.
 
 Also: `deploy/scripts/smoke.sh` (stack up, signed in, one figure read, one write and its audit entry), the app at phone
 width on every page, and both themes.
+
+## Left over from earlier waves
+- Your lines in `harness/memory/leftovers.md`.

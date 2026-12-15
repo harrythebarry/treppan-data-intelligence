@@ -7,8 +7,8 @@ import { useToast } from '../common/toast';
 import { useRepos } from '../context';
 import { dataPaths } from '../paths';
 import { useDataResource, usePeople } from '../useData';
-import { fmt } from '../widgets/format';
-import { draftTitle, validateRaiseTask, type RaiseTaskErrors } from './raiseTask';
+import { fromInput, toInput, unitWord } from '../lens/goal';
+import { dateInput, draftTitle, ownerOptions, placeWords, validateRaiseTask, type RaiseTaskErrors } from './raiseTask';
 import type { SheetRequest } from './useSheets';
 
 type Req = Extract<SheetRequest, { type: 'raiseTask' }>;
@@ -16,8 +16,10 @@ type Req = Extract<SheetRequest, { type: 'raiseTask' }>;
 const FIGURE_SOURCES: Source[] = [{ kind: 'figure', label: 'The figure' }];
 
 /**
- * Raise a Brain task from a figure. It first offers open tasks on the same figure and slice ("Watch it instead");
- * the title carries no figure; a target is required; "how we will know it is done" is drafted, or taken from a playbook.
+ * Raise a Brain task from a figure (or from a signal on it). It first offers open tasks on the same figure and slice
+ * ("Watch it instead"), and suggests the project, work area, owner and, where one exists, the target. The title
+ * carries no figure; a target and a due date are required; "how we will know it is done" is drafted, or taken from a
+ * playbook.
  */
 export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: () => void }) {
   const repos = useRepos();
@@ -27,20 +29,28 @@ export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: ()
   const w = useDataResource(`widget:${request.widget}`, () => repos.figures.widget(request.widget));
   const kpis = useDataResource('kpis', () => repos.figures.kpis());
   const kpi = kpis.data?.find((k) => k.id === w.data?.kpi);
-  const open = useDataResource(w.data ? `evidence:on-figure:${w.data.kpi}:${slice}` : null, () => repos.evidence.tasksOnFigure(w.data?.kpi ?? '', slice));
+  const draft = useDataResource(w.data ? `evidence:task-draft:${w.data.kpi}:${slice}:${request.signal ?? ''}` : null, () => repos.lens.taskDraft(w.data?.kpi ?? '', slice, request.signal));
   const playbooks = useDataResource('evidence:playbooks', () => repos.evidence.playbooks());
-  const [edits, setEdits] = useState<Partial<{ title: string; where: string; owner: string; target: string; due: string; what: string; playbook: string }>>({});
+  const [edits, setEdits] = useState<Partial<{ title: string; project: string; area: string; owner: string; target: string; due: string; what: string; playbook: string }>>({});
   const [errors, setErrors] = useState<RaiseTaskErrors>({});
   const [busy, setBusy] = useState(false);
 
   const pb = playbooks.data?.find((p) => p.id === edits.playbook);
+  const unit = kpi?.unit ?? 'count';
+  const d = draft.data;
+  const on = d?.slice ?? slice;
+  const project = edits.project ?? d?.project ?? '';
+  const areas = d?.projects.find((p) => p.id === project)?.areas ?? [];
+  const owners = ownerOptions(d, people);
+  const suggested = d?.target ?? kpi?.target;
   const f = {
-    title: edits.title ?? (kpi ? draftTitle(kpi, slice) : ''),
-    where: edits.where ?? (slice === 'Group' ? 'Finance operations' : `${slice} › Sales and collections`),
-    owner: edits.owner ?? people.find((p) => p.id !== 'rania')?.id ?? '',
-    target: edits.target ?? (kpi?.target !== undefined ? String(kpi.target) : ''),
-    due: edits.due ?? '',
-    what: edits.what ?? pb?.what ?? (kpi ? `${kpi.label} on ${slice === 'Group' ? 'the group' : slice} reaches its target.` : ''),
+    title: edits.title ?? d?.title ?? (kpi && draft.error ? draftTitle(kpi, slice) : ''),
+    project,
+    area: edits.area ?? (project === d?.project ? (d?.workArea ?? '') : ''),
+    owner: edits.owner ?? d?.owner ?? owners[0]?.value ?? '',
+    target: edits.target ?? toInput(suggested, unit),
+    due: edits.due ?? dateInput(14),
+    what: edits.what ?? pb?.what ?? (kpi ? `${kpi.label} on ${on === 'Group' ? 'the group' : on} reaches its target.` : ''),
   };
   const where: Source[] = pb?.where ?? FIGURE_SOURCES;
   const set = (k: keyof typeof edits, v: string) => setEdits((e) => ({ ...e, [k]: v }));
@@ -55,22 +65,27 @@ export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: ()
     }
   };
   const create = async () => {
-    const errs = validateRaiseTask(f);
+    const errs = validateRaiseTask(f, unit);
     setErrors(errs);
-    if (Object.keys(errs).length || !w.data) return;
+    const target = fromInput(f.target, unit);
+    if (Object.keys(errs).length || !w.data || target === undefined) return;
     setBusy(true);
     try {
       const t = await repos.evidence.raiseTask({
         title: f.title.trim(),
         kpi: w.data.kpi,
-        slice,
-        where: f.where,
+        slice: on,
+        where: placeWords(d, f.project, f.area),
+        ...(f.project ? { project: f.project } : {}),
+        ...(f.area ? { workArea: f.area } : {}),
         owner: f.owner,
-        target: Number(f.target.replace(/[%,\s]/g, '')),
-        due: f.due || 'No date',
+        target,
+        ...(d ? { direction: d.direction } : {}),
+        due: f.due,
         evidence: { what: f.what.trim(), where, draftedFrom: pb ? 'playbook' : 'figure' },
         ...(pb ? { playbook: pb.id } : {}),
         ...(request.room ? { room: request.room } : {}),
+        ...(request.signal ? { signal: request.signal } : {}),
       });
       toast.show(`Task ${t.id} created in Brain`, { link: { label: 'Tracked tasks', to: dataPaths.tracked } });
       onClose();
@@ -89,7 +104,7 @@ export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: ()
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !kpi} onClick={() => void create()}>
+          <Button variant="primary" disabled={busy || !kpi || (!d && !draft.error)} onClick={() => void create()}>
             Create in Brain
           </Button>
         </>
@@ -97,8 +112,8 @@ export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: ()
     >
       <div className="di-hint">
         <span className="di-small">Open tasks on the same figure and slice</span>
-        {open.data?.length ? (
-          open.data.map((t) => (
+        {d?.open.length ? (
+          d.open.map((t) => (
             <span key={t.id} className="di-row center tight" style={{ flexWrap: 'nowrap' }}>
               <span className="di-small di-muted">{t.id}</span>
               <span className="di-grow di-small">{t.title}</span>
@@ -108,15 +123,21 @@ export function RaiseTaskSheet({ request, onClose }: { request: Req; onClose: ()
             </span>
           ))
         ) : (
-          <span className="di-small di-muted">{open.loading ? 'Looking…' : 'None. A new task is the right call.'}</span>
+          <span className="di-small di-muted">{d ? 'None. A new task is the right call.' : draft.error ? 'The open tasks could not be read just now.' : 'Looking…'}</span>
         )}
       </div>
       <TextField label="Title (names and direction, never a figure)" value={f.title} onChange={(e) => set('title', e.target.value)} error={errors.title} />
       <div className="di-grid di-g-2">
-        <TextField label="Where" value={f.where} onChange={(e) => set('where', e.target.value)} />
-        <SelectField label="Owner" value={f.owner} onChange={(e) => set('owner', e.target.value)} options={people.map((p) => ({ value: p.id, label: p.name }))} />
-        <TextField label={`Target${kpi ? ` (${kpi.unit === 'pct' ? '%' : kpi.unit === 'aed' ? 'AED' : kpi.unit})` : ''}`} inputMode="decimal" value={f.target} onChange={(e) => set('target', e.target.value)} placeholder="Required" error={errors.target} hint={kpi?.target !== undefined ? `The KPI’s target is ${fmt(kpi.target, kpi.unit)}` : undefined} />
-        <TextField label="Due" value={f.due} onChange={(e) => set('due', e.target.value)} placeholder="For example 12 Dec" />
+        <SelectField
+          label="Project"
+          value={f.project}
+          onChange={(e) => setEdits((x) => ({ ...x, project: e.target.value, area: undefined }))}
+          options={d?.projects.length ? d.projects.map((p) => ({ value: p.id, label: p.name })) : [{ value: '', label: 'Brain chooses the project' }]}
+        />
+        <SelectField label="Work area" value={f.area} disabled={!areas.length} onChange={(e) => set('area', e.target.value)} options={[{ value: '', label: areas.length ? 'No work area' : 'This project has none' }, ...areas.map((x) => ({ value: x.id, label: x.name }))]} />
+        <SelectField label="Owner" value={f.owner} onChange={(e) => set('owner', e.target.value)} options={owners} hint="They see the figure on the task only where their access covers it." />
+        <TextField type="date" label="Due" value={f.due} min={dateInput(0)} onChange={(e) => set('due', e.target.value)} error={errors.due} />
+        <TextField label={`Target${kpi ? ` (${unitWord(unit)})` : ''}`} inputMode="decimal" value={f.target} onChange={(e) => set('target', e.target.value)} placeholder="Required" error={errors.target} hint={suggested !== undefined ? (request.signal ? 'From the line the signal crossed.' : 'From the plan or the objective on this figure.') : 'No plan or objective holds this figure: say where it should be.'} />
       </div>
       <div className="di-box pad">
         <h3>How we will know it is done (drafted, editable)</h3>

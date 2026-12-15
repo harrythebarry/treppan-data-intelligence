@@ -113,3 +113,16 @@ export function inputOf(d: LensDraft, kpi: Kpi, existing?: Lens): LensCreate {
     owner: d.owner,
   };
 }
+
+/** The line a lens started from a figure holds it to: its target on its good side, else not rising for a figure that should stay low. */
+export function startGoal(kpi: Pick<Kpi, 'target' | 'up' | 'unit'>): Pick<LensDraft, 'op' | 'value'> {
+  return !kpi.up && kpi.target === undefined ? { op: 'norise', value: '' } : goalForKpi(kpi);
+}
+
+/** The objective in words, saying exactly what the goal checks (the number itself stays in the goal). */
+export function objectiveFor(label: string, op: LensGoalOp, slice: Slice): string {
+  const of = `Every ${slice === 'company' ? 'company' : 'project'}’s ${label.toLowerCase()}`;
+  if (op === 'min') return `${of} stays at or above its line`;
+  if (op === 'max') return `${of} stays at or below its line`;
+  return op === 'norise' ? `${of} does not rise three months running` : `The records behind ${label.toLowerCase()} pass their checks`;
+}

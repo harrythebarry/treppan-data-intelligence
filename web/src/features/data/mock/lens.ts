@@ -1,8 +1,9 @@
-import { hasFigure, sees as accessSees } from '../access';
+import { hasFigure, sees as accessSees, withoutFigures } from '../access';
 import { DataError } from '../errors';
 import { defaultGoal, goalHasLine, goalHolds, goalProblem, HANDLED_SIGNAL_STATES, reopenedState, signalMoves, type LensRepository } from '../lens.repository';
 import type { Alert, Id, Lens, LensCreate, LensGoal, LensPatch, LensSubscription, MyAccess, Signal, SignalEvent, Watch } from '../types';
 import { OPEN_SIGNAL_STATES } from '../types';
+import { isClosed } from '../evidence.gate';
 import { widgetOf } from './figures';
 import * as S from './seed';
 import { live, type MockStore } from './store';
@@ -246,6 +247,42 @@ export function createMockLensRepository(store: MockStore): LensRepository {
         return signalState(id, 'snooze', { snoozedUntil: until });
       }),
     reopen: (id) => store.write(() => signalState(id, 'reopen')),
+    monday: () =>
+      store.read(() => {
+        gate();
+        const week = store.now() - 7 * DAY;
+        const readable = store.signals.filter(visibleSignal);
+        const last = (s: Signal) => [...(s.history ?? [])].reverse().find((e) => Date.parse(e.at) >= week && e.at <= store.iso());
+        return {
+          load: S.LOAD,
+          moved: readable.filter((s) => last(s) || Date.parse(s.since) >= week).map((s) => ({ signal: s.id, kpi: s.kpi, slice: s.slice, headline: s.headline, change: last(s)?.action ?? ('opened' as const) })),
+          signals: readable.filter((s) => OPEN_SIGNAL_STATES.includes(s.state)).sort((a, b) => b.severity - a.severity).map(cut),
+          tasks: store.tasks.filter((t) => t.state === 'awaiting_evidence').map((t) => (store.sees(t.kpi, t.slice) ? t : { ...t, atRaise: undefined, now: undefined, target: undefined })),
+        };
+      }),
+    taskDraft: (kpi, slice, signalId) =>
+      store.read(() => {
+        const s = signalId ? signal(signalId) : undefined;
+        const def = store.kpi(s?.kpi ?? kpi);
+        const on = s?.slice ?? slice;
+        store.assertSees(def.id, on);
+        const target = s?.objective !== undefined && !s.measure ? s.objective : store.sees(def.id, on) ? S.KPI_SEED.find((k) => k.id === def.id)?.target : undefined;
+        const area = { id: 'sales-collections', name: 'Sales and collections' };
+        const owners = S.PEOPLE.filter((p) => p.id !== store.me && personSees(p.id, def.id, on)).map((p) => p.id);
+        return {
+          kpi: def.id,
+          slice: on,
+          open: store.tasks.filter((t) => t.kpi === def.id && t.slice === on && !isClosed(t.state)),
+          owners,
+          ...(owners.length ? { owner: owners[0] } : {}),
+          projects: on === 'Group' ? [{ id: 'finance-operations', name: 'Finance operations', areas: [] }] : [{ id: `project-${on}`, name: on, areas: [area] }, { id: 'finance-operations', name: 'Finance operations', areas: [] }],
+          project: on === 'Group' ? 'finance-operations' : `project-${on}`,
+          ...(on === 'Group' ? {} : { workArea: area.id }),
+          direction: def.up ? ('min' as const) : ('max' as const),
+          title: withoutFigures(`${def.up ? 'Raise' : 'Bring down'} ${def.label.toLowerCase()} on ${on === 'Group' ? 'the group' : on} to its target`),
+          ...(target !== undefined ? { target } : {}),
+        };
+      }),
 
     /* Subscriptions are per person (`/me/lens-subscriptions`): each read and write is the reader's own. */
     subscriptions: () => store.read((): LensSubscription[] => (lensOn() ? store.subscriptions.filter((s) => s.owner === store.me).map(({ lens: l, widget }) => ({ lens: l, widget })) : [])),

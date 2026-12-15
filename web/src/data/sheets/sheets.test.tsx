@@ -37,15 +37,33 @@ describe('the shared sheets', () => {
   });
 
   it('sets an alert from a widget, and the widget then says Alert on', async () => {
-    const { app } = await mountDataApp('/data');
+    const { app, repos } = await mountDataApp('/data');
     const sheet = await openFromMenu(app, 'Free cash', /^Set an alert/);
     await click(byText(sheet, 'button', 'Save alert'));
     expect(sheet.textContent).toContain('Give the value as a number.');
-    await type(byText(sheet, 'label', /^Value/)!.querySelector('input')!, '150000000');
+    await type(byText(sheet, 'label', /^Value/)!.querySelector('input')!, '150');
     await click(byText(sheet, 'button', 'Save alert'));
     await settle();
+    expect((await repos.lens.alerts()).find((a) => a.widget === 'w-free-cash' || a.kpi === 'FREE_CASH')?.value).toBe(150e6); // typed in millions
     const tile = app.querySelector('[aria-label="Free cash"]');
     expect(tile?.textContent).toContain('Alert on');
+  });
+
+  it('makes a lens whose sentence says what it checks, and asks for a line where one is needed', async () => {
+    const { app, repos } = await mountDataApp('/data');
+    const sheet = await openFromMenu(app, 'Free cash', /^Watch with a lens/);
+    const field = (label: RegExp) => byText(sheet, 'label', label)!.querySelector<HTMLInputElement>('input, select')!;
+    expect(field(/^Holds when/).value).toBe('min');
+    expect(field(/^Objective/).value).toBe('Every project’s free cash stays at or above its line');
+    const before = (await repos.lens.lenses()).length;
+    await click(byText(sheet, 'button', 'Create lens'));
+    expect(sheet.textContent).toContain('Give the line as a number.');
+    expect(await repos.lens.lenses()).toHaveLength(before);
+    await type(field(/^Line/), '150');
+    await click(byText(sheet, 'button', 'Create lens'));
+    await settle();
+    const made = (await repos.lens.lenses()).find((l) => l.name === 'Free cash: threshold');
+    expect(made).toMatchObject({ kpi: 'FREE_CASH', goal: { op: 'min', value: 150e6 }, rule: { threshold: 150e6 } });
   });
 
   it('answers a question with a labelled card', async () => {

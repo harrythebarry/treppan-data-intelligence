@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DOMAINS, type EffectiveAccess } from '../../features/data/types';
+import '../styles/boards.css';
+import { HandOverCard } from '../boards/HandOverCard';
+import { useExtended } from '../boards/useExtended';
 import { Button } from '../common/Button';
 import { SelectField } from '../common/Field';
 import { Tag } from '../common/Tag';
@@ -26,6 +29,7 @@ function places(opens: EffectiveAccess['opens'], d: keyof NonNullable<EffectiveA
 export function PeoplePage() {
   usePageTitle('Effective access');
   const { access } = useRepos();
+  const boards = useExtended();
   const { people } = usePeople();
   const { personas, setPersona, canPreview } = usePersona();
   const navigate = useNavigate();
@@ -116,6 +120,7 @@ export function PeoplePage() {
               </section>
             </>
           )}
+          {boards ? <HandOverCard x={boards} /> : null}
         </div>
       </main>
     </>

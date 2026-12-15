@@ -25,7 +25,7 @@ export interface LensOnKpiProps {
  */
 export function LensOnKpi({ kpi, figure, goal, verdict, slice, variant = 'card', caption }: LensOnKpiProps) {
   const d = deltaOf(figure, kpi.unit, kpi.up);
-  const months = monthLabels(figure.trend.length, figure.load.at);
+  const months = monthLabels(figure.trend.length, figure.load.asOf ?? figure.load.at);
   const n = breachCount(goal, figure.trend);
   return (
     <figure className={`di-lz ${variant}`} data-kpi={kpi.id} data-verdict={verdict ?? undefined}>

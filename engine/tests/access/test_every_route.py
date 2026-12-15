@@ -16,6 +16,7 @@ from sqlalchemy import text
 
 from app.db import engine, json_param
 from tests.access.conftest import as_brain
+from tests.access.routes import MODULES
 
 D, V = "/api/data/v1", "/api/v1"
 ME = "yousef"
@@ -162,6 +163,10 @@ ROUTES = {
     ("POST", V + "/integrations/connections/{connection_id}/sync"): "queues a job",
     ("POST", V + "/integrations/connections/{connection_id}/test"): "connection state",
 }
+# A module's own routes: tests/access/routes/<module>.py, see its __init__.
+for _module in MODULES:
+    assert not set(_module.ROUTES) & set(ROUTES), f"{_module.__name__} lists a route twice"
+    ROUTES.update(_module.ROUTES)
 FIGURES = [key for key, how in ROUTES.items() if isinstance(how, dict)]
 
 
@@ -291,6 +296,9 @@ def stored(client, loads):
                       '{}',CAST(:s AS jsonb),now()
                FROM ops.publications p JOIN ops.batches b ON b.id=p.batch_id WHERE p.id=:p""",
             s=json_param({"signals": int(PLANTED), "findings": int(PLANTED)}))
+        for module in MODULES:
+            if hasattr(module, "store"):
+                ids.update(module.store(conn, owner=ME, planted=PLANTED, publication_id=pub))
     return ids
 
 
@@ -347,7 +355,8 @@ SHOWS = [("POST", V + "/metrics/query"), ("POST", V + "/drill"), ("GET", V + "/c
          ("GET", V + "/jobs/{job_id}"), ("GET", V + "/queries/{query_id}"),
          ("GET", V + "/messages/{message_id}"), ("GET", V + "/briefs/today"),
          ("GET", V + "/reports/{report_id}"), ("GET", V + "/dashboards/{dashboard_id}"),
-         ("GET", D + "/figures"), ("GET", D + "/figures/transactions"), ("GET", V + "/pins")]
+         ("GET", D + "/figures"), ("GET", D + "/figures/transactions"), ("GET", V + "/pins"),
+         *(route for module in MODULES for route in getattr(module, "SHOWS", []))]
 
 
 @pytest.mark.parametrize("route", SHOWS, ids=lambda r: f"{r[0]} {r[1]}")

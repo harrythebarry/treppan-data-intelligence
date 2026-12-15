@@ -5,6 +5,7 @@ wave: 3
 model: opus
 depends_on: [figures-access]
 owns:
+  - engine/tests/access/routes/evidence*.py
   - engine/app/modules/evidence/**
   - engine/migrations/versions/*evidence*
   - engine/tests/evidence/**
@@ -49,3 +50,12 @@ from a case, figure, decision or tracked task (the engine's PDF export path), cu
 - An evidence pack opens as a PDF with the case's sources.
 - The context around a figure lists nothing its viewer could not open.
 - A verdict is decided by code. A test proves the model's text cannot change it.
+
+## Shared pieces to use (built in the first half of wave 3)
+- `harness/memory/tasks-api.md` (raise and read tasks), `harness/memory/boards-api.md` (boards and tiles), and the last
+  section of `harness/memory/kernel-api.md`: background jobs, work on the clock, tiles of your own, and the route list.
+- A task or a membership never opens a figure outside the rows the person's role covers (docs/ARCHITECTURE.md section 4).
+- A validation error never repeats what was sent, and nothing that could be a secret goes in the audit.
+- A pack is an export: closed items read "Outside your export access", and it names the businesses it covers
+  (`app/reports.py`, `covers_text`). Prove one in the worker, which is a separate process.
+- Your lines in `harness/memory/leftovers.md`.

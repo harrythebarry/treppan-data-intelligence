@@ -1,5 +1,5 @@
 import type { LensRepository } from '../lens.repository';
-import type { Alert, Lens, LensSubscription, Signal, SoftDeleted, Watch } from '../types';
+import type { Alert, Lens, LensSubscription, MondayReview, Signal, SoftDeleted, TaskDraft, Watch } from '../types';
 import { DATA_BASE, seg, type DataHttp } from './request';
 
 /** Data Lens: lenses and signals on the data engine; alerts, watches and subscriptions on Brain (architecture 5.2). */
@@ -26,6 +26,9 @@ export function createHttpLensRepository(http: DataHttp): LensRepository {
     dismiss: (id, reason) => http.call<Signal>('POST', `${s(id)}:dismiss`, { body: { reason } }),
     snooze: (id, until) => http.call<Signal>('POST', `${s(id)}:snooze`, { body: { until } }),
     reopen: (id) => http.call<Signal>('POST', `${s(id)}:reopen`),
+
+    monday: () => http.call<MondayReview>('GET', `${DATA_BASE}/signals/monday`),
+    taskDraft: (kpi, slice, signal) => http.call<TaskDraft>('GET', `${DATA_BASE}/tracked-tasks/suggest`, { query: { kpi, slice, signal } }),
 
     subscriptions: () => http.all<LensSubscription>(`${DATA_BASE}/me/lens-subscriptions`),
     subscribe: (lens, widget) => http.call<LensSubscription>('POST', `${DATA_BASE}/me/lens-subscriptions`, { body: { lens, widget } }),

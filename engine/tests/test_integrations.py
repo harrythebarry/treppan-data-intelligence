@@ -1,12 +1,12 @@
 """The data-integration portal: who may use it, secrets, tests, syncs and schedules."""
 
+import json
 from datetime import datetime, timezone
 
 import pytest
 from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
 
 from app.jobs import claim, get_job
 from app.worker import handle
@@ -69,14 +69,50 @@ def test_an_extract_folder_tests_and_syncs_through_the_pipeline(client, database
     assert failed["status"] == "failed" and "does not exist" in failed["summary"]
 
 
-def test_secrets_are_encrypted_and_never_returned(client):
+class FakePostgres:
+    """`psycopg.connect` as a server that wants one password: what the test proves about secrets
+    does not depend on how the machine's own PostgreSQL is set up."""
+
+    def __init__(self, password):
+        self.password, self.calls = password, []
+
+    def connect(self, **kwargs):
+        import psycopg
+
+        self.calls.append({k: v for k, v in kwargs.items() if k != "password"})
+        if kwargs.get("password") != self.password:
+            raise psycopg.OperationalError("password authentication failed for user")
+
+        class Session:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def execute(self, sql):
+                class Row:
+                    def fetchone(self):
+                        return ("17.0",)
+
+                return Row()
+
+        return Session()
+
+
+def test_secrets_are_encrypted_and_never_returned(client, monkeypatch):
+    import psycopg
+
     from app.config import settings
 
-    url = make_url(settings().database_url.get_secret_value())
-    base = {"engine": "postgresql", "host": url.host, "port": url.port or 5432,
-            "database": url.database, "username": url.username}
+    password = "Tr3ppan-test-only-9f2c"
+    server = FakePostgres(password)
+    monkeypatch.setattr(psycopg, "connect", server.connect)
+    monkeypatch.setattr(settings(), "connector_allowed_hosts", ["127.0.0.1"])
+    base = {"engine": "postgresql", "host": "127.0.0.1", "port": 5432,
+            "database": "reporting", "username": "reader"}
     made = create(client, name="Reporting replica", connector="relational_db", settings=base,
-                  secrets={"password": url.password},
+                  secrets={"password": password},
                   datasets=[{"dataset": "gl_entries", "source": "finance.gl_lines",
                              "columns": {"entry_id": "line_id", "debit_aed": "dr"}}])
     assert "secrets" not in made and made["secret_fields"] == ["password"]
@@ -86,7 +122,7 @@ def test_secrets_are_encrypted_and_never_returned(client):
     with engine("admin").connect() as conn:
         stored = conn.execute(text("SELECT secrets FROM ops.connections WHERE id=:id"),
                               {"id": made["id"]}).scalar_one()
-    assert url.password.encode() not in bytes(stored)
+    assert password.encode() not in bytes(stored)
 
     signed_in = client.post(f"{P}/connections/{made['id']}/test", headers=ADMIN).json()
     assert signed_in["status"] == "ok" and signed_in["summary"].startswith("Signed in to PostgreSQL")
@@ -97,7 +133,15 @@ def test_secrets_are_encrypted_and_never_returned(client):
     kept = client.patch(f"{P}/connections/{made['id']}", json={"name": "Reporting replica 2"},
                         headers=ADMIN).json()
     assert kept["secret_fields"] == ["password"]  # an edit without secrets keeps them
+    for text_ in (client.get(f"{P}/connections", headers=ADMIN).text,
+                  client.get(f"{P}/connections/{made['id']}", headers=ADMIN).text,
+                  json.dumps(refused), json.dumps(signed_in)):
+        assert password not in text_ and "wrong" not in text_.replace("wrong password", "")
 
+    with monkeypatch.context() as unlisted:
+        unlisted.setattr(settings(), "connector_allowed_hosts", [])
+        assert "not on the list" in client.post(f"{P}/connections/{made['id']}/test",
+                                                headers=ADMIN).json()["summary"]
     erp = create(client, name="Oracle EBS", connector="oracle_ebs",
                  settings={"host": "127.0.0.1", "port": 1, "service_name": "EBSPROD",
                            "username": "apps_ro"}, secrets={"password": "x"})
@@ -146,7 +190,7 @@ def test_a_due_schedule_queues_one_sync(client, database):
                                     WHERE kind='connection_sync'""")).mappings().all()
         later = conn.execute(text("SELECT next_run_at FROM ops.connections WHERE id=:id"),
                              {"id": made["id"]}).scalar_one()
-    assert len(jobs) == 1 and jobs[0]["user_id"] == "data_admin"
+    assert len(jobs) == 1 and jobs[0]["user_id"] == "system:schedule"
     assert jobs[0]["payload"]["trigger"] == "schedule"
     assert later > datetime.now(timezone.utc)  # moved on to the next day
     assert next_run("manual", "06:00") is None
@@ -225,3 +269,35 @@ def test_sftp_syncs_collect_loads_and_statements(client, database, monkeypatch, 
     assert run_sync(client, bank["id"])["summary"].startswith("0 new statement files")
     detail = client.get(f"{P}/connections/{bank['id']}", headers=ADMIN).json()
     assert detail["status"] == "attention"  # collected, not yet bank lines
+
+
+def test_a_secret_sent_in_the_wrong_shape_is_not_echoed(client):
+    body = {"name": "x", "connector": "sftp_extracts", "secrets": {"password": 987654321}}
+    refused = client.post(P + "/connections", json=body, headers=ADMIN)
+    assert refused.status_code == 422 and "987654321" not in refused.text
+    assert refused.json()["detail"][0]["loc"][-1] == "password"
+
+
+def test_a_password_inside_an_address_is_refused_when_saved(client):
+    refused = client.post(P + "/connections", headers=ADMIN, json={
+        "name": "x", "connector": "rest_api", "settings": {"base_url": "https://u:hunter2hunter2@api.example.ae"}})
+    assert refused.status_code == 422 and "user name or password" in refused.text
+    assert "hunter2hunter2" not in refused.text
+
+
+def test_every_change_of_a_connection_is_audited_without_its_secrets(client):
+    from app.db import all_rows
+
+    made = create(client, name="Audited", connector="sftp_extracts",
+                  settings={"host": "sftp.example.ae", "username": "u", "remote_path": "/out"},
+                  secrets={"password": "hunter2hunter2"})
+    path = f"{P}/connections/{made['id']}"
+    assert client.patch(path, json={"name": "Audited twice", "secrets": {"password": "hunter3hunter3"}},
+                        headers=ADMIN).status_code == 200
+    assert client.delete(path, headers=ADMIN).status_code == 204
+    rows = all_rows("SELECT * FROM di.audit WHERE object_type='connection' AND object_id=:i ORDER BY id",
+                    {"i": made["id"]})
+    assert [r["action"] for r in rows] == ["connection.created", "connection.updated", "connection.deleted"]
+    assert rows[1]["before"]["name"] == "Audited" and rows[1]["after"]["name"] == "Audited twice"
+    assert rows[1]["after"]["secrets_changed"] == ["password"]
+    assert "hunter" not in json.dumps(rows, default=str) and {r["actor"] for r in rows} == {"data_admin"}

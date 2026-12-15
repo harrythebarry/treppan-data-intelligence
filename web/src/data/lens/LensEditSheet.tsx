@@ -39,6 +39,8 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
   const numeric = d.op === 'min' || d.op === 'max';
   const owners = [...new Set([...(kpis.data ?? []).map((k) => k.owner), 'Data administrator', ...(me ? [me.name] : []), d.owner].filter(Boolean))];
   /** Signals still in hand keep the lens on its KPI (the repository refuses the change too). */
+  /** A lens that came with the product: what it checks is fixed; its name, audience and escalation can change. */
+  const shipped = !!lens?.shipped;
   const kpiLocked = !!lens && (signals.data ?? []).some((s) => s.lens === lens.id && isInHand(s));
   const set = (patch: Partial<LensDraft>) => {
     setEdits((e) => ({ ...e, ...patch }));
@@ -54,20 +56,21 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
 
   const save = async () => {
     const errs = validateLens(d, kpi);
+    if (shipped) for (const k of ['kpi', 'value', 'objective'] as const) delete errs[k];
     setErrors(errs);
-    if (Object.keys(errs).length || !kpi) {
+    if (Object.keys(errs).length || (!kpi && !shipped)) {
       const first = Object.keys(errs)[0];
       document.querySelector<HTMLElement>(`[data-field="${first}"] input, [data-field="${first}"] select, [data-field="${first}"] textarea`)?.focus();
       return;
     }
     setBusy(true);
     try {
-      const input = inputOf(d, kpi, lens);
       if (lens) {
-        await repos.lens.updateLens(lens.id, input, lens.version);
-        toast.show(`Lens “${input.name}” saved. Changes apply from the next load`);
-      } else {
-        const l = await repos.lens.createLens(input);
+        const patch = shipped || !kpi ? { name: d.name.trim(), audience: { groups: d.groups, people: lens.audience.people }, escalateAfterDays: Number(d.days) } : inputOf(d, kpi, lens);
+        await repos.lens.updateLens(lens.id, patch, lens.version);
+        toast.show(`Lens “${d.name.trim()}” saved. Changes apply from the next load`);
+      } else if (kpi) {
+        const l = await repos.lens.createLens(inputOf(d, kpi));
         toast.show(l.status === 'proposed' ? `Lens “${l.name}” proposed. It runs once ${l.owner} approves` : `Lens “${l.name}” created. It runs from the next load`);
       }
       onClose();
@@ -97,6 +100,7 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
         Every lens is tied to a KPI and holds it to an objective, drawn on the KPI’s widget wherever it shows. It tells its audience when the objective stops holding.{' '}
         {lens ? 'Changes apply from the next load.' : can('lensManage') ? 'It runs from the next load.' : 'It is proposed to the KPI’s owner and runs once they approve.'}
       </p>
+      {shipped ? <p className="di-note">This lens came with the product: what it checks is fixed. Change its name, who it tells and when it escalates, or make a lens of your own to hold the KPI to another line.</p> : null}
       <form
         className="di-stack"
         noValidate
@@ -109,7 +113,7 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
           <TextField label="Name" value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="For example: Collections against plan" error={errors.name} required aria-required="true" />
         </div>
         <div data-field="objective">
-          <TextArea label="Objective, as a sentence that should hold" rows={2} value={d.objective} onChange={(e) => set({ objective: e.target.value })} placeholder="Every project collects at least 90% of the instalments due each month" error={errors.objective} required aria-required="true" />
+          <TextArea label="Objective, as a sentence that should hold" rows={2} value={d.objective} onChange={(e) => set({ objective: e.target.value })} placeholder="Every project collects at least 90% of the instalments due each month" error={errors.objective} disabled={shipped} required aria-required="true" />
         </div>
         <div className="di-grid di-g-2">
           <div data-field="kpi">
@@ -120,14 +124,15 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
               options={[{ value: '', label: 'Choose a KPI' }, ...visible.map((k) => ({ value: k.id, label: k.label })), ...(lens && !visible.some((k) => k.id === lens.kpi) ? [{ value: lens.kpi, label: `${kpis.data?.find((k) => k.id === lens.kpi)?.label ?? lens.kpi} (outside your access)`, disabled: true }] : [])]}
               error={errors.kpi}
               aria-required="true"
-              disabled={kpiLocked}
-              hint={kpiLocked ? 'It has signals in hand on this KPI: close them, or make a new lens for another KPI.' : 'Only KPIs your access covers.'}
+              disabled={shipped || kpiLocked}
+              hint={shipped ? undefined : kpiLocked ? 'It has signals in hand on this KPI: close them, or make a new lens for another KPI.' : 'Only KPIs your access covers.'}
             />
           </div>
-          <SelectField label="Kind" value={d.kind} onChange={(e) => set({ kind: e.target.value as LensKind })} options={LENS_KINDS} />
+          <SelectField label="Kind" value={d.kind} disabled={shipped} onChange={(e) => set({ kind: e.target.value as LensKind })} options={LENS_KINDS} />
           <SelectField
             label="Holds when the KPI is"
             value={d.op}
+            disabled={shipped}
             onChange={(e) => {
               setGoalTouched(true);
               set({ op: e.target.value as LensGoalOp });
@@ -139,14 +144,14 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
               label={`Value${kpi && numeric ? ` (${unitWord(kpi.unit)})` : ''}`}
               inputMode="decimal"
               value={numeric ? d.value : ''}
-              disabled={!numeric}
+              disabled={!numeric || shipped}
               onChange={(e) => {
                 setGoalTouched(true);
                 set({ value: e.target.value });
               }}
               placeholder={numeric ? 'For example: 90' : 'No number needed'}
               error={errors.value}
-              hint={kpi && numeric && kpi.target === undefined ? 'This KPI has no target: type the line you hold it to.' : undefined}
+              hint={!shipped && kpi && numeric && kpi.target === undefined ? 'This KPI has no target: type the line you hold it to.' : undefined}
             />
           </div>
         </div>
@@ -155,8 +160,8 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
           <LensKpi key={d.kpi} lens={kpi ? { kpi: kpi.id, goal, status: 'active', holds: true, slice: d.slice } : undefined} draft variant="preview" empty="Choose a KPI to see it here with the objective drawn on it." />
         </div>
         <div className="di-grid di-g-2">
-          <SelectField label="Slice: what a signal is about" value={d.slice} onChange={(e) => set({ slice: e.target.value as Slice })} options={SLICES} />
-          <SelectField label="Escalate" value={d.days} onChange={(e) => set({ days: e.target.value })} options={ESCALATE_DAYS.map((n) => ({ value: String(n), label: n === 0 ? 'Immediately' : `After ${n} days` }))} />
+          <SelectField label="Slice: what a signal is about" value={d.slice} disabled={shipped} onChange={(e) => set({ slice: e.target.value as Slice })} options={SLICES} />
+          <SelectField label="Escalate" value={d.days} onChange={(e) => set({ days: e.target.value })} options={[...new Set<number>([...ESCALATE_DAYS, Number(d.days)])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: n === 0 ? 'Immediately' : `After ${n} days` }))} />
         </div>
         <fieldset className="di-fieldset inline" data-field="audience" aria-describedby={errors.audience ? 'di-lens-aud-e' : undefined}>
           <legend>Tells</legend>
@@ -170,10 +175,10 @@ export function LensEditSheet({ lens, onClose }: { lens?: Lens; onClose: () => v
           ) : null}
         </fieldset>
         <div className="di-grid di-g-2">
-          <TextField label="Rule, in words (optional)" value={d.rule} onChange={(e) => set({ rule: e.target.value })} placeholder="Plan against actual, by project" />
-          <TextField label="Also watches raw tables (optional)" value={d.tables} onChange={(e) => set({ tables: e.target.value })} placeholder="instalment_schedule, bank" />
+          <TextField label="Rule, in words (optional)" value={d.rule} disabled={shipped} onChange={(e) => set({ rule: e.target.value })} placeholder="Plan against actual, by project" />
+          <TextField label="Also watches raw tables (optional)" value={d.tables} disabled={shipped} onChange={(e) => set({ tables: e.target.value })} placeholder="instalment_schedule, bank" />
         </div>
-        <SelectField label="Owner" value={d.owner} onChange={(e) => set({ owner: e.target.value })} options={owners.map((o) => ({ value: o, label: o }))} hint="The team that keeps the lens. A new lens is reviewed by the KPI’s owner." />
+        <SelectField label="Owner" value={d.owner} disabled={shipped} onChange={(e) => set({ owner: e.target.value })} options={owners.map((o) => ({ value: o, label: o }))} hint="The team that keeps the lens. A new lens is reviewed by the KPI’s owner." />
       </form>
     </Sheet>
   );

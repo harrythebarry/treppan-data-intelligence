@@ -5,6 +5,7 @@ wave: 3
 model: sonnet
 depends_on: [figures-access, finance-port]
 owns:
+  - engine/tests/access/routes/admin*.py
   - engine/app/modules/admin/**
   - engine/migrations/versions/*admin_sources*
   - engine/app/connectors.py

@@ -119,3 +119,55 @@ def test_no_token_and_no_dev_header_is_refused(anonymous):
     assert anonymous.get(D + "/access/me").status_code == 401
     bad = person_headers("hana", "GET", D + "/access/roles")   # token for another path
     assert anonymous.get(D + "/access/me", headers=bad).status_code == 401
+
+
+def test_a_job_for_a_person_keeps_and_uses_the_name_from_their_sign_in(client):
+    """Regression: Brain's answer for a job has positions and no name, and it blanked the stored one."""
+    from types import SimpleNamespace
+
+    from app.modules.access.service import build, known_people
+    from app.platform import people
+    from app.platform.actor import Position
+    from app.platform.people import Identity
+
+    positions = [{"role": "recv", "at": "company", "ref": "co-development"}]
+    build(Identity.from_claims({"sub": "brain-hana", "name": "Hana Qureshi", "title": "Receivables",
+                                "pos": positions}))
+    people.set_people_source(lambda pid: SimpleNamespace(
+        active=True, perms=(), positions=(Position("recv", "company", "co-development"),)))
+    try:
+        actor = people.actor_for_person("brain-hana")
+    finally:
+        people.set_people_source(None)
+    assert (actor.name, actor.title) == ("Hana Qureshi", "Receivables")
+    assert actor.at_least("receivables", "export")
+    stored = next(p for p in known_people() if p["id"] == "brain-hana")
+    assert (stored["name"], stored["title"]) == ("Hana Qureshi", "Receivables")
+    # A new name from a sign-in still replaces it.
+    build(Identity.from_claims({"sub": "brain-hana", "name": "Hana Q. Khan", "pos": positions}))
+    assert next(p for p in known_people() if p["id"] == "brain-hana")["name"] == "Hana Q. Khan"
+
+
+def test_a_person_who_never_opened_the_app_is_named_by_brain(client):
+    from app.brain import BrainUnavailable, Person, set_brain
+    from app.modules.access.service import build, known_people
+    from app.platform.actor import Position
+    from app.platform.people import Identity
+
+    class Brain:
+        def people(self, ids):
+            if ids == ["brain-new"]:
+                return [Person(id="brain-new", name="Noor Said", title="Analyst")]
+            raise BrainUnavailable("down")
+
+    def job(person_id):
+        return build(Identity(id=person_id, name="", title="", perms=frozenset(), source="job",
+                              positions=(Position("emp", "company", "co-development"),)))
+
+    before = set_brain(Brain())  # type: ignore[arg-type]
+    try:
+        assert job("brain-new").name == "Noor Said"
+        assert job("brain-other").name == ""        # Brain is down: the job still runs
+    finally:
+        set_brain(before)
+    assert next(p for p in known_people() if p["id"] == "brain-new")["name"] == "Noor Said"

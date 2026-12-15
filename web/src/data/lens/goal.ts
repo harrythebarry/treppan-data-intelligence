@@ -56,7 +56,7 @@ export function fromInput(s: string, u: Unit): number | undefined {
 
 /** The goal in words, with its number (only ever shown to someone who sees the KPI). */
 export function goalText(g: LensGoal | undefined, unit: Unit): string {
-  if (!g || g.op === 'none') return 'Data-quality lens: no line';
+  if (!g || g.op === 'none') return 'No line on this KPI: the lens has its own check';
   if (g.op === 'norise') return 'Objective: no rise three months running';
   const v = goalHasLine(g) ? fmt(g.value, unit) : '…';
   return `Objective: ${g.op === 'min' ? 'at least' : 'at most'} ${v}`;
@@ -76,19 +76,23 @@ export function monthLabels(n: number, loadAt: string): string[] {
   });
 }
 
-export type Verdict = 'holds' | 'breached' | 'not_running';
+export type Verdict = 'holds' | 'breached' | 'found' | 'not_running';
 export const VERDICT: Record<Verdict, { label: string; tone: Tone }> = {
   holds: { label: 'Holds', tone: 'green' },
   breached: { label: 'Breached', tone: 'red' },
+  /** An opportunity lens that found something: nothing is wrong. */
+  found: { label: 'Found something', tone: 'blue' },
   not_running: { label: 'Not running', tone: 'gray' },
 };
 
 /**
- * Whether a lens holds on the active load: not running unless active; its goal against the KPI's trend when the
- * person sees the figure; otherwise (or for a lens with no line) the engine's verdict on the lens.
+ * Whether a lens holds on the active load: not running unless active; the engine's verdict once it has checked the lens
+ * (it looks at every slice, and at the last whole month); before that its goal against the KPI's trend, when the person
+ * sees the figure.
  */
-export function lensVerdict(lens: Pick<Lens, 'status' | 'holds' | 'goal' | 'deletedAt'>, figure?: Pick<Figure, 'trend'>): Verdict {
+export function lensVerdict(lens: Pick<Lens, 'status' | 'holds' | 'goal' | 'deletedAt' | 'checked'> & { kind?: LensKind }, figure?: Pick<Figure, 'trend'>): Verdict {
   if (lens.deletedAt || lens.status !== 'active') return 'not_running';
+  if (lens.checked) return lens.holds ? 'holds' : lens.kind === 'opportunity' ? 'found' : 'breached';
   const holds = figure && lens.goal.op !== 'none' && figure.trend.length ? goalHolds(lens.goal, figure.trend) : lens.holds;
   return holds ? 'holds' : 'breached';
 }

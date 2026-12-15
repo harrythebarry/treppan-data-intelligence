@@ -5,6 +5,8 @@ wave: 3
 model: opus
 depends_on: [figures-access]
 owns:
+  - engine/tests/access/routes/lens*.py
+  - engine/tests/access/routes/tasks*.py
   - engine/app/modules/lens/**
   - engine/app/modules/tasks/**
   - engine/migrations/versions/*lens*

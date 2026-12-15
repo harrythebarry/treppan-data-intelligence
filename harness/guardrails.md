@@ -28,6 +28,8 @@ No agent breaks these. If a task seems to need it, stop and report.
 - A model never writes a figure. It chooses and explains; code computes.
 
 ## Working together
+- The scratchpad folder is shared by every agent. Keep your files in `<scratchpad>/<your agent id>/`, and never run a
+  script there that you did not write.
 - Write only inside the paths your definition owns. Shared files have named owners in `memory/project.md`.
 - Do not run `git add`, `git commit`, `git stash`, `git checkout` or `git reset`. The orchestrator commits at each gate.
 - Do not reformat files you did not change. Do not rename shared types; add to them.

@@ -97,3 +97,10 @@ failure in the full suite is yours or another agent's, so say which.
   save the result.
 - A file is passed on. Whatever it leaves out, it says so, and it names the businesses it covers (`covers_text`).
 - A check that expects "nothing found" needs a person for whom something is found, or it proves nothing.
+
+## From wave 3 (first half)
+
+- `lane.py create` now runs every newer migration, so other modules' tables exist. Restart the lane's engine after it.
+- `ops.connections`, `ops.jobs` and `ops.watch_items` are not emptied between tests: clean what you add.
+- Anything written to the audit stays for ever. Never put a setting there that could hold a secret.
+- A test that moves from one person to another uses `repos.setPreviewAs`, and `mountDataApp(path, persona, repos)`.

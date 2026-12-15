@@ -1,4 +1,4 @@
-import { isDataError } from '../../features/data/errors';
+import { describeError, isDataError } from '../../features/data/errors';
 import type { Filters } from '../../features/data/types';
 import { AccessLock } from '../common/AccessLock';
 import { Button } from '../common/Button';
@@ -43,7 +43,9 @@ export function DrillSheet({ widget, row, filters, onClose }: { widget: string; 
         isDataError(drill.error, 'out_of_scope') || isDataError(drill.error, 'forbidden') ? (
           <AccessLock>These lines are outside your data access.</AccessLock>
         ) : isDataError(drill.error, 'not_found') ? (
-          <p className="di-muted">This row has no source lines to show yet. On the data engine every figure drills to its source lines.</p>
+          <p className="di-muted">This row has no source lines to show.</p>
+        ) : isDataError(drill.error, 'invalid') ? (
+          <p className="di-muted">{describeError(drill.error)}</p>
         ) : (
           <DataUnavailable onRetry={() => void drill.reload()} />
         )
@@ -65,8 +67,8 @@ export function DrillSheet({ widget, row, filters, onClose }: { widget: string; 
                 </tr>
               </thead>
               <tbody>
-                {d.lines.map((l) => (
-                  <tr key={`${l.source}-${l.line}`}>
+                {d.lines.map((l, i) => (
+                  <tr key={`${i}-${l.line}`}>
                     <td>{l.source}</td>
                     <td>{l.line}</td>
                     <td className="r">{l.amount !== undefined ? aed(l.amount, true) : <span className="di-muted">–</span>}</td>
@@ -75,6 +77,7 @@ export function DrillSheet({ widget, row, filters, onClose }: { widget: string; 
               </tbody>
             </table>
           </div>
+          {d.total !== undefined && d.total > d.lines.length ? <span className="di-note">The first {d.lines.length} of {d.total} records, largest first.</span> : null}
           <span className="di-note">Read from the load the board shows. Raise task opens a Brain task tracked to this figure and slice.</span>
         </>
       )}

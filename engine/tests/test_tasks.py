@@ -280,11 +280,16 @@ def test_verification_reads_with_full_access_whoever_looks(client, database):
     expected = oracle(database, loads[2]["as_of"]).value("AR_OVERDUE", filters=filters)
     assert expected is not None and oracle(database, loads[2]["as_of"]).value(
         "AR_OVERDUE", filters=filters, scope=HOSPITALITY) is None
-    seen = task(client, task_id, as_persona("hospitality_head"))
-    assert number(seen["current_value"]) == expected == number(seen["baseline_value"])
-    # A watcher outside the figure's rows is tied to it by the task alone: its value when raised,
-    # now and the target, and none of the loads between.
-    assert seen["figure_level"] == "tracked" and seen["history"] == []
+    # A watcher keeps the task, but a task never opens a figure outside the rows their role covers
+    # (docs/ARCHITECTURE.md section 4): no value, and the number nowhere in the answer.
+    raw = client.get(f"{P}/tasks/{task_id}", headers=as_persona("hospitality_head"))
+    seen = raw.json()
+    assert raw.status_code == 200 and seen["id"] == task_id and seen["figure_level"] is None
+    assert all(seen[k] is None for k in ("baseline_value", "current_value", "target_value"))
+    assert seen["history"] == []
+    assert len(str(int(expected))) > 4 and str(int(expected)) not in raw.text.replace(",", "")
+    owner = task(client, task_id)
+    assert number(owner["current_value"]) == expected == number(owner["baseline_value"])
     mine = task(client, task_id)["history"]
     assert mine and all(number(h["value"]) == oracle(database, h["as_of"]).value(
         "AR_OVERDUE", filters=filters) for h in mine)

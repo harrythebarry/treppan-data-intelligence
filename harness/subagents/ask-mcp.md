@@ -5,6 +5,8 @@ wave: 3
 model: opus
 depends_on: [figures-access, finance-port]
 owns:
+  - engine/tests/access/routes/ask*.py
+  - engine/tests/access/routes/mcp*.py
   - engine/app/modules/ask/**
   - engine/app/modules/search/**
   - engine/app/mcp/**
@@ -13,6 +15,7 @@ owns:
   - engine/tests/search/**
   - engine/tests/mcp/**
   - web/src/features/data/http/ask.ts
+  - web/src/features/data/http/home.ts
   - web/src/data/ask/**
   - web/src/data/styles/ask.css
   - docs/contracts/mcp.md
@@ -60,3 +63,9 @@ refused. Reuse it. (The Ask repository's HTTP half is in `web/src/features/data/
 - An answer, typed or spoken, equals the same KPI on a view, with its label and source; the spoken line has no figure.
 - An assistant reading through the MCP gets the same figure, within its user's access.
 - With "certified only" on, no model is called.
+
+## Shared pieces to use (built in the first half of wave 3)
+- `harness/memory/tasks-api.md` (raise and read tasks), `harness/memory/boards-api.md` (boards and tiles), and the last
+  section of `harness/memory/kernel-api.md`: background jobs, work on the clock, tiles of your own, and the route list.
+- A task or a membership never opens a figure outside the rows the person's role covers (docs/ARCHITECTURE.md section 4).
+- A validation error never repeats what was sent, and nothing that could be a secret goes in the audit.

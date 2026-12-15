@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { ModuleId } from '../../features/data/types';
 import { useRepos } from '../context';
 import { financePaths } from '../../finance/paths';
+import { adminHome } from '../admin/adminPaths';
 import { DATA_BASE, dataPaths, isFinanceAdminPath } from '../paths';
 import { usePersona } from '../persona/usePersona';
 import { useDataResource } from '../useData';
@@ -45,7 +46,7 @@ const financeItems = [
 export function Sidebar({ side, onToggle }: { side: SideState; onToggle: () => void }) {
   const repos = useRepos();
   const { pathname } = useLocation();
-  const { mayUse, isAdmin, me, access, canPreview } = usePersona();
+  const { mayUse, me, access, canPreview } = usePersona();
   const controls = access?.role;
   const mayControl = !!(controls && (controls.sources || controls.certify || controls.parts.admin));
   const maySources = !!(controls && (controls.sources || controls.parts.admin));
@@ -60,6 +61,7 @@ export function Sidebar({ side, onToggle }: { side: SideState; onToggle: () => v
     { module: 'rooms', to: dataPaths.rooms, label: 'Datarooms', icon: (<MessagesSquare size={17} aria-hidden="true" />), count: s?.modules.rooms.count, countLabel: ['open room', 'open rooms'], on: inModule('rooms') },
     { module: 'evidence', to: dataPaths.evidence, label: 'Evidence', icon: (<ShieldCheck size={17} aria-hidden="true" />), count: s?.modules.evidence.count, countLabel: ['to review', 'to review'], hot: true, on: inModule('evidence') },
   ];
+  const open = modules.filter((m) => mayUse(m.module));
   const full = side === 'full';
   return (
     <nav className="di-sb" aria-label="Data Intelligence">
@@ -73,14 +75,14 @@ export function Sidebar({ side, onToggle }: { side: SideState; onToggle: () => v
         </button>
       </div>
       <NavItem item={{ to: dataPaths.home, label: 'Home', icon: <House size={17} aria-hidden="true" />, on: rest.length === 0 }} />
-      <div className="di-sec" role="presentation">
-        Modules
-      </div>
-      {modules
-        .filter((m) => mayUse(m.module))
-        .map((m) => (
-          <NavItem key={m.module} item={m} />
-        ))}
+      {open.length ? (
+        <div className="di-sec" role="presentation">
+          Modules
+        </div>
+      ) : null}
+      {open.map((m) => (
+        <NavItem key={m.module} item={m} />
+      ))}
       <div className="di-sec" role="presentation">
         Yours
       </div>
@@ -92,7 +94,7 @@ export function Sidebar({ side, onToggle }: { side: SideState; onToggle: () => v
       {financeItems.map((i) => (
         <NavItem key={i.to} item={{ ...i, on: i.match(pathname) }} />
       ))}
-      {mayControl || isAdmin ? (
+      {mayControl ? (
         <>
           <div className="di-sec" role="presentation">
             Settings
@@ -103,7 +105,7 @@ export function Sidebar({ side, onToggle }: { side: SideState; onToggle: () => v
           {maySources ? (
             <NavItem item={{ to: financePaths.integrations, label: 'Integrations', icon: <Cable size={17} aria-hidden="true" />, on: pathname.startsWith(financePaths.integrations) }} />
           ) : null}
-          {isAdmin ? <NavItem item={{ to: dataPaths.admin, label: 'Admin', icon: <SlidersHorizontal size={17} aria-hidden="true" />, on: inModule('admin') }} /> : null}
+          {mayUse('admin') ? <NavItem item={{ to: adminHome(controls), label: 'Admin', icon: <SlidersHorizontal size={17} aria-hidden="true" />, on: inModule('admin') }} /> : null}
         </>
       ) : null}
       <span className="di-spacer" />

@@ -6,7 +6,10 @@ import { useDataResource } from '../useData';
 import { FILTER_LABEL, matchesFilter, SIGNAL_FILTERS, type SignalFilterId } from './signals';
 import { useLenses, useSignals } from './useLensData';
 
-export type LensPage = 'signals' | 'lenses' | 'alerts' | 'watches';
+/** The week's page. Here, not in `dataPaths`: the shared list belongs to the app. */
+export const LENS_MONDAY = `${dataPaths.lens}/monday`;
+
+export type LensPage = 'monday' | 'signals' | 'lenses' | 'alerts' | 'watches';
 
 /**
  * The Data Lens panel: the signal filters with their counts, all lenses, and the person's own alerts and watches.
@@ -31,6 +34,7 @@ export function LensPanel({ page, filter }: { page: LensPage; filter?: SignalFil
       {lensOn ? (
         <>
           <h4>Signals</h4>
+          {item(LENS_MONDAY, 'The week', page === 'monday')}
           {SIGNAL_FILTERS.filter((f) => f !== 'removed' || (count(f) ?? 0) > 0 || filter === f).map((f) =>
             item(f === 'open' ? dataPaths.lens : `${dataPaths.lens}?show=${f}`, FILTER_LABEL[f], page === 'signals' && filter === f, count(f)),
           )}

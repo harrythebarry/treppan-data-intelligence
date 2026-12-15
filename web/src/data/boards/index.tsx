@@ -1,3 +1,4 @@
+import '../styles/boards.css';
 import { Route, Routes } from 'react-router-dom';
 import { BoardPage } from './BoardPage';
 import { BoardsLayout } from './BoardsLayout';

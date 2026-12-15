@@ -1,0 +1,8 @@
+/* Data Lens's own rules: what data.css does not have. Colours are the theme's tokens, so light and dark both hold. */
+.di-app .di-week-moved{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));align-items:start}
+.di-app .di-week-h{padding:11px 14px 7px;margin:0}
+.di-app .di-week-day{white-space:nowrap}
+@media (max-width:600px){
+  .di-app .di-sig-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .di-app .di-sig-filters select{width:100%;min-width:0}
+}

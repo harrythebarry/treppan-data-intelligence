@@ -5,6 +5,10 @@ export type BoardSheet =
   | { type: 'settings' }
   | { type: 'transfer' }
   | { type: 'share' }
+  | { type: 'export'; pageId: Id; filters: Filters }
+  | { type: 'subscribe' }
+  | { type: 'history' }
+  | { type: 'template' }
   | { type: 'page'; mode: 'add' }
   | { type: 'page'; mode: 'rename'; pageId: Id }
   | { type: 'widgets'; pageId: Id }

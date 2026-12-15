@@ -1,7 +1,7 @@
 """A private local stack for one agent: its own database, ports and Brain stand-in, with no model keys.
 
     engine/.venv/bin/python harness/scripts/lane.py create  <agent>    copy tdi_dev to tdi_dev_<agent>, then run
-                                                                        your own migration there
+                                                                        every newer migration there
     engine/.venv/bin/python harness/scripts/lane.py engine|worker|devbrain|web <agent>    run it in the foreground
     engine/.venv/bin/python harness/scripts/lane.py drop    <agent>    drop the copy
     engine/.venv/bin/python harness/scripts/lane.py ports   <agent>
@@ -22,6 +22,8 @@ import _lib as lib
 LANES = {"databoards": (1, "016", "015"), "data-lens": (2, "017", "016"), "datarooms": (3, "018", "017"),
          "evidence": (4, "019", "018"), "ask-mcp": (5, "020", "019"), "admin-sources": (6, "021", "020"),
          "access-proof": (7, None, None), "e2e": (8, None, None), "finance-port": (9, None, None)}
+# The last migration whose real content tdi_dev holds (it was stamped ahead). Raise it when a gate applies more.
+APPLIED = "015"
 BIN = "/opt/homebrew/bin"
 # The server is Postgres.app 17; Homebrew's pg_dump is older and refuses it.
 PG = "/Applications/Postgres.app/Contents/Versions/17/bin"
@@ -82,9 +84,14 @@ def main() -> None:
         subprocess.run([f"{PG}/pg_restore", "-d", name, "--exit-on-error"], stdin=dump.stdout, check=True)
         if dump.wait():
             raise SystemExit("pg_dump failed")
-        if mine:
-            for step in (["stamp", before], ["upgrade", mine]):
-                subprocess.run(["uv", "run", "alembic", *step], cwd=lib.ROOT / "engine", env=env, check=True)
+        alembic = lambda *step: subprocess.run(["uv", "run", "alembic", *step], cwd=lib.ROOT / "engine",  # noqa: E731
+                                               env=env).returncode
+        # The modules read each other's tables, so run every migration tdi_dev does not have yet. If another agent's
+        # unfinished one breaks, run yours alone and say so.
+        if alembic("stamp", APPLIED) or alembic("upgrade", "head"):
+            print("Another migration failed: running yours alone. Screens that read the others' tables will not work.")
+            if mine and (alembic("stamp", before) or alembic("upgrade", mine)):
+                raise SystemExit("your migration failed")
         print(f"{name} is ready")
     elif what == "drop":
         run([f"{PG}/dropdb", "--if-exists", name], ".", env)

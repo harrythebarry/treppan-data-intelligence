@@ -72,7 +72,7 @@ export function TransferSheet({ board: b, write, onClose }: { board: Board; writ
         “{b.title}” is owned by {b.owner === me?.id ? 'you' : nameOf(b.owner)}. The new owner can rename, arrange and delete it, and followers keep following.
         {b.certified ? ' It stays certified, and only its certifying owner can delete it.' : ''}
       </p>
-      <SelectField label="New owner" value={to} error={error} options={[{ value: '', label: 'Choose a person' }, ...choices.map((p) => ({ value: p.id, label: `${p.name} · ${p.title}` }))]} onChange={(e) => setTo(e.target.value)} />
+      <SelectField label="New owner" value={to} error={error} options={[{ value: '', label: 'Choose a person' }, ...choices.map((p) => ({ value: p.id, label: p.title ? `${p.name} · ${p.title}` : p.name }))]} onChange={(e) => setTo(e.target.value)} />
       {b.owner !== me?.id ? <span className="di-note">As an administrator you pass it to someone else; you do not take it yourself.</span> : null}
       {leaves ? <span className="di-note">It is in My boards: once transferred it leaves your list, unless they share it.</span> : null}
     </Sheet>

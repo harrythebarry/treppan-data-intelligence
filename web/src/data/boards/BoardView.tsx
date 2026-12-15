@@ -11,7 +11,7 @@ import { dataPaths } from '../paths';
 import { usePersona } from '../persona/usePersona';
 import { download, usePeople } from '../useData';
 import { BoardHeader } from './BoardHeader';
-import { canEditBoard, currentPage, editBlockedReason, filtersFor, joinExports, plural, slicersFromParams } from './boardRules';
+import { canEditBoard, currentPage, editBlockedReason, filtersFor, joinExports, plural, slicersFromParams, withFilters } from './boardRules';
 import type { BoardSheet } from './boardSheet';
 import { BoardSheets } from './BoardSheets';
 import { BoardTile } from './BoardTile';
@@ -19,6 +19,7 @@ import { PageTabs } from './PageTabs';
 import { SidePane } from './SidePane';
 import { Slicers } from './Slicers';
 import { useBoardActions, useBoardWrite, useLibrary, useReturnFocus } from './useBoards';
+import { useExtended } from './useExtended';
 
 /** Focus after a tile is removed: the next tile's control (the one used, in edit mode), else the previous, else Add tiles, else the title. */
 function focusAfterRemoval(grid: HTMLElement | null, index: number, editing: boolean) {
@@ -49,6 +50,7 @@ export function BoardView({ board: b, resource }: { board: Board; resource: Reso
   const library = useLibrary();
   const write = useBoardWrite(resource);
   const actions = useBoardActions();
+  const x = useExtended();
   const [params, setParams] = useSearchParams();
   const [cross, setCross] = useState<string | null>(null);
   const [editMode, setEditing] = useState(false);
@@ -124,6 +126,10 @@ export function BoardView({ board: b, resource }: { board: Board; resource: Reso
   const resizeTile = (refId: Id, size: WidgetSize) => void write((v) => repos.boards.resizeWidget(b.id, page.id, refId, size, v), size === 'wide' ? 'Tile set to the full width' : 'Tile set to half width');
 
   const exportPage = async () => {
+    if (x) {
+      setSheet({ type: 'export', pageId: page.id, filters: { ...slicers, ...(cross ? { cross } : {}) } });
+      return;
+    }
     const parts: { title: string; content: string }[] = [];
     let skipped = 0;
     for (const r of page.widgets) {
@@ -163,6 +169,7 @@ export function BoardView({ board: b, resource }: { board: Board; resource: Reso
           onExport={() => void exportPage()}
           onSheet={setSheet}
           onDelete={() => void deleteBoard()}
+          write={write}
         >
           <Slicers params={params} cross={cross} onChange={setSlicers} onClearCross={() => setCross(null)} />
         </BoardHeader>
@@ -228,7 +235,7 @@ export function BoardView({ board: b, resource }: { board: Board; resource: Reso
         </div>
         <PageTabs board={b} page={page} index={index} editable={editable} blocked={blocked} write={write} onPage={goPage} onSheet={setSheet} />
       </main>
-      <SidePane board={b} page={page} editable={editable} blocked={blocked} slicers={slicers} cross={cross} write={write} onClear={() => setSlicers(new URLSearchParams(params.get('page') ? { page: params.get('page') as string } : {}))} />
+      <SidePane board={b} page={page} editable={editable} blocked={blocked} slicers={slicers} cross={cross} write={write} onClear={() => setSlicers(new URLSearchParams(params.get('page') ? { page: params.get('page') as string } : {}))} onFilters={(f) => setSlicers(withFilters(params, f))} />
       <BoardSheets board={b} sheet={sheet} onClose={() => setSheet(null)} write={write} onPage={goPage} />
     </>
   );

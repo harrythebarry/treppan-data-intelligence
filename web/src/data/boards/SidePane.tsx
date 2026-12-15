@@ -5,7 +5,9 @@ import { Tabs } from '../common/Tabs';
 import { useSheets } from '../sheets/useSheets';
 import { describeFilters } from './boardRules';
 import { ShapePanel } from './ShapePanel';
+import { FilterSets } from './FilterSets';
 import { useDimensions, type useBoardWrite } from './useBoards';
+import { useExtended } from './useExtended';
 
 type PaneTab = 'shape' | 'filters';
 
@@ -19,6 +21,7 @@ export function SidePane({
   cross,
   write,
   onClear,
+  onFilters,
 }: {
   board: Board;
   page: Page;
@@ -28,7 +31,9 @@ export function SidePane({
   cross: string | null;
   write: ReturnType<typeof useBoardWrite>;
   onClear: () => void;
+  onFilters: (f: Filters) => void;
 }) {
+  const x = useExtended();
   const [tab, setTab] = useState<PaneTab>('shape');
   const sheets = useSheets();
   const dims = useDimensions();
@@ -69,6 +74,7 @@ export function SidePane({
             <Button size="sm" disabled={!any} onClick={onClear}>
               Clear all filters
             </Button>
+            {x ? <FilterSets board={b} slicers={slicers} x={x} onUse={onFilters} /> : null}
           </>
         )}
       </div>

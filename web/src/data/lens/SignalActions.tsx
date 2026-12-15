@@ -159,7 +159,7 @@ export function SignalActions({ signal, widget, onDone }: { signal: Signal; widg
           Open a Dataroom
         </Button>
       ) : null}
-      <Button size="sm" disabled={!widget} title={widget ? undefined : 'No widget shows this KPI yet'} onClick={() => widget && sheets.open({ type: 'raiseTask', widget: widget.id, slice: signal.slice })}>
+      <Button size="sm" disabled={!widget} title={widget ? undefined : 'No widget shows this KPI yet'} onClick={() => widget && sheets.open({ type: 'raiseTask', widget: widget.id, slice: signal.slice, signal: signal.id })}>
         Raise task
       </Button>
       <Button size="sm" onClick={() => sheets.open({ type: 'evidence', kpi: signal.kpi, slice: signal.slice })}>

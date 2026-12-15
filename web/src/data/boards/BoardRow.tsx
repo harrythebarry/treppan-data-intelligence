@@ -16,13 +16,14 @@ export function BoardRow({ board: b }: { board: Board }) {
   return (
     <tr>
       <td>
-        <Link to={dataPaths.board(b.id)}>{b.title}</Link>
+        <Link to={b.opens ?? dataPaths.board(b.id)}>{b.title}</Link>
+        {b.isDefault ? <Tag tone="blue">Default</Tag> : null}
         {b.description ? <div className="di-small di-muted di-clamp">{b.description}</div> : null}
       </td>
       <td>
-        {b.certified ? <Tag tone="green">Certified</Tag> : <Tag>Not certified</Tag>} {!canEditBoard(b, me?.id) ? <Tag tone="gray">View only</Tag> : null}
+        {b.certified ? <Tag tone="green">Certified</Tag> : <Tag>Not certified</Tag>} {!b.standard && !canEditBoard(b, me?.id) ? <Tag tone="gray">{b.publishedFrom ? 'Your copy' : 'View only'}</Tag> : null} {b.behind ? <Tag tone="amber">Behind your board</Tag> : null}
       </td>
-      <td>{b.owner === me?.id ? 'You' : nameOf(b.owner)}</td>
+      <td>{b.standard ? 'Finance' : b.owner === me?.id ? 'You' : nameOf(b.owner)}</td>
       <td>{scopeName(b)}</td>
       <td className="r">{b.pages.length}</td>
       <td className="r">{b.followers}</td>

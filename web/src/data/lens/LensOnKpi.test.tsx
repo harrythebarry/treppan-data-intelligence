@@ -43,7 +43,7 @@ describe('LensOnKpi, the KPI widget with its lens drawn on it', () => {
     expect(none.querySelector('.di-lz-goal')).toBeNull();
     expect(none.querySelector('.di-lz-zone')).toBeNull();
     expect(none.textContent).toContain('Not running');
-    expect(none.querySelector('figcaption')?.textContent).toBe('Data-quality lens: no line');
+    expect(none.querySelector('figcaption')?.textContent).toBe('No line on this KPI: the lens has its own check');
     const rising = mountNode(<LensOnKpi kpi={kpi} figure={{ ...figure, trend: [1, 2, 3, 4, 5, 4] }} goal={{ op: 'norise' }} />);
     expect(rising.querySelector('.di-lz-goal')).toBeNull();
     expect(rising.querySelectorAll('[data-breach="true"]')).toHaveLength(2);

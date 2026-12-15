@@ -75,7 +75,11 @@ def database(tmp_path_factory):
         os.environ["INPUT_DIR"] = str(input_dir)
         settings.cache_clear()
         engine.cache_clear()
-        command.upgrade(Config("alembic.ini"), "head")
+        # The migrations alter roles, which belong to the server: two runs at once would collide.
+        with admin.connect() as turn:
+            turn.execute(text("SELECT pg_advisory_lock(hashtext('tdi-test-migrations'))"))
+            command.upgrade(Config("alembic.ini"), "head")
+            turn.execute(text("SELECT pg_advisory_unlock(hashtext('tdi-test-migrations'))"))
         from app.ingestion import import_data
         from app.platform.actor import acting_as, system_actor
         from app.semantics import publish_context

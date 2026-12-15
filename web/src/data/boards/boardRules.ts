@@ -12,30 +12,34 @@ export interface BoardGroups {
   mine: Board[];
   department: Board[];
   group: Board[];
+  /** The nine finance views, each opening its own screen. */
+  finance: Board[];
 }
 
 /**
  * The workspace's sections, each board once: Following first, then the person's own boards, their department's,
- * and the company's or group's.
+ * the company's or group's, and the finance views. Within a section, a place's default board comes first.
  */
 export function groupBoards(boards: readonly Board[], me: Id | undefined): BoardGroups {
-  const out: BoardGroups = { following: [], mine: [], department: [], group: [] };
+  const out: BoardGroups = { following: [], mine: [], department: [], group: [], finance: [] };
   for (const b of boards) out[b.following ? 'following' : homeSection(b, me)].push(b);
+  for (const list of Object.values(out) as Board[][]) list.sort((a, b) => Number(!!b.isDefault) - Number(!!a.isDefault));
   return out;
 }
 
-/** The section a board belongs to when it is not followed. */
-export function homeSection(b: Pick<Board, 'owner' | 'scope'>, me: Id | undefined): Exclude<keyof BoardGroups, 'following'> {
-  return b.owner === me ? 'mine' : b.scope === 'department' ? 'department' : 'group';
+/** The section a board belongs to when it is not followed. A copy its owner published sits with the place it is for. */
+export function homeSection(b: Pick<Board, 'owner' | 'scope' | 'standard' | 'publishedFrom'>, me: Id | undefined): Exclude<keyof BoardGroups, 'following'> {
+  return b.standard ? 'finance' : b.owner === me && !b.publishedFrom ? 'mine' : b.scope === 'department' ? 'department' : 'group';
 }
 
-export const SECTION_NAMES: Record<keyof BoardGroups, string> = { following: 'Following', mine: 'My boards', department: 'Department', group: 'Group' };
+export const SECTION_NAMES: Record<keyof BoardGroups, string> = { following: 'Following', mine: 'My boards', department: 'Department', group: 'Group', finance: 'Finance views' };
 
 export const SECTION_EMPTY: Record<keyof BoardGroups, string> = {
   following: 'Follow a board to keep it here. Followed boards also show on Home.',
   mine: 'Boards you make are yours until you publish them. Start one from a template, a sentence or a copy.',
   department: 'No department boards are shared with you.',
   group: 'No company or group boards are shared with you.',
+  finance: 'Your role opens none of the finance views.',
 };
 
 /**
@@ -52,12 +56,16 @@ export function sectionEmpty(k: keyof BoardGroups, groups: BoardGroups, me: Id |
       ? one ? 'Your board is' : 'Your boards are all'
       : k === 'department'
         ? one ? 'The department board shared with you is' : 'The department boards shared with you are all'
+        : k === 'finance'
+        ? one ? 'The finance view open to you is' : 'The finance views open to you are all'
         : one ? 'The company or group board shared with you is' : 'The company and group boards shared with you are all';
   return `${what} under Following.`;
 }
 
 /** Where a board is shared, in words. */
-export function scopeName(b: Pick<Board, 'scope'>): string {
+export function scopeName(b: Pick<Board, 'scope' | 'place' | 'standard'>): string {
+  if (b.standard) return 'Everyone whose role opens it';
+  if (b.place) return b.place;
   return b.scope === 'mine' ? 'Only you' : b.scope === 'department' ? 'Department' : b.scope === 'company' ? 'Company' : 'Group';
 }
 
@@ -66,20 +74,22 @@ export function scopeName(b: Pick<Board, 'scope'>): string {
 /**
  * Whether the person may change a board: its title, pages and tiles, adding tiles included. Its owner only (features
  * §1, Who may: "manage own boards"); a data administrator transfers another person's board instead of editing it.
- * The workspace, the panel and the board view all draw "View only" from this one rule.
+ * A published copy is changed through its original. The workspace, the panel and the board view all draw "View only" from this one rule.
  */
-export function canEditBoard(b: Pick<Board, 'owner'>, me: Id | undefined): boolean {
-  return !!me && b.owner === me;
+export function canEditBoard(b: Pick<Board, 'owner' | 'publishedFrom' | 'standard'>, me: Id | undefined): boolean {
+  return !!me && b.owner === me && !b.standard && !b.publishedFrom;
 }
 
 /** Why the person may not change a board, or null when they may. */
-export function editBlockedReason(b: Pick<Board, 'owner'>, me: Id | undefined, ownerName: string): string | null {
+export function editBlockedReason(b: Pick<Board, 'owner' | 'publishedFrom' | 'standard'>, me: Id | undefined, ownerName: string): string | null {
+  if (b.standard) return 'Finance keeps this view';
+  if (me && b.owner === me && b.publishedFrom) return 'This is your published copy. Change the original, then update the copy';
   return canEditBoard(b, me) ? null : `Only its owner, ${ownerName}, can change it`;
 }
 
 /** Whether the person may transfer a board: its owner, or a data administrator (when someone leaves). */
-export function canTransferBoard(b: Pick<Board, 'owner'>, me: Id | undefined, isAdmin: boolean): boolean {
-  return !!me && (b.owner === me || isAdmin);
+export function canTransferBoard(b: Pick<Board, 'owner' | 'publishedFrom' | 'standard'>, me: Id | undefined, isAdmin: boolean): boolean {
+  return !!me && !b.standard && !b.publishedFrom && (b.owner === me || isAdmin);
 }
 
 /** Who a board may go to: never its owner, and an administrator who does not own it never takes it themselves. */
@@ -92,7 +102,9 @@ export function transferChoices<P extends { id: Id }>(people: readonly P[], b: P
  * board only its certifying owner (owning it after a transfer is not enough); nobody deletes another person's board
  * (administrators transfer it instead).
  */
-export function deleteRule(b: Pick<Board, 'owner' | 'certified' | 'certifiedBy'>, me: Id | undefined, ownerName: string, certifierName = ownerName): { allowed: boolean; reason: string } {
+export function deleteRule(b: Pick<Board, 'owner' | 'certified' | 'certifiedBy' | 'publishedFrom' | 'standard'>, me: Id | undefined, ownerName: string, certifierName = ownerName): { allowed: boolean; reason: string } {
+  if (b.standard) return { allowed: false, reason: 'A finance view is not deleted' };
+  if (b.publishedFrom && b.owner === me) return { allowed: false, reason: 'A published copy is unpublished, from Share on the original' };
   if (b.certified && !(me && b.owner === me && b.certifiedBy === me)) return { allowed: false, reason: `Certified: only its certifying owner, ${certifierName}, can delete it` };
   if (me && b.owner === me) return { allowed: true, reason: 'Restorable for 30 days' };
   return { allowed: false, reason: `Only its owner, ${ownerName}, can delete it` };
@@ -159,6 +171,17 @@ export function withSlicer(params: URLSearchParams, key: SlicerKey, value: strin
   return next;
 }
 
+/** The address with a saved set of filters in place of the slicers; the page stays. */
+export function withFilters(params: URLSearchParams, f: Filters): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const k of SLICER_KEYS) {
+    const v = f[k];
+    if (v) next.set(k, v);
+    else next.delete(k);
+  }
+  return next;
+}
+
 /** What a tile draws with: its own filters when it keeps them, else the page's slicers and the selection. */
 export function filtersFor(ref: Pick<WidgetRef, 'ownFilters'>, slicers: Filters, cross: string | null): Filters {
   if (ref.ownFilters) return { ...ref.ownFilters };
@@ -168,7 +191,7 @@ export function filtersFor(ref: Pick<WidgetRef, 'ownFilters'>, slicers: Filters,
 /** The filters in force, as people read them (the Filters pane). */
 export function describeFilters(f: Filters, cross: string | null, periods: { id: string; label: string }[]): { name: string; value: string }[] {
   return [
-    { name: 'Period', value: periods.find((p) => p.id === (f.period ?? 'Nov'))?.label ?? 'The latest month' },
+    { name: 'Period', value: periods.find((p) => p.id === (f.period ?? 'Nov'))?.label ?? (f.period ? f.period : 'Each tile’s own') },
     { name: 'Company', value: f.company ?? 'All your access covers' },
     { name: 'Project', value: cross ? `${cross} (selected on a chart)` : (f.project ?? 'All') },
     { name: 'Compare with', value: f.compare === 'last_year' ? 'The same month last year' : 'Nothing' },

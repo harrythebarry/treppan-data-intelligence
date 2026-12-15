@@ -56,6 +56,7 @@ from .domains import (
     require_measures,
     rows_open,
     sees_measure,
+    tracked_opens,
 )
 from .widgets import TRACKED_PREFIX, stored_widget, stored_widgets
 
@@ -196,11 +197,12 @@ def level_on(actor: Actor, kpi_id: str, place: ScopeGrant | None, slice_name: st
     domains = domains_of_measures([kpi_id])
     if actor.kind == "system" or within(rows_open(actor, domains, "view"), place):
         return "view"
-    if within(rows_open(actor, domains, "tracked"), place):
-        refs = access.tracked(actor) if refs is None else refs
-        if any(t["kpi"] == kpi_id and fold(t["slice"]) == fold(slice_name) for t in refs):
-            return "tracked"
-    return None
+    rows = None if place is None else (place,)
+    if not tracked_opens(actor, domains, rows, True):
+        return None             # no task could open it: their tasks need not be read
+    refs = access.tracked(actor) if refs is None else refs
+    tied = any(t["kpi"] == kpi_id and fold(t["slice"]) == fold(slice_name) for t in refs)
+    return "tracked" if tracked_opens(actor, domains, rows, tied) else None
 
 
 def sees(actor: Actor, kpi_id: str, slice_: str | None = None, refs=None) -> bool:
@@ -333,7 +335,27 @@ def tracked_widget(task: Mapping) -> dict:
             "domain": domain_of(task["kpi"]), "visible": True}
 
 
+WidgetSource = Callable[[Actor, str], "dict | None"]
+_widget_sources: dict[str, WidgetSource] = {}
+
+
+def register_widgets(prefix: str, source: WidgetSource) -> None:
+    """A module serves tiles of its own that are not in the library (a board's, an answer's). `source(actor, id)`
+    answers the definition in the library's shape, without `visible`, or None when the actor may not open what holds
+    it. It carries no figure: what it draws is computed here, with the reader's levels and rows."""
+    taken = [TRACKED_PREFIX, *(p for p in _widget_sources if p != prefix)]
+    if not prefix.endswith("-") or any(p.startswith(prefix) or prefix.startswith(p) for p in taken):
+        raise ValueError(f"widget prefix {prefix!r} must end with '-' and overlap no other")
+    _widget_sources[prefix] = source
+
+
 def widget(actor: Actor, widget_id: str) -> dict:
+    for prefix, source in _widget_sources.items():
+        if widget_id.startswith(prefix):
+            w = source(actor, widget_id)
+            if w is None:
+                raise DataError("not_found", "No such widget.")
+            return dict(w, id=widget_id, visible=widget_visible(actor, w))
     if widget_id.startswith(TRACKED_PREFIX):
         task_id = widget_id[len(TRACKED_PREFIX):]
         task = next((t for t in access.tracked(actor) if t["id"] == task_id), None)

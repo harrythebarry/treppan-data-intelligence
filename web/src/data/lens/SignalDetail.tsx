@@ -90,7 +90,7 @@ export function SignalDetail({
   const seesSlice = !!kpi && sees(kpi, signal.slice);
   const source = signal.about === 'source';
   const goal = sliceGoal(signal, lens);
-  const months = monthLabels(signal.series?.length ?? 0, load?.at ?? signal.since);
+  const months = signal.seriesLabels?.length === signal.series?.length && signal.seriesLabels ? signal.seriesLabels : monthLabels(signal.series?.length ?? 0, load?.asOf ?? load?.at ?? signal.since);
   const f = (v: number) => signalNumber(v, kpi?.unit, signal.measure);
   const why = signal.state === 'snoozed' && signal.snoozedUntil ? `Snoozed until ${day(signal.snoozedUntil)}` : signal.state === 'dismissed' && signal.dismissedReason ? `Dismissed: “${signal.dismissedReason}”` : '';
   const kpiLabel = (id: string) => kpis?.find((k) => k.id === id)?.label ?? (id === kpi?.id ? kpi.label : 'a KPI');
@@ -109,6 +109,7 @@ export function SignalDetail({
         {signal.headline}
       </h2>
       {why ? <p className="di-small di-muted">{why}</p> : null}
+      {signal.clearing ? <p className="di-note">The last load no longer found it. It closes if the next load agrees.</p> : null}
 
       <section className="di-stack" aria-label="The KPI with its lens">
         {lens && lensOnKpi ? (
@@ -137,10 +138,10 @@ export function SignalDetail({
               labels={months}
               goal={goal}
               mark={goalHasLine(goal) ? `${goal.op === 'min' ? '≥' : '≤'} ${f(goal.value)}` : undefined}
-              summary={`${signal.slice}, ${months[0]} to ${months[months.length - 1]}: now ${f(signal.series[signal.series.length - 1])}${goalHasLine(goal) ? `, objective ${f(goal.value)}` : ''}.${breachCount(goal, signal.series) ? ` ${breachCount(goal, signal.series)} months breach it.` : ''}`}
+              summary={`${signal.slice}, ${months[0]} to ${months[months.length - 1]}: ${signal.clearing ? 'when last found' : 'now'} ${f(signal.series[signal.series.length - 1])}${goalHasLine(goal) ? `, objective ${f(goal.value)}` : ''}.${breachCount(goal, signal.series) ? ` ${breachCount(goal, signal.series)} months breach it.` : ''}`}
             />
             <span className="di-small di-muted">
-              Now {f(signal.series[signal.series.length - 1])}
+              {signal.clearing ? 'When it was last found:' : 'Now'} {f(signal.series[signal.series.length - 1])}
               {goalHasLine(goal) ? ` against an objective of ${f(goal.value)}` : goal.op === 'norise' ? ', rising month on month' : ''}
             </span>
           </>

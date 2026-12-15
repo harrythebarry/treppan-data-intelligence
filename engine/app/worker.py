@@ -16,6 +16,7 @@ from app.db import all_rows, engine, json_param, one
 from app.errors import ServiceError
 from app.jobs import claim, event, finish, heartbeat, job_publication
 from app.platform import results
+from app.platform.job_kinds import job_kind
 from app.workflows import (
     conversation_history,
     past_turns,
@@ -102,7 +103,7 @@ def save_dashboard(conn, job, result):
 
 def persist_result(conn, job, result):
     payload, kind = job["payload"], job["kind"]
-    if result.get("status") == "succeeded":
+    if result.get("status", "succeeded") == "succeeded":
         if kind in ("report", "report_revision") or (
             kind == "chat" and result.get("type") == "report"
         ):
@@ -162,6 +163,8 @@ def persist_result(conn, job, result):
                     "sha": result["sha256"],
                 },
             )
+        elif (module_kind := job_kind(kind)) and module_kind.persist:
+            result = module_kind.persist(conn, job, result) or result
     if kind == "chat":
         conn.execute(
             text("UPDATE app.messages SET response=CAST(:r AS jsonb) WHERE id=:id"),
@@ -303,6 +306,8 @@ def handle(job, model=None):
             from app.lenses import run_lens_job
 
             result = run_lens_job(payload, pub, job["id"], model, emit)
+        elif module_kind := job_kind(kind):
+            result = module_kind.run(payload, pub, job, model, emit)
         else:
             raise ServiceError("unknown_job", "Unsupported job kind.")
         result["model_usage"] = dict(model.usage, generation_calls=model.calls)
@@ -369,6 +374,9 @@ def main():
                 except Exception as error:
                     logger.error(json.dumps({"event": "schedule_failed",
                                              "error_type": type(error).__name__}))
+                from app.platform.schedule import run_due
+
+                run_due()  # what the modules registered; each entry fails on its own
             futures = {f for f in futures if not f.done()}
             if len(futures) < settings().max_concurrent_jobs:
                 try:

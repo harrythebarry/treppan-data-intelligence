@@ -230,7 +230,7 @@
 .di-app .di-note{font-size:11.5px;color:var(--faint)}
 .di-app .di-warn{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-sm);background:var(--warn-soft);color:var(--warn);font-size:12px}
 .di-app .di-alert{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-sm);background:var(--bad-soft);color:var(--bad);font-size:12px}
-.di-app .di-chips{display:flex;gap:5px;flex-wrap:wrap}
+.di-app .di-chips{display:flex;gap:5px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
 .di-app .di-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px}
 .di-app .di-chip:hover{border-color:var(--border-strong);color:var(--foreground)}
 .di-app .di-chip.on,.di-app .di-chip[aria-pressed="true"]{background:var(--primary-soft);border-color:color-mix(in srgb,var(--primary) 40%,transparent);color:var(--primary);font-weight:560}

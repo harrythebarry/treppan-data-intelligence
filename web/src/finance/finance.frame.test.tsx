@@ -79,11 +79,12 @@ describe("the sidebar's highlight", () => {
     await settle();
     expect(labels(certifier)).toContain("Data and meaning");
     expect(labels(certifier)).not.toContain("Integrations");
-    expect(labels(certifier)).not.toContain("Admin");
+    expect(labels(certifier)).toContain("Admin"); // opens on KPIs and sign-off, and nothing else
     unmountAll();
     const plain = withPersona(personaOf(role()), <Sidebar side="full" onToggle={() => {}} />, "/data");
     await settle();
     expect(labels(plain)).not.toContain("Data and meaning");
+    expect(labels(plain)).not.toContain("Admin");
   });
 });
 

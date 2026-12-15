@@ -5,6 +5,7 @@ wave: 3
 model: opus
 depends_on: [figures-access]
 owns:
+  - engine/tests/access/routes/rooms*.py
   - engine/app/modules/rooms/**
   - engine/migrations/versions/*rooms*
   - engine/tests/rooms/**
@@ -46,3 +47,12 @@ it), with the verdict attached to the message.
 - A decision cannot be recorded without evidence; a recorded decision raises its tasks.
 - A message appears for another member without reloading.
 - Members are told of new messages (digest), proposed decisions and closure through the outbox, with no figure.
+
+## Shared pieces to use (built in the first half of wave 3)
+- `harness/memory/tasks-api.md` (raise and read tasks), `harness/memory/boards-api.md` (boards and tiles), and the last
+  section of `harness/memory/kernel-api.md`: background jobs, work on the clock, tiles of your own, and the route list.
+- A task or a membership never opens a figure outside the rows the person's role covers (docs/ARCHITECTURE.md section 4).
+- A validation error never repeats what was sent, and nothing that could be a secret goes in the audit.
+- A live feed must end when a person leaves the room or loses access: check on each send, not only when it opens. Streams
+  count against the forwarder's limits (`brain-side/data_proxy/settings.py`); say in your report what one open room uses.
+- Your lines in `harness/memory/leftovers.md`.

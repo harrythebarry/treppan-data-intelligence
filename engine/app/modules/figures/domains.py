@@ -15,6 +15,7 @@ from app.platform.actor import (
     LEVELS,
     Actor,
     Scope,
+    covers,
     current_actor,
     grants_from_legacy,
     intersect,
@@ -108,6 +109,14 @@ def rows_open(actor: Actor, domains: Iterable[str], minimum: str = "view") -> Sc
     for domain in domains:
         rows = intersect(rows, actor.scope_for(domain, minimum))
     return rows
+
+
+def tracked_opens(actor: Actor, domains: Iterable[str], place: Scope | None, tied: bool) -> bool:
+    """The tracked exception, the same for every API: the task must tie the person to the figure (`tied`), and the
+    domain must be open to them at Tracked over every row of it. A task never reaches outside a person's rows. `place`
+    None is the group: whatever those rows are, if any."""
+    rows = rows_open(actor, domains, "tracked")
+    return tied and (rows != () if place is None else covers(rows, place))
 
 
 def reading_scope(domains: Iterable[str], within=None) -> Scope:

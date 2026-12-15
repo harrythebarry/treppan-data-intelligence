@@ -16,8 +16,8 @@ export type SheetRequest =
   | { type: 'watch'; widget: Id; watchId?: Id }
   /** The evidence behind a figure. */
   | { type: 'evidence'; kpi: Id; slice?: string; widget?: Id }
-  /** Raise a Brain task from a figure (optionally from a room). */
-  | { type: 'raiseTask'; widget: Id; slice?: string; room?: Id }
+  /** Raise a Brain task from a figure (optionally from a room, or from a signal on it). */
+  | { type: 'raiseTask'; widget: Id; slice?: string; room?: Id; signal?: Id }
   /** Ask the data, with the page's context. */
   | { type: 'ask'; question?: string; context?: AskContext };
 

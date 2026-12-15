@@ -54,7 +54,7 @@ export function can(access: Pick<MyAccess, 'role'>, part: Part): boolean {
   return access.role.parts[part] === true;
 }
 
-/** Whether a module is open to the person. Admin needs `data.access:manage`. */
+/** Whether a module is open to the person. Admin opens with `data.access:manage`, or with a finance control (sign off KPIs, manage sources) for that control's own page. */
 export function mayUseModule(access: Pick<MyAccess, 'role'>, module: ModuleId): boolean {
   switch (module) {
     case 'boards':
@@ -66,7 +66,7 @@ export function mayUseModule(access: Pick<MyAccess, 'role'>, module: ModuleId): 
     case 'evidence':
       return can(access, 'evidence');
     case 'admin':
-      return can(access, 'admin');
+      return can(access, 'admin') || access.role.certify || access.role.sources;
   }
 }
 

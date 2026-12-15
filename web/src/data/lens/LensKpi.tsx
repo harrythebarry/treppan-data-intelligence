@@ -25,7 +25,7 @@ export function LensKpi({
   variant = 'card',
   empty,
 }: {
-  lens?: Pick<Lens, 'kpi' | 'goal' | 'status' | 'holds' | 'slice' | 'deletedAt'>;
+  lens?: Pick<Lens, 'kpi' | 'goal' | 'status' | 'holds' | 'slice' | 'deletedAt' | 'checked'> & { kind?: Lens['kind'] };
   kpi?: Id;
   goal?: LensGoal;
   draft?: boolean;

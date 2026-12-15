@@ -35,6 +35,7 @@ export function NewBoardSheet({ onClose }: { onClose: () => void }) {
     setErrors({});
     try {
       const b = await make();
+      void list.reload(); // a board built in the background is not in the list yet
       toast.show(done(b));
       onClose();
       navigate(dataPaths.board(b.id), { state: FOCUS_TITLE });
@@ -84,7 +85,7 @@ export function NewBoardSheet({ onClose }: { onClose: () => void }) {
       </section>
       <section className="di-box pad" aria-labelledby="nb-template">
         <h3 id="nb-template">From a template</h3>
-        <SelectField label="Template" value={tplId} error={errors.template} options={(templates.data ?? []).map((t) => ({ value: t.id, label: `${t.title}: ${t.question}` }))} onChange={(e) => setTemplate(e.target.value)} />
+        <SelectField label="Template" value={tplId} error={errors.template} options={(templates.data ?? []).map((t) => ({ value: t.id, label: t.question ? `${t.title}: ${t.question}` : t.title }))} onChange={(e) => setTemplate(e.target.value)} />
         <div className="di-row center tight">
           <Button size="sm" disabled={busy !== null || !tplId} onClick={fromTemplate}>
             {busy === 'template' ? 'Creating…' : 'Use this template'}

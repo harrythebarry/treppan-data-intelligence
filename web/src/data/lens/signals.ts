@@ -3,7 +3,7 @@
  * and which actions a signal in a state offers (architecture 6, "Signal").
  */
 import { HANDLED_SIGNAL_STATES, signalMoves } from '../../features/data/lens.repository';
-import type { Id, Signal, SignalState, Tone, Unit } from '../../features/data/types';
+import type { Id, MondayReview, Signal, SignalState, Tone, Unit } from '../../features/data/types';
 import { fmt } from '../widgets/format';
 import { OPEN_SIGNAL_STATES } from '../../features/data/types';
 
@@ -132,12 +132,26 @@ export function snoozeUntil(value: string): string | null {
 }
 
 /**
- * A number on a slice's trend: in the KPI's unit for percentages; otherwise in the signal's own measure
+ * A number on a slice's trend: in the KPI's unit, or in the signal's own measure when it has one
  * ("11 weeks covered", "2.6 AED M"), since a slice's series need not be in the KPI's unit.
  */
 export function signalNumber(v: number, unit: Unit | undefined, measure: string | undefined): string {
-  if (unit === 'pct' && !measure) return fmt(v, 'pct');
-  const n = v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+  if (unit && !measure) return fmt(v, unit);
+  const n = v.toLocaleString('en-GB', { maximumFractionDigits: Math.abs(v) < 10 ? 2 : 1 });
   if (measure === 'AED M') return `AED ${n}M`;
+  if (measure?.startsWith('AED ')) return `${fmt(v, 'aed')}${measure.slice(3)}`;
   return measure ? `${n} ${measure}` : n;
 }
+
+type Move = MondayReview['moved'][number];
+
+/** What a week did to a signal, in the order a Monday meeting takes them: worse, new, better, handled. */
+const WEEK: { title: string; changes: Move['change'][] }[] = [
+  { title: 'Got worse', changes: ['escalated'] },
+  { title: 'New', changes: ['opened', 'reopened', 'lens_restored'] },
+  { title: 'Recovered', changes: ['resolved'] },
+  { title: 'Being handled', changes: ['acknowledged', 'snoozed', 'dismissed', 'lens_removed'] },
+];
+
+export const movedGroups = (moved: readonly Move[]): { title: string; rows: Move[] }[] =>
+  WEEK.map((g) => ({ title: g.title, rows: moved.filter((m) => g.changes.includes(m.change)) })).filter((g) => g.rows.length);

@@ -61,7 +61,7 @@ export function mountNode(node: ReactNode): HTMLElement {
 }
 
 /** The whole Data app at `path`, previewed as `persona`, on its own fresh store. */
-export async function mountDataApp(path = '/data', persona: PersonaId = 'cfo') {
+export async function mountDataApp(path = '/data', persona: PersonaId = 'cfo', given?: ReturnType<typeof createMockDataRepositories>) {
   try {
     localStorage.setItem('di-preview', JSON.stringify({ user: '', persona }));
   } catch {
@@ -70,7 +70,7 @@ export async function mountDataApp(path = '/data', persona: PersonaId = 'cfo') {
   /* The sample data is dated around SEED_NOW: pin the clock there (evening of the data day, after the last sample message) (only `Date`, still ticking; timers stay real) so a rule such as
      "reopen within 30 days of closing" reads the same on every day the tests run. */
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: Date.parse(SEED_NOW) + 12 * 3_600_000 });
-  const repos = createMockDataRepositories({ fresh: true, latency: 0, persona });
+  const repos = given ?? createMockDataRepositories({ fresh: true, latency: 0, persona });
   const host = mountNode(
     <MemoryRouter initialEntries={[path]}>
       <Routes>

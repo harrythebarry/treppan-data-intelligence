@@ -1,17 +1,50 @@
 import type { AccessRepository } from '../access.repository';
 import { DataError } from '../errors';
 import { DOMAINS } from '../types';
-import type { Domain, EffectiveAccess, Level, PartRights } from '../types';
+import type { AdminKpi, AdminLoad, Domain, EffectiveAccess, Level, LoadControl, Mapping, MappingSuggestion, PartRights, RefreshSchedule, Role, RolePreset, ScheduleEntry, SourceChange } from '../types';
 import * as S from './seed';
 import type { MockStore } from './store';
 
 const RANK: Record<Level, number> = { none: 0, tracked: 1, view: 2, export: 3 };
 const LEVELS: Level[] = ['none', 'tracked', 'view', 'export'];
 
+/** The sample's loads, controls, source changes and refresh schedule: demo data, only in the mocks mode. */
+const SAMPLE_LOADS: AdminLoad[] = [
+  { id: 'load-2026-11-21', asOf: '2026-11-21', label: '21 Nov 2026', loadedAt: S.SEED_NOW, active: true, sample: true, rows: { gl_entries: 48210 }, controlsPassed: 11, controlsTotal: 12, watchItems: 1 },
+  { id: 'load-2026-11-14', asOf: '2026-11-14', label: '14 Nov 2026', loadedAt: '2026-11-14T06:10:00.000Z', active: false, sample: true, rows: { gl_entries: 47890 }, controlsPassed: 12, controlsTotal: 12, watchItems: 0 },
+];
+
 export function createMockAccessRepository(store: MockStore): AccessRepository {
   const admin = () => {
     if (!store.access().role.parts.admin) throw new DataError('forbidden', 'The Data admin page needs “data.access:manage”.');
   };
+  const control = (part: 'certify' | 'sources') => {
+    if (!store.access().role[part]) throw new DataError('forbidden', part === 'certify' ? 'Signing off needs “data.kpis:certify”.' : 'Loads and sources need “data.connections:manage”.');
+  };
+  const reasoned = (reason: string) => {
+    if (!reason.trim()) throw new DataError('needs_reason');
+    return reason.trim();
+  };
+  let mappings: Mapping[] = [
+    { id: 'm1', kind: 'company', brainId: 'co-development', business: 'Development', projects: null, version: 1 },
+    { id: 'm2', kind: 'company', brainId: 'co-hospitality', business: 'Hospitality', projects: null, version: 1 },
+  ];
+  const signedOff = new Map<string, { by: string; at: string; reason: string }>();
+  const kpiRow = (id: string): AdminKpi => {
+    const k = store.kpi(id);
+    const sign = signedOff.get(id);
+    const review = k.cert === 'review';
+    return {
+      id: k.id, label: k.label, domain: k.domain, owner: k.owner, kind: 'balance', definition: `${k.label}, as the finance team defines it.`,
+      signoffState: review ? 'under_review' : sign || k.cert === 'certified' ? 'certified' : 'reconciled',
+      signoff: review ? 'Under review' : sign || k.cert === 'certified' ? 'Certified' : 'Reconciled, awaiting finance sign-off',
+      reasons: review ? ['Control failed: bank reconciliation'] : [], canCertify: !review && !sign && k.cert !== 'certified',
+      ...(sign ? { signedOffBy: sign.by, signedOffAt: sign.at, signedOffReason: sign.reason } : {}),
+    };
+  };
+  let loads = structuredClone(SAMPLE_LOADS);
+  let changes: SourceChange[] = [{ id: 1, kind: 'balance_moved', subject: 'Over 90 days', detail: 'The over-90-days receivable moved after a ledger re-statement.', kpis: ['AR_90'], status: 'open', at: S.SEED_NOW }];
+  let schedule: ScheduleEntry[] = [{ id: 'c1', name: 'ERP extract drop', connector: 'sftp_extracts', connectorName: 'Extracts over SFTP', schedule: 'daily', scheduleTime: '06:00', enabled: true, status: 'ok', nextRunAt: null, lastRunAt: S.SEED_NOW, syncs: true }];
   return {
     me: () => store.read(() => store.access()),
     personas: () => store.read(() => S.PERSONAS),
@@ -81,6 +114,89 @@ export function createMockAccessRepository(store: MockStore): AccessRepository {
           })
           .slice(0, filter.limit ?? 100);
         return { items };
+      }),
+    presets: () => store.read(() => (admin(), store.roles.map<RolePreset>((r) => ({ id: r.id, name: r.name, scope: r.scope, levels: { ...r.levels }, parts: { ...r.parts }, certify: r.certify, sources: r.sources })))),
+    createRole: (role, reason) =>
+      store.write(() => {
+        admin();
+        reasoned(reason);
+        const preset = store.roles.find((r) => r.id === role.preset);
+        if (!preset) throw new DataError('invalid', 'Choose a preset.');
+        if (store.roles.some((r) => r.id === role.id)) throw new DataError('invalid', 'A role with that id exists.');
+        const made: Role = { ...structuredClone(preset), id: role.id, name: role.name, people: [], scope: role.scope ?? preset.scope };
+        store.roles.push(made);
+        store.audit('role.created', { type: 'role', id: role.id }, { after: made, reason: reason.trim() });
+        return made;
+      }),
+    mappings: () => store.read(() => (admin(), structuredClone(mappings))),
+    setMapping: (kind, brainId, items, reason) =>
+      store.write(() => {
+        admin();
+        reasoned(reason);
+        const before = mappings.filter((m) => m.kind === kind && m.brainId === brainId);
+        mappings = mappings.filter((m) => !(m.kind === kind && m.brainId === brainId));
+        const made = items.map<Mapping>((i, n) => ({ id: `m-${brainId}-${n}`, kind, brainId, business: i.business, projects: i.projects ?? null, version: 1 }));
+        mappings.push(...made);
+        store.audit('mapping.changed', { type: 'mapping', id: `${kind}:${brainId}` }, { before: before.map((m) => ({ business: m.business, projects: m.projects })), after: items, reason: reason.trim() });
+        return made;
+      }),
+    mappingSuggestions: () =>
+      store.read<MappingSuggestion[]>(() => {
+        admin();
+        const done = new Set(mappings.map((m) => `${m.kind}:${m.brainId}`));
+        const all: MappingSuggestion[] = [
+          { kind: 'company', brainId: 'co-construction', name: 'Construction', suggestion: { business: 'Construction' } },
+          { kind: 'company', brainId: 'co-facilities', name: 'Facilities Management', suggestion: { business: 'Facilities Management' } },
+          { kind: 'project', brainId: 'prj-new', name: 'Palm Annex', suggestion: null },
+        ];
+        return all.filter((s) => !done.has(`${s.kind}:${s.brainId}`));
+      }),
+    kpiCatalogue: () => store.read(() => (control('certify'), S.KPI_SEED.map((k) => kpiRow(k.id)))),
+    certifyKpi: (kpi, reason) =>
+      store.write(() => {
+        control('certify');
+        reasoned(reason);
+        const row = kpiRow(kpi);
+        if (row.signoffState === 'under_review') throw new DataError('invalid', 'This KPI does not reconcile on the current load, so it is under review and cannot be signed off.');
+        signedOff.set(kpi, { by: store.me, at: store.iso(), reason: reason.trim() });
+        store.audit('kpi.certified', { type: 'kpi', id: kpi }, { after: { signoff: 'certified' }, reason: reason.trim() });
+        return kpiRow(kpi);
+      }),
+    loads: () => store.read(() => (control('sources'), structuredClone(loads))),
+    loadControls: (load) =>
+      store.read<LoadControl[]>(() => {
+        control('sources');
+        if (!loads.some((l) => l.id === load)) throw new DataError('not_found');
+        return [
+          { id: 'tb_ties', label: 'Trial balance ties to the ledger', source: 'Trial balance', status: 'pass' },
+          { id: 'ar_ties', label: 'Receivables ledger ties to the control account', source: 'AR ageing', status: load === 'load-2026-11-21' ? 'fail' : 'pass' },
+        ];
+      }),
+    activateLoad: (load, reason) =>
+      store.write(() => {
+        control('sources');
+        reasoned(reason);
+        if (!loads.some((l) => l.id === load)) throw new DataError('not_found');
+        loads = loads.map((l) => ({ ...l, active: l.id === load }));
+        store.audit('load.activated', { type: 'load', id: load }, { after: { active: load }, reason: reason.trim() });
+      }),
+    schedule: () => store.read(() => (control('sources'), structuredClone(schedule))),
+    setSchedule: (connection, change, reason) =>
+      store.write(() => {
+        control('sources');
+        reasoned(reason);
+        if (!schedule.some((s) => s.id === connection)) throw new DataError('not_found');
+        schedule = schedule.map((s) => (s.id === connection ? { ...s, ...change, schedule: change.schedule as RefreshSchedule } : s));
+        store.audit('schedule.changed', { type: 'connection', id: connection }, { after: change, reason: reason.trim() });
+      }),
+    sourceChanges: () => store.read(() => (control('certify'), structuredClone(changes))),
+    explainSourceChange: (id, reason) =>
+      store.write(() => {
+        control('certify');
+        reasoned(reason);
+        if (!changes.some((c) => c.id === id)) throw new DataError('not_found');
+        changes = changes.map((c) => (c.id === id ? { ...c, status: 'explained' as const } : c));
+        store.audit('source_change.explained', { type: 'source_change', id: String(id) }, { after: { status: 'explained' }, reason: reason.trim() });
       }),
   };
 }

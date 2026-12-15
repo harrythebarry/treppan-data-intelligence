@@ -1,0 +1,12 @@
+/* Admin (admin-sources): mappings, KPI sign-off, loads and schedule. Scoped like data.css. */
+.di-app .di-ad-reason{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.di-app .di-ad-reason .di-field{flex:1 1 200px;min-width:0}
+.di-app .di-ad-maprow{align-items:center;gap:12px;flex-wrap:wrap}
+.di-app .di-ad-load{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.di-app .di-ad-loadhead{flex-wrap:wrap;gap:8px}
+.di-app .di-ad-newrole{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.di-app .di-ad-newrole .di-grid{align-items:end}
+@media (max-width:640px){
+  .di-app .di-ad-reason .di-field{flex-basis:100%}
+  .di-app .di-ad-reason button{width:100%}
+}

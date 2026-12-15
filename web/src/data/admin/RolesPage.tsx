@@ -12,6 +12,7 @@ import { usePageTitle } from '../layout/pageTitle';
 import { dataPaths } from '../paths';
 import { useDataResource, usePeople } from '../useData';
 import { changesByRole, cycleCell, describeAccessChange, describePending, DOMAIN_NAME, EMPTY_PENDING, LEVEL, LEVEL_ORDER, levelShown, pendingCount, SCOPE_NAME, setControl, setPart, withoutRole, type Pending } from './access';
+import { AddRole } from './AddRole';
 import { AdminPanel } from './AdminPanel';
 import { RolePanel } from './RolePanel';
 
@@ -198,6 +199,8 @@ export function RolesPage() {
               ) : null}
             </div>
           )}
+
+          <AddRole onAdded={() => void roles.reload()} />
 
           <section className="di-card" aria-label="Change log">
             <div className="di-cardhead">

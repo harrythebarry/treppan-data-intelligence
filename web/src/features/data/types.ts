@@ -284,6 +284,8 @@ export interface Load {
   /** As people read it: "21 Nov 2026, 06:10". */
   label: string;
   stale: boolean;
+  /** The date the figures are as of (the engine's own; `at` is when the copy was loaded). */
+  asOf?: string;
 }
 
 /** What a widget asks the data engine for. */
@@ -407,6 +409,8 @@ export interface WidgetRef {
   size: WidgetSize;
   /** Keep the filters it had where it came from, rather than the board's. */
   ownFilters?: Filters;
+  /** What the tile is called, for a tile that is not in the library. */
+  title?: string;
 }
 
 export interface Page {
@@ -433,6 +437,16 @@ export interface Board extends Lifecycle {
   publishedFrom?: Id;
   /** The caller may only view it (a department board without publish rights there). */
   locked?: boolean;
+  /** Where it is published, by name ("Development & Delivery"). */
+  place?: string;
+  /** The board the people of its place see first. */
+  isDefault?: boolean;
+  publishedAt?: Iso;
+  /** For the owner of a published copy: the original has changed since. */
+  behind?: boolean;
+  /** One of the nine finance views; `opens` is its own screen. */
+  standard?: boolean;
+  opens?: string;
 }
 
 export interface Template {
@@ -440,6 +454,12 @@ export interface Template {
   title: string;
   question: string;
   widgets: Id[];
+  /** The tiles among them that the widget library does not list (a figure of one business), as the library has tiles. */
+  own?: Widget[];
+  /** A template a person made from a board: who, and whether everybody sees it. The library's own have neither. */
+  madeBy?: Id;
+  shared?: boolean;
+  version?: number;
 }
 
 export interface BoardCreate {
@@ -473,6 +493,79 @@ export interface RowDrill {
   /** The slice it belongs to (its project, or "Group"), for Raise task and Evidence. */
   slice: string;
   lines: { source: string; line: string; amount?: number }[];
+  /** How many records there are in all, when `lines` is the first of them. */
+  total?: number;
+}
+
+/* Databoards, extended (the engine only; the mocks do not answer these) */
+
+export interface BoardPlace {
+  scope: Exclude<BoardScope, 'mine'>;
+  ref?: Id;
+  name: string;
+}
+/** Who would see a board in a place. Counts of people, with what the count is based on. */
+export interface BoardAudience {
+  members: number;
+  noFinance: number;
+  withoutBoards: number;
+  basis: string;
+}
+export interface BoardVersion {
+  version: number;
+  action: string;
+  by: Id;
+  at: Iso;
+  pages: { name: string; tiles: string[] }[];
+}
+export interface FilterSet {
+  id: Id;
+  name: string;
+  filters: Filters;
+  version: number;
+}
+export type Cadence = 'daily' | 'weekly' | 'monthly';
+export type SendChannel = 'app' | 'email' | 'whatsapp';
+export interface BoardSubscription {
+  id: Id;
+  kind: 'board' | 'weekly_brief';
+  board?: Id;
+  cadence: Cadence;
+  /** 0 is Monday; only when weekly. */
+  weekday?: number;
+  /** In Dubai. */
+  hour: number;
+  channels: SendChannel[];
+  status: 'on' | 'stopped';
+  reason?: string;
+  nextAt: Iso;
+  lastAt?: Iso;
+  version: number;
+}
+export interface SubscriptionInput {
+  cadence: Cadence;
+  hour: number;
+  weekday?: number;
+  channels: SendChannel[];
+}
+export interface WorkTile {
+  id: Id;
+  title: string;
+}
+export interface WorkTileData {
+  kind: 'bar';
+  title: string;
+  rows: { label: string; value: number }[];
+  note?: string;
+}
+export interface BoardSummary {
+  id: Id;
+  title: string;
+  owner: Id;
+  version: number;
+}
+export interface BoardFile {
+  export: Id;
 }
 
 /** Options for a new page: start it from a template's tiles. */
@@ -518,6 +611,10 @@ export interface Lens extends Lifecycle {
   kpi: Id;
   /** The number it holds that KPI to, drawn on the KPI's widget. */
   goal: LensGoal;
+  /** It came with the product: its check is fixed (pause, rename, audience and escalation may change), never deleted. */
+  shipped?: boolean;
+  /** Whether `holds` is the engine's own verdict on the active load; a new lens has none until its next load. */
+  checked?: boolean;
 }
 
 /**
@@ -557,6 +654,10 @@ export interface Signal {
   snoozedUntil?: Iso;
   /** The figure over the last loads, when the caller sees it. */
   series?: number[];
+  /** What each point of `series` is: a month ("Oct") or a load ("17 Nov"). */
+  seriesLabels?: string[];
+  /** The last load no longer found it: it closes if the next one agrees. */
+  clearing?: boolean;
   objective?: number;
   /** What `series` and `objective` are measured in when it is not the KPI's unit ("weeks covered", "AED M"). */
   measure?: string;
@@ -601,7 +702,10 @@ export interface Alert extends Lifecycle {
   status: 'on' | 'paused';
 }
 
-export type AlertCreate = Pick<Alert, 'widget' | 'slice' | 'op' | 'value' | 'frequency' | 'alsoTell' | 'channels'>;
+export type AlertCreate = Pick<Alert, 'widget' | 'slice' | 'op' | 'value' | 'frequency' | 'alsoTell' | 'channels'> & {
+  /** The meeting line it came from ("tell me when ..."): one alert per line. */
+  source?: { meeting: Id; statement: Id };
+};
 export type AlertPatch = Partial<AlertCreate & Pick<Alert, 'status'>>;
 
 export type WatchSource = 'rooms' | 'meetings' | 'tasks' | 'mail' | 'whatsapp';
@@ -928,6 +1032,42 @@ export interface RaiseTaskInput {
   playbook?: Id;
   /** The room it was raised from. */
   room?: Id;
+  /** Where it goes in Brain, by id (else `where` is read as words). */
+  project?: Id;
+  workArea?: Id;
+  parent?: Id;
+  /** Which way the figure must go to meet the target; the KPI's good side when left out. */
+  direction?: 'min' | 'max';
+  /** The signal it was raised from: the task is then checked on that signal's month. */
+  signal?: Id;
+  watchers?: Id[];
+}
+
+/** What a new task on a figure starts from: the open tasks already there, where it goes, whose it is and its target. */
+export interface TaskDraft {
+  kpi: Id;
+  /** The slice as the person sees it: for someone who sees one company, "Group" is that company. */
+  slice: string;
+  open: TrackedTask[];
+  /** The suggested owner first. */
+  owners: Id[];
+  owner?: Id;
+  /** The suggested project first, each with its work areas. */
+  projects: { id: Id; name: string; areas: { id: Id; name: string }[] }[];
+  project?: Id;
+  workArea?: Id;
+  direction: 'min' | 'max';
+  title: string;
+  /** Only where a target exists (the signal's line, a lens's goal, the plan); otherwise the person gives it. */
+  target?: number;
+}
+
+/** The Monday page: what the last week's loads moved, what is open, and tasks that are done while their figure is not. */
+export interface MondayReview {
+  load: Load;
+  moved: { signal: Id; kpi: Id; slice: string; headline: string; change: SignalEvent['action'] | 'opened' }[];
+  signals: Signal[];
+  tasks: TrackedTask[];
 }
 
 /* ------------------------------------------------------------------ Ask and Home */
@@ -978,4 +1118,121 @@ export interface DailyItem {
   tone: Tone;
   text: string;
   to: string;
+}
+
+/* ------------------------------------------------------------------ Admin: roles, mappings, KPIs, sources (admin-sources) */
+
+/** A role to start from when adding one (`GET /access/presets`). */
+export interface RolePreset {
+  id: Id;
+  name: string;
+  scope: RoleScope;
+  levels: Record<Domain, Level>;
+  parts: PartRights;
+  certify: boolean;
+  sources: boolean;
+}
+
+/** Adding a role: its Brain role id, a name, the preset it starts from, and why. */
+export interface RoleCreate {
+  id: Id;
+  name: string;
+  preset: Id;
+  scope?: RoleScope;
+}
+
+export type MappingKind = 'company' | 'department' | 'project';
+
+/** What one Brain company, department or project maps to in the data. Anything unmapped is visible only at the group. */
+export interface Mapping {
+  id: Id;
+  kind: MappingKind;
+  brainId: Id;
+  business: string;
+  /** Project codes; null: the whole business. */
+  projects: string[] | null;
+  version: number;
+}
+
+export interface MappingTarget {
+  business: string;
+  projects?: string[] | null;
+}
+
+/** A Brain place not yet mapped, with the data's name that matches it by name, if any. A suggestion changes nothing until a person accepts it. */
+export interface MappingSuggestion {
+  kind: 'company' | 'project';
+  brainId: Id;
+  name: string;
+  suggestion: MappingTarget | null;
+}
+
+export type SignoffState = 'certified' | 'reconciled' | 'draft' | 'projection' | 'under_review';
+
+/** A KPI in the admin catalogue: owner, domain, sign-off state. A KPI that does not reconcile is `under_review`, never certified. */
+export interface AdminKpi {
+  id: Id;
+  label: string;
+  domain: Domain;
+  owner: string;
+  kind: string;
+  definition: string;
+  signoffState: SignoffState;
+  signoff: string;
+  /** Why it is under review. */
+  reasons: string[];
+  canCertify: boolean;
+  signedOffBy?: Id;
+  signedOffAt?: Iso;
+  signedOffReason?: string;
+}
+
+/** One dated copy of the source data, with how its controls went. */
+export interface AdminLoad {
+  id: Id;
+  asOf: string;
+  label: string;
+  loadedAt: Iso;
+  active: boolean;
+  sample: boolean;
+  rows: Record<string, number>;
+  controlsPassed: number | null;
+  controlsTotal: number | null;
+  watchItems: number | null;
+}
+
+/** A control of a load: pass or fail. The amounts are figures and are not listed. */
+export interface LoadControl {
+  id: string;
+  label: string;
+  source: string;
+  status: 'pass' | 'fail' | string;
+}
+
+/** What changed in a source, waiting for the data owner's explanation. */
+export interface SourceChange {
+  id: number;
+  kind: string;
+  subject: string;
+  detail: string;
+  kpis: Id[];
+  status: 'open' | 'explained';
+  at: Iso;
+}
+
+export type RefreshSchedule = 'manual' | 'hourly' | 'daily' | 'weekly';
+
+/** When a connection refreshes the data. */
+export interface ScheduleEntry {
+  id: Id;
+  name: string;
+  connector: string;
+  connectorName?: string | null;
+  schedule: RefreshSchedule;
+  scheduleTime: string;
+  enabled: boolean;
+  status: string;
+  nextRunAt?: Iso | null;
+  lastRunAt?: Iso | null;
+  syncs: boolean;
 }

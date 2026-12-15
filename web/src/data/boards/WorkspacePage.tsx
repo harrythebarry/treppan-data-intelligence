@@ -14,9 +14,12 @@ import { usePersona } from '../persona/usePersona';
 import { useDataResource } from '../useData';
 import { groupBoards, sectionEmpty, SECTION_NAMES, type BoardGroups } from './boardRules';
 import { BoardRow } from './BoardRow';
+import { HandOverCard } from './HandOverCard';
+import { SendingCard } from './SendingCard';
 import { useBoardActions, useBoardList, useBoardsOutlet, useLoad } from './useBoards';
+import { useExtended } from './useExtended';
 
-const ORDER: (keyof BoardGroups)[] = ['following', 'mine', 'department', 'group'];
+const ORDER: (keyof BoardGroups)[] = ['following', 'mine', 'department', 'group', 'finance'];
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -31,10 +34,11 @@ export function WorkspacePage() {
   const { access: accessRepo } = useRepos();
   const list = useBoardList();
   const load = useLoad();
-  const { me } = usePersona();
+  const { me, isAdmin } = usePersona();
+  const x = useExtended();
   const { openNew } = useBoardsOutlet();
   const { restore, restorePart } = useBoardActions();
-  const deleted = useDataResource('boards:deleted', () => accessRepo.deleted());
+  const deleted = useDataResource('boards:deleted', () => (x ? x.deletedHere() : accessRepo.deleted()));
   const mine = (deleted.data ?? []).filter((d) => d.deletedBy === me?.id && (d.type === 'board' || ((d.type === 'page' || d.type === 'widget_ref') && !!d.parent)));
   const groups = groupBoards(list.data ?? [], me?.id);
 
@@ -65,7 +69,8 @@ export function WorkspacePage() {
       </Card>
     );
   } else {
-    body = ORDER.map((k) => (
+    /* The finance views are a section only for somebody who has them. */
+    body = ORDER.filter((k) => k !== 'finance' || groups.finance.length).map((k) => (
       <Card key={k} title={SECTION_NAMES[k]} meta={groups[k].length ? `${groups[k].length}` : undefined} label={SECTION_NAMES[k]}>
         {groups[k].length ? (
           <div className="di-tw">
@@ -123,6 +128,8 @@ export function WorkspacePage() {
           </div>
         </div>
         {body}
+        {x && list.data ? <SendingCard boards={list.data} x={x} /> : null}
+        {x && isAdmin ? <HandOverCard x={x} /> : null}
         {mine.length ? (
           <Card title="Recently deleted" meta="Restorable for 30 days" label="Recently deleted boards, pages and tiles">
             <div className="di-list">

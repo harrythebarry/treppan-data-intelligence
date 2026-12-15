@@ -172,9 +172,9 @@ async def validation_error(request, error):
             for e in error.errors()[:5])
         return problem_response("invalid", detail or "Check the input.", 422,
                                 request_id=getattr(request.state, "request_id", None))
-    from fastapi.exception_handlers import request_validation_exception_handler
-
-    return await request_validation_exception_handler(request, error)
+    # Never what was sent: FastAPI's own answer echoes it as `input`, and it can be a password.
+    return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg") if k in e}
+                                    for e in error.errors()]}, 422)
 
 
 @app.exception_handler(SQLAlchemyError)

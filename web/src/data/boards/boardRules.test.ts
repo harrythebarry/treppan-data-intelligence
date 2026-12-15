@@ -25,7 +25,7 @@ describe('the Databoards rules', () => {
       [board({ id: 'f', following: true, owner: 'rania' }), board({ id: 'm', owner: 'rania', scope: 'mine' }), board({ id: 'd', owner: 'karim', scope: 'department' }), board({ id: 'g', owner: 'omar' }), board({ id: 'c', owner: 'omar', scope: 'company' })],
       'rania',
     );
-    expect(Object.fromEntries(Object.entries(g).map(([k, v]: [string, Board[]]) => [k, v.map((b) => b.id)]))).toEqual({ following: ['f'], mine: ['m'], department: ['d'], group: ['g', 'c'] });
+    expect(Object.fromEntries(Object.entries(g).map(([k, v]: [string, Board[]]) => [k, v.map((b) => b.id)]))).toEqual({ following: ['f'], mine: ['m'], department: ['d'], group: ['g', 'c'], finance: [] });
   });
 
   it('lets only the owner change a board (an administrator transfers it instead), locked or not', () => {
